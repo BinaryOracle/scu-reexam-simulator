@@ -5,7 +5,7 @@ import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=
 import {liveRoute,liveDate,recordingText,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261121-markdown-v1';
 import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261126-course-popover-resize-v1';
 import {mediaLease} from './live-devices.mjs?v=1';
-import {Classroom} from './live-room.js?v=20261126-share-recovery-v1';
+import {Classroom} from './live-room.js?v=20261130-live-resume-v1';
 import {writeAppRoute} from './view-route.mjs?v=20261115-navigation-v3';
 let revision=0,room=null,pageTimer=null;
 const root=()=>document.getElementById('liveContent');
@@ -17,8 +17,16 @@ const valid=(turn)=>turn===revision&&state.user&&!document.getElementById('live'
 const labels={scheduled:'待开课',live:'直播中',ended:'已结束'};
 const json=(body)=>JSON.stringify(body);
 configureCourseLearning(path=>navigate(path));
-/** Release devices and timers on logout or navigation away from the classroom. */
-export function clearLive(){const lessonId=room?.lesson?.id;revision++;root().querySelectorAll('video').forEach(player=>player.pause());clearCourseLearning();clearTimeout(pageTimer);pageTimer=null;room?.dispose();room=null;forgetLiveLesson(lessonId);document.body.classList.remove('live-immersive');document.querySelectorAll('dialog[data-live-owned]').forEach(dialog=>dialog.close());}
+/** Release classroom resources; bootstrap alone can retain a previous page's resume marker. */
+export function clearLive({preserveRestore=false}={}){
+  const lessonId=room?.lesson?.id;
+  revision++;root().querySelectorAll('video').forEach(player=>player.pause());
+  clearCourseLearning();clearTimeout(pageTimer);pageTimer=null;
+  room?.dispose();room=null;
+  if(!preserveRestore||lessonId)forgetLiveLesson(lessonId);
+  document.body.classList.remove('live-immersive');
+  document.querySelectorAll('dialog[data-live-owned]').forEach(dialog=>dialog.close());
+}
 export function liveActive(){return Boolean(room);}
 export async function allowLiveNavigation(){return !room||await confirmAction('离开后将停止你的麦克风、摄像头和共享。课堂会继续进行。',{title:'离开当前课堂？',confirmText:'离开课堂'});}
 function navigate(route){writeAppRoute(`live${route}`);return refreshLive();}
@@ -29,7 +37,7 @@ export async function refreshLive(){
   if(room){
     if(location.hash===`#view=live/lesson/${room.lesson.id}`)return;
     if(!await allowLiveNavigation()){writeAppRoute(`live/lesson/${room.lesson.id}`,{replace:true});return;}
-    room.dispose();room=null;
+    forgetLiveLesson(room.lesson.id);room.dispose();room=null;
   }
   const turn=++revision;clearTimeout(pageTimer);document.body.classList.remove('live-immersive');
   const target=root();const route=liveRoute(location.hash);target.setAttribute('aria-busy','true');

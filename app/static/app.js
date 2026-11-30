@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261126-share-recovery-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261130-live-resume-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -206,7 +206,7 @@ async function enterWorkspace() {
   clearInterviewState();
   clearContestState();
   clearTraining();
-  clearTrainingAdmin(); clearCoding(); clearCodingAdmin(); clearLive();
+  clearTrainingAdmin(); clearCoding(); clearCodingAdmin(); clearLive({ preserveRestore: true });
   $("login").hidden = true;
   $("app").hidden = false;
   $("today").textContent = new Date().toLocaleDateString("zh-CN", {
