@@ -279,6 +279,10 @@ async def join(lid: int, user=Depends(current_user)):
             raise HTTPException(409, '课堂人数已满，请稍后重试')
         host = parent['host_id'] == user['id']
         speak, share = (bool(old['can_speak']), bool(old['can_share'])) if old else (host, False)
+        # Empty rooms expire independently of the persisted lesson's live status.
+        # CreateRoom is idempotent for an existing room, preserving its participants.
+        await media.call('room', 'create_room', api.CreateRoomRequest(
+            name=media.room(lid), max_participants=media.settings()['max_participants']))
         db.execute('''INSERT INTO live_presence(lesson_id,user_id,seen,can_speak,can_share,muted) VALUES (?,?,?,?,?,COALESCE((SELECT muted FROM live_moderation WHERE lesson_id=? AND user_id=?),0))
             ON CONFLICT(lesson_id,user_id) DO UPDATE SET seen=excluded.seen,muted=excluded.muted''', (lid, user['id'], time.time(), speak, share, lid, user['id']))
         return {'url': media.settings()['url'], 'token': media.token(lid, user, speak, share),

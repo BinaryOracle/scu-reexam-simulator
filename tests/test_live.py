@@ -149,6 +149,59 @@ def test_join_token_room_grants_presence_chat_and_end(client, monkeypatch):
     assert calls[-1][1] == 'delete_room'
 
 
+def test_join_restores_a_live_room_after_media_idle_cleanup(client, monkeypatch):
+    from app.services import live_media as media
+
+    _, alice, _, lid, calls = active_lesson(client, monkeypatch)
+    original_token = media.token
+    calls.clear()
+
+    def token_after_room_creation(*args):
+        assert calls and calls[-1][1] == 'create_room'
+        assert calls[-1][2].name == f'classroom-{lid}'
+        assert calls[-1][2].max_participants == media.settings()['max_participants']
+        return original_token(*args)
+
+    monkeypatch.setattr(media, 'token', token_after_room_creation)
+    response = client.post(f'/api/live/lessons/{lid}/join', headers=alice)
+    assert response.status_code == 200, response.text
+
+
+def test_room_restoration_failure_does_not_admit_a_learner(client, monkeypatch):
+    from fastapi import HTTPException
+    from app.db import connect
+    from app.services import live_media as media
+
+    _, _, cid, lid, _ = active_lesson(client, monkeypatch)
+    bob = login(client, 'bob')
+    uid = client.get('/api/me', headers=bob).json()['id']
+    with connect() as db:
+        db.execute('INSERT INTO live_members VALUES (?,?)', (cid, uid))
+
+    async def unavailable(service, method, request):
+        assert method == 'create_room'
+        raise HTTPException(503, '直播媒体服务暂时不可用，请稍后重试')
+
+    monkeypatch.setattr(media, 'call', unavailable)
+    response = client.post(f'/api/live/lessons/{lid}/join', headers=bob)
+    assert response.status_code == 503
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM live_presence WHERE lesson_id=? AND user_id=?',
+                          (lid, uid)).fetchone() is None
+
+
+def test_unauthorized_and_ended_lesson_joins_do_not_restore_rooms(client, monkeypatch):
+    _, alice, _, lid, calls = active_lesson(client, monkeypatch)
+    bob = login(client, 'bob')
+    calls.clear()
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=bob).status_code == 404
+    assert calls == []
+    assert client.post(f'/api/live/lessons/{lid}/end', headers=alice).status_code == 200
+    calls.clear()
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=alice).status_code == 409
+    assert calls == []
+
+
 def test_capacity_reconnect_and_permission_revocation(client, monkeypatch):
     from app.db import connect
     from app.services import live_media as media
@@ -317,7 +370,7 @@ def test_presence_expiry_evicts_before_readmission(client, monkeypatch):
         db.execute('UPDATE live_presence SET seen=0 WHERE lesson_id=?', (lid,))
     assert client.post(f'/api/live/lessons/{lid}/presence', headers=alice, json={}).status_code == 409
     assert client.post(f'/api/live/lessons/{lid}/join', headers=alice).status_code == 200
-    assert calls[-1][1] == 'remove_participant'
+    assert [call[1] for call in calls[-2:]] == ['remove_participant', 'create_room']
 
 
 def test_failed_webhook_file_missing_remains_unplayable(client, monkeypatch):
