@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261130-live-resume-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261130-classroom-restore-v2";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -219,6 +219,7 @@ async function enterWorkspace() {
   const fallback = state.adminMode ? "users" : "home";
   const route = readAppRoute(location.hash, Object.keys(views), fallback);
   document.documentElement.classList.remove("session-restoring");
+  if (route !== "live") document.documentElement.classList.remove("live-restoring");
   try {
     await show(route, false, { historyMode: "replace", authenticatedUser: state.user });
   } catch (error) {
@@ -444,7 +445,7 @@ window.addEventListener("account-access-updated", () =>
 );
 let updatingAccess = false;
 window.addEventListener("session-expired", () => {
-  document.documentElement.classList.remove("session-restoring");
+  document.documentElement.classList.remove("session-restoring", "live-restoring");
   clearProfilePassword();
   clearTransfers();
   state.token = null;
@@ -532,5 +533,5 @@ if (state.token)
     sessionStorage.removeItem("token");
     $("app").hidden = true;
     $("login").hidden = false;
-    document.documentElement.classList.remove("session-restoring");
+    document.documentElement.classList.remove("session-restoring", "live-restoring");
   });

@@ -8,10 +8,10 @@
     <script src="/static/browser-compat.js?v=20261126-uuid-v1"></script>
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=0.19.1" />
-    <link rel="stylesheet" href="/static/style.css?v=20261124-oauth-v1" />
+    <link rel="stylesheet" href="/static/style.css?v=20261130-classroom-restore-v2" />
     <link rel="stylesheet" href="/static/workspace.css?v=20261121-header-grid-v13" />
     <link rel="stylesheet" href="/static/contest-focus.css?v=20261115-contest-records-v2" />
-    <link rel="stylesheet" href="/static/live.css?v=20261118-course-v9" />
+    <link rel="stylesheet" href="/static/live.css?v=20261130-classroom-restore-v2" />
     <link rel="stylesheet" href="/static/course-learning.css?v=20261126-course-popover-resize-v1" />
     <link rel="stylesheet" href="/static/coding.css?v=20261121-local-cases-v2" />
     <link rel="stylesheet" href="/static/home-layout.css?v=20261115-layout-v1" />
@@ -22,7 +22,12 @@
     <link rel="stylesheet" href="/static/select-controls.css?v=20261116-v2" />
     <script>
       try {
-        if (sessionStorage.getItem("token")) document.documentElement.classList.add("session-restoring");
+        if (sessionStorage.getItem("token")) {
+          document.documentElement.classList.add("session-restoring");
+          const lesson = sessionStorage.getItem("live-room-lesson");
+          if (lesson && location.hash === `#view=live/lesson/${lesson}`)
+            document.documentElement.classList.add("live-restoring");
+        }
       } catch (error) {
         // The app will show login if session storage is unavailable.
       }
@@ -30,6 +35,11 @@
     <link rel="stylesheet" href="/static/question-markdown.css?v=20261121-v1" />
   </head>
   <body>
+    <section id="liveRestoreScreen" class="live-classroom live-restore-shell" aria-label="正在恢复直播课堂" role="status">
+      <header class="live-room-header"><strong>直播课堂</strong><span class="live-restore-status">正在重新连接…</span></header>
+      <div class="live-main-stage live-restore-stage"><div class="live-restore-copy"><h2>正在恢复课堂连接</h2><p>请稍候，即将回到当前课堂。</p></div></div>
+      <footer class="live-restore-footer">麦克风与摄像头保持关闭</footer>
+    </section>
     <a class="skip-link" href="#mainContent">跳至主要内容</a>
     <div
       id="notification"
@@ -971,6 +981,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261130-live-resume-v1"></script>
+    <script type="module" src="/static/app.js?v=20261130-classroom-restore-v2"></script>
   </body>
 </html>

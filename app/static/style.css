@@ -67,7 +67,7 @@ summary:focus-visible {
   display: none !important;
 }
 html.session-restoring #login { display: none !important; }
-html.session-restoring body::before {
+html.session-restoring:not(.live-restoring) body::before {
   position: fixed;
   inset: 0;
   z-index: 1000;

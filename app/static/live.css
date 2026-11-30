@@ -20,3 +20,8 @@
 #live [hidden],.live-dialog [hidden]{display:none!important}
 .live-stage-fallback.live-stage-recovering{position:relative;background:#282622e8;border:1px solid #b89b7338;border-radius:8px;max-width:min(480px,calc(100% - 40px));padding:24px 30px}.live-stage-fallback.live-stage-recovering .live-stage-avatar{width:48px;height:48px;margin-bottom:13px;border-radius:14px;font-size:24px}.live-stage-fallback.live-stage-recovering h2{font-size:16px}.live-stage-fallback.live-stage-recovering p{margin:8px 0 15px}.live-stage-recovery{min-height:36px;padding:8px 14px}.live-stage-media video{display:block}
 .live-immersive .page-content{width:100%;max-width:none}
+
+/* The first paint and admission wait use the classroom surface instead of the course entrance. */
+.live-immersive .page-footer{display:none!important}
+#liveRestoreScreen{display:none}html.live-restoring #liveRestoreScreen{display:flex;position:fixed;inset:0;z-index:1000}html.live-restoring #login{display:none!important}
+.live-restore-shell .live-room-header{justify-content:space-between;gap:20px;padding:0 24px}.live-restore-status{font-size:13px;color:#8a7767}.live-restore-stage{flex:1;min-height:0;margin:16px;display:grid;place-items:center;text-align:center;padding:24px}.live-restore-copy{max-width:560px}.live-restore-copy h2{font-size:22px;color:#fff9ef;font-weight:500}.live-restore-copy p{margin-top:14px;color:#c8bdb0;line-height:1.8;overflow-wrap:anywhere}.live-restore-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:28px}.live-restore-footer{text-align:center;flex:none;padding:20px 16px;font-size:12px;color:#8a7767}

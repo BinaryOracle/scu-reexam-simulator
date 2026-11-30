@@ -24,6 +24,7 @@ export function clearLive({preserveRestore=false}={}){
   clearCourseLearning();clearTimeout(pageTimer);pageTimer=null;
   room?.dispose();room=null;
   if(!preserveRestore||lessonId)forgetLiveLesson(lessonId);
+  if(!preserveRestore)document.documentElement.classList.remove('live-restoring');
   document.body.classList.remove('live-immersive');
   document.querySelectorAll('dialog[data-live-owned]').forEach(dialog=>dialog.close());
 }
@@ -39,14 +40,36 @@ export async function refreshLive(){
     if(!await allowLiveNavigation()){writeAppRoute(`live/lesson/${room.lesson.id}`,{replace:true});return;}
     forgetLiveLesson(room.lesson.id);room.dispose();room=null;
   }
-  const turn=++revision;clearTimeout(pageTimer);document.body.classList.remove('live-immersive');
-  const target=root();const route=liveRoute(location.hash);target.setAttribute('aria-busy','true');
-  if(route.kind!=='study'){clearCourseLearning();target.replaceChildren(el('p','正在准备课堂…','live-loading'));}
+  const turn=++revision;clearTimeout(pageTimer);pageTimer=null;
+  const target=root();const route=liveRoute(location.hash);
+  const restoring=route.kind==='lesson'&&storedLiveLesson()===String(route.id);
+  if(!restoring){forgetLiveLesson();document.body.classList.remove('live-immersive');}
+  target.setAttribute('aria-busy','true');
+  if(restoring){clearCourseLearning();renderClassroomRestore();}
+  else if(route.kind!=='study'){clearCourseLearning();target.replaceChildren(el('p','正在准备课堂…','live-loading'));}
+  document.documentElement.classList.remove('live-restoring');
   try{
     if(['list','public','manage','course','study','preview','editor','markdown'].includes(route.kind)){if(valid(turn))await renderCoursePage(route);}
-    else {const data=await api(`/live/lessons/${route.id}`);if(valid(turn)){renderLesson(data);if(needsLessonUpdates(data))scheduleLesson(data.id,turn);if(data.status==='live'&&storedLiveLesson()===String(data.id))await joinLesson(data,{restore:true,turn});}}
-  }catch(error){if(valid(turn))target.replaceChildren(emptyState('暂时无法打开课堂',error.message),button('返回课程列表',()=>navigate('')));}
+    else {const data=await api(`/live/lessons/${route.id}`);if(valid(turn)){
+      if(restoring&&data.status==='live')await joinLesson(data,{restore:true,turn});
+      else{forgetLiveLesson();document.body.classList.remove('live-immersive');renderLesson(data);if(needsLessonUpdates(data))scheduleLesson(data.id,turn);}
+    }}
+  }catch(error){if(valid(turn)){
+    if(restoring){notify(`课堂恢复失败：${error.message}`,'error');renderClassroomRestore(error,route.id);}
+    else target.replaceChildren(emptyState('暂时无法打开课堂',error.message),button('返回课程列表',()=>navigate('')));
+  }}
   finally{if(valid(turn))target.removeAttribute('aria-busy');}
+}
+/** Keep the classroom layout mounted while admission is pending or needs retry. */
+function renderClassroomRestore(error=null,lessonId=null){
+  document.body.classList.add('live-immersive');
+  const shell=el('section','','live-classroom live-restore-shell');
+  const header=el('header','','live-room-header');header.append(el('strong','直播课堂'),el('span',error?'连接未恢复':'正在重新连接…','live-restore-status'));shell.append(header);
+  const stage=el('div','','live-main-stage live-restore-stage');
+  const status=el('div','','live-restore-copy');status.setAttribute('role','status');
+  status.append(el('h2',error?'暂时无法恢复课堂':'正在恢复课堂连接'),el('p',error?error.message:'请稍候，即将回到当前课堂。'));
+  if(error){const actions=el('div','','live-restore-actions');actions.append(button('重新连接',()=>{rememberLiveLesson(lessonId);return refreshLive();},'button primary'),button('返回课程',()=>{forgetLiveLesson();return navigate('');},'button secondary'));status.append(actions);}
+  stage.append(status);shell.append(stage,el('footer','麦克风与摄像头保持关闭','live-restore-footer'));root().replaceChildren(shell);
 }
 function renderLesson(lesson){
   const target=root();target.replaceChildren();target.append(button('← 返回课程',()=>navigate(`/course/${lesson.course_id}`),'text-button live-back'));
@@ -90,14 +113,18 @@ async function prepare(lesson){
 }
 async function joinLesson(lesson,{restore=false,turn=revision}={}){
   if(room||!valid(turn))return;
-  let credentials;
-  try{credentials=await api(`/live/lessons/${lesson.id}/join`,{method:'POST'});}
-  catch(error){if(restore){forgetLiveLesson(lesson.id);notify(`课堂恢复失败：${error.message}`,'error');}throw error;}
+  const credentials=await api(`/live/lessons/${lesson.id}/join`,{method:'POST'});
   if(!valid(turn)){void api(`/live/lessons/${lesson.id}/leave`,{method:'POST'}).catch(()=>{});return;}
   rememberLiveLesson(lesson.id);clearTimeout(pageTimer);document.body.classList.add('live-immersive');
-  room=new Classroom(root(),lesson,credentials,async()=>{forgetLiveLesson(lesson.id);room=null;document.body.classList.remove('live-immersive');await refreshLive();});
-  try{await room.connect();}
-  catch(error){room?.dispose({leave:true});room=null;forgetLiveLesson(lesson.id);document.body.classList.remove('live-immersive');if(restore)notify(`课堂恢复失败：${error.message}`,'error');await refreshLive();throw error;}
+  const joiningRoom=new Classroom(root(),lesson,credentials,async()=>{forgetLiveLesson(lesson.id);room=null;document.body.classList.remove('live-immersive');await refreshLive();});
+  room=joiningRoom;
+  try{await joiningRoom.connect();}
+  catch(error){
+    if(room!==joiningRoom||!valid(turn))return;
+    joiningRoom.dispose({leave:true});room=null;if(!restore)forgetLiveLesson(lesson.id);
+    if(!restore){document.body.classList.remove('live-immersive');renderLesson(lesson);if(needsLessonUpdates(lesson))scheduleLesson(lesson.id,turn);}
+    throw error;
+  }
 }
 async function playback(record,lesson){
   const {dialog,body,footer}=modal(lesson.title,'课堂回放');dialog.classList.add('live-playback-dialog');footer.firstChild.textContent='关闭回放';
