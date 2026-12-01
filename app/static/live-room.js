@@ -93,7 +93,7 @@ export class Classroom {
     if(!window.isSecureContext)throw new Error('Chrome 仅允许在安全连接中共享屏幕。请通过 HTTPS 打开 https://42.194.164.15/ 后重新进入课堂。');
     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('当前浏览器不支持屏幕共享，请使用最新版 Chrome 或 Edge，通过本机地址或 HTTPS 打开课堂。');
     if(this.isHost&&!this.permissions.can_share){
-      try{await api(`/live/lessons/${this.lesson.id}/members/${state.user.id}`,{method:'PATCH',body:JSON.stringify({can_share:true})});}
+      try{const result=await api(`/live/lessons/${this.lesson.id}/members/${state.user.id}`,{method:'PATCH',body:JSON.stringify({can_share:true})});if(result.media_pending){this.reconnectNeeded=true;void this.pollOnce().catch(error=>{if(!this.closed)this.showBanner(error.message);});notify('共享授权已保存，正在恢复课堂连接；连接正常后请再点击共享屏幕。');return;}}
       catch(error){if(error.status!==409||!error.message.includes('课堂音视频连接已中断'))throw error;this.reconnectNeeded=true;await this.pollOnce();if(!this.closed)notify('课堂连接已恢复，请再次点击“共享屏幕”选择窗口。');return;}
       await this.pollOnce();
       if(navigator.userActivation&&!navigator.userActivation.isActive){notify('共享已就绪，请再次点击“共享屏幕”选择窗口。');return;}
@@ -120,7 +120,7 @@ export class Classroom {
   async pollState(){
     const result=await api(`/live/lessons/${this.lesson.id}/state?after=${this.after}`);if(this.closed)return;
     if(result.status==='ended'){notify('本次课堂已结束，资料与回放将保存在课次中。');await this.finishExit();return;}
-    if(!this.reconnectNeeded&&Date.now()-this.lastHeartbeat>10000){try{await this.presence();}catch(error){if(error.status!==409)throw error;this.reconnectNeeded=true;}}
+    if(!this.reconnectNeeded&&this.connection.dataset.state==='connected'&&Date.now()-this.lastHeartbeat>10000){try{await this.presence();}catch(error){if(error.status!==409)throw error;this.reconnectNeeded=true;}}
     if(this.closed)return;
     if(this.reconnectNeeded){
       this.showBanner('正在恢复课堂连接…');const credentials=await api(`/live/lessons/${this.lesson.id}/join`,{method:'POST'});if(this.closed){await api(`/live/lessons/${this.lesson.id}/leave`,{method:'POST'});return;}
@@ -149,7 +149,7 @@ export class Classroom {
     const signature=JSON.stringify(this.members);if(signature===this.memberSignature)return;this.memberSignature=signature;this.memberList.replaceChildren();
     for(const member of orderedMembers(this.members)){const row=el('div','','live-member-row');const avatar=el('span',member.username.slice(0,1).toUpperCase(),'live-member-avatar');const info=el('div','','live-member-info');info.append(el('strong',`${member.username}${member.user_id===state.user.id?'（我）':''}`),el('small',member.is_host?'主持人':member.hand?'已举手':member.request_share?'申请共享':member.can_speak?'可发言':'正在听课'));row.append(avatar,info);
       if(this.isHost&&!member.is_host){const actions=el('div','','live-member-actions');
-        const grant=(values)=>async()=>{await api(`/live/lessons/${this.lesson.id}/members/${member.user_id}`,{method:'PATCH',body:JSON.stringify(values)});await this.pollOnce();};
+        const grant=(values)=>async()=>{const result=await api(`/live/lessons/${this.lesson.id}/members/${member.user_id}`,{method:'PATCH',body:JSON.stringify(values)});await this.pollOnce();if(result.media_pending)notify('权限已保存，待该学员的课堂连接恢复后自动生效。');};
         actions.append(button(member.can_speak?'结束发言':'允许发言',grant({can_speak:!member.can_speak}),'button secondary live-small'),button(member.can_share?'收回共享':'允许共享',grant({can_share:!member.can_share}),'button secondary live-small'),button(member.muted?'解除禁言':'禁言',grant({muted:!member.muted}),'text-button live-small'));row.append(actions);
       }this.memberList.append(row);
     }

@@ -389,24 +389,40 @@ async def _grant(lid, uid, payload, user):
         changes = payload.model_dump(exclude_none=True)
         speak = changes.get('can_speak', bool(target['can_speak']))
         share = changes.get('can_share', bool(target['can_share']))
+        media_pending = False
         if share:
             others = list(db.execute('SELECT * FROM live_presence WHERE lesson_id=? AND user_id<>? AND can_share=1', (lid, uid)))
             for other in others:
-                await media.permission(lid, other['user_id'], bool(other['can_speak']), False)
+                try:
+                    await media.permission(lid, other['user_id'], bool(other['can_speak']), False)
+                except HTTPException as error:
+                    missing_participant = (error.status_code == 409 and isinstance(error.__cause__, api.TwirpError)
+                                           and error.__cause__.code == 'not_found')
+                    if not missing_participant:
+                        db.commit()
+                        raise
+                    media_pending = True
                 db.execute('UPDATE live_presence SET can_share=0 WHERE lesson_id=? AND user_id=?', (lid, other['user_id']))
 
         if 'can_speak' in changes or 'can_share' in changes:
             try:
                 await media.permission(lid, uid, speak, share)
-            except HTTPException:
-                # Preserve successful prior revocations while releasing the same write lock.
-                db.commit()
-                raise
+            except HTTPException as error:
+                missing_participant = (error.status_code == 409 and isinstance(error.__cause__, api.TwirpError)
+                                       and error.__cause__.code == 'not_found')
+                if missing_participant:
+                    media_pending = True
+                else:
+                    # Keep successful prior revocations if a later media update fails.
+                    db.commit()
+                    raise
         if 'muted' in changes:
             db.execute('INSERT INTO live_moderation VALUES (?,?,?) ON CONFLICT(lesson_id,user_id) DO UPDATE SET muted=excluded.muted', (lid, uid, changes['muted']))
         for key, value in changes.items():
             db.execute(f'UPDATE live_presence SET {key}=? WHERE lesson_id=? AND user_id=?', (value, lid, uid))
-        return dict(db.execute('SELECT * FROM live_presence WHERE lesson_id=? AND user_id=?', (lid, uid)).fetchone())
+        result = dict(db.execute('SELECT * FROM live_presence WHERE lesson_id=? AND user_id=?', (lid, uid)).fetchone())
+        result['media_pending'] = media_pending
+        return result
 
 
 def private_path(kind, name):

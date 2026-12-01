@@ -6,6 +6,7 @@ def test_livekit_missing_participant_returns_reconnect_action(monkeypatch):
     import asyncio
     from fastapi import HTTPException
     from livekit import api
+    from livekit import api
     from app.services import live_media as media
 
     config = media.settings()
@@ -231,6 +232,73 @@ def test_capacity_reconnect_and_permission_revocation(client, monkeypatch):
     assert client.post(base + '/leave', headers=bob).status_code == 200
     assert calls[-1][1] == 'remove_participant'
     assert len(client.get(base + '/state', headers=alice).json()['members']) == 1
+
+
+def test_stale_screen_sharer_does_not_block_a_new_share_grant(client, monkeypatch):
+    from app.db import connect
+    from fastapi import HTTPException
+    from livekit import api
+    from app.services import live_media as media
+
+    _, alice, cid, lid, _ = active_lesson(client, monkeypatch)
+    bob = login(client, 'bob')
+    alice_id = client.get('/api/me', headers=alice).json()['id']
+    bob_id = client.get('/api/me', headers=bob).json()['id']
+    with connect() as db:
+        db.execute('INSERT INTO live_members VALUES (?,?)', (cid, bob_id))
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=bob).status_code == 200
+    with connect() as db:
+        db.execute('UPDATE live_presence SET can_share=1 WHERE lesson_id=? AND user_id=?', (lid, bob_id))
+
+    attempts = []
+
+    async def permission(_lid, uid, speak, share):
+        attempts.append((uid, speak, share))
+        if uid == bob_id and not share:
+            error = api.TwirpError('not_found', 'participant does not exist', status=404)
+            raise HTTPException(409, '课堂音视频连接已中断') from error
+
+    monkeypatch.setattr(media, 'permission', permission)
+    response = client.patch(f'/api/live/lessons/{lid}/members/{alice_id}', headers=alice,
+                            json={'can_share': True})
+
+    assert response.status_code == 200, response.text
+    assert response.json()['media_pending'] is True
+    assert attempts == [(bob_id, False, False), (alice_id, True, True)]
+    with connect() as db:
+        assert db.execute('SELECT can_share FROM live_presence WHERE lesson_id=? AND user_id=?',
+                           (lid, bob_id)).fetchone()[0] == 0
+        assert db.execute('SELECT can_share FROM live_presence WHERE lesson_id=? AND user_id=?',
+                           (lid, alice_id)).fetchone()[0] == 1
+
+
+def test_missing_member_media_connection_saves_share_permission_for_rejoin(client, monkeypatch):
+    from app.db import connect
+    from fastapi import HTTPException
+    from livekit import api
+    from app.services import live_media as media
+
+    _, alice, cid, lid, _ = active_lesson(client, monkeypatch)
+    bob = login(client, 'bob')
+    bob_id = client.get('/api/me', headers=bob).json()['id']
+    with connect() as db:
+        db.execute('INSERT INTO live_members VALUES (?,?)', (cid, bob_id))
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=bob).status_code == 200
+
+    async def permission(*_args):
+        error = api.TwirpError('not_found', 'participant does not exist', status=404)
+        raise HTTPException(409, '课堂音视频连接已中断') from error
+
+    monkeypatch.setattr(media, 'permission', permission)
+    response = client.patch(f'/api/live/lessons/{lid}/members/{bob_id}', headers=alice,
+                            json={'can_share': True})
+
+    assert response.status_code == 200, response.text
+    assert response.json()['media_pending'] is True
+    assert response.json()['can_share'] == 1
+    with connect() as db:
+        assert db.execute('SELECT can_share FROM live_presence WHERE lesson_id=? AND user_id=?',
+                           (lid, bob_id)).fetchone()[0] == 1
 
 
 def test_people_admin_isolation_and_live_roster_freeze(client, monkeypatch):

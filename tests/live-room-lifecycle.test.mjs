@@ -66,6 +66,21 @@ test('a stale SFU participant is reconnected before the user retries screen shar
   assert.match(room.notifications.at(-1),/再次点击.*共享屏幕/);
 });
 
+test('a pending share permission triggers media recovery without extending stale presence',async()=>{
+  let presenceCalls=0,reconnects=0;
+  const room=await harness(async path=>path.endsWith('/members/1')?{media_pending:true}:state());
+  room.isHost=true;room.permissions={can_share:false};room.credentials={};room.lastHeartbeat=Date.now();
+  room.presence=async()=>{presenceCalls++;};
+  room.pollOnce=async()=>{reconnects++;room.connection.dataset.state='connected';room.reconnectNeeded=false;};
+  room.room={localParticipant:{isScreenShareEnabled:false,setScreenShareEnabled:async()=>{throw new Error('picker must wait for activation');}}};
+
+  await room.toggleShare();
+  await new Promise(resolve=>setImmediate(resolve));
+
+  assert.equal(reconnects,1);assert.equal(presenceCalls,0);
+  assert.match(room.notifications.at(-1),/再点击共享屏幕/);
+});
+
 test('polling and repeated clicks cannot open concurrent screen pickers',async()=>{
   let calls=0;const pending=[];
   const room=await harness(async()=>state());room.permissions={can_share:true};room.credentials={};
