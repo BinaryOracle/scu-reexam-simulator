@@ -90,6 +90,7 @@ export class Classroom {
     try{
     const local=this.room.localParticipant;
     if(local.isScreenShareEnabled){await local.setScreenShareEnabled(false);return;}
+    if(!window.isSecureContext)throw new Error('Chrome 仅允许在安全连接中共享屏幕。请通过 HTTPS 打开 https://42.194.164.15/ 后重新进入课堂。');
     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('当前浏览器不支持屏幕共享，请使用最新版 Chrome 或 Edge，通过本机地址或 HTTPS 打开课堂。');
     if(this.isHost&&!this.permissions.can_share){
       try{await api(`/live/lessons/${this.lesson.id}/members/${state.user.id}`,{method:'PATCH',body:JSON.stringify({can_share:true})});}

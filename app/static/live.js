@@ -5,7 +5,7 @@ import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=
 import {liveRoute,liveDate,recordingText,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261121-markdown-v1';
 import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261126-course-popover-resize-v1';
 import {mediaLease} from './live-devices.mjs?v=1';
-import {Classroom} from './live-room.js?v=20261130-live-resume-v1';
+import {Classroom} from './live-room.js?v=20261201-secure-screen-share-v1';
 import {writeAppRoute} from './view-route.mjs?v=20261115-navigation-v3';
 let revision=0,room=null,pageTimer=null;
 const root=()=>document.getElementById('liveContent');

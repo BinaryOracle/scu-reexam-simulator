@@ -83,7 +83,7 @@ sh scripts/prepare_judge.sh
 
 公网部署适用于一个 Linux 主机上的单机试点。应用仍使用一个 Uvicorn worker、SQLite 和本地持久盘；不要通过多 worker 或多应用副本横向扩展。该版本没有提供公网 LiveKit/TURN 的自动安装器。管理员必须完成本节网络、证书、ICE、Egress sandbox 和持久卷配置后再开放服务。
 
-仅部署网站和面试、上机功能时，可直接使用公网 IP 和 Let’s Encrypt 的短期 IP 证书，无需自有域名。已验证的 systemd、Nginx、续期和评测镜像配置见 [IP HTTPS 部署配置](../deploy/linux/README.md)。普通公网 HTTP IP 不属于浏览器安全来源，不能正常使用麦克风；受信任的 HTTPS IP 可以。本机 `http://localhost` 和回环地址属于浏览器例外。
+仅部署网站和面试、上机功能时，可直接使用公网 IP 和 Let’s Encrypt 的短期 IP 证书，无需自有域名。已验证的 systemd、Nginx、续期和评测镜像配置见 [IP HTTPS 部署配置](../deploy/linux/README.md)。普通公网 HTTP IP 不属于浏览器安全来源，不能正常使用麦克风或屏幕共享；公网 Nginx 应将 HTTP 跳转至证书对应的 HTTPS IP。本机 `http://localhost` 和回环地址属于浏览器例外。
 
 ### 规划主机与域名
 

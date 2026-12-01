@@ -6,8 +6,9 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 async function harness(request){
   const frameJobs=[];
   const notifications=[];
+  const browser={isSecureContext:true};
   const context=createContext({Date,JSON,Boolean,requestAnimationFrame:job=>(frameJobs.push(job),frameJobs.length),
-    navigator:{mediaDevices:{getDisplayMedia(){}},userActivation:{isActive:true}}});
+    navigator:{mediaDevices:{getDisplayMedia(){}},userActivation:{isActive:true}},window:browser});
   const exports=(values)=>new SyntheticModule(Object.keys(values),function(){for(const [key,value]of Object.entries(values))this.setExport(key,value);},{context});
   const api=exports({api:request,state:{user:{id:1}}});
   const ui=exports(Object.fromEntries(['el','button','notify','confirmAction','modal','materialList','field'].map(key=>[key,key==='notify'?(message)=>notifications.push(message):()=>{}])));
@@ -20,9 +21,22 @@ async function harness(request){
     connection:{dataset:{state:'connected'}},notifications,permissions:{},like:{lastChild:{}},memberControl:{lastChild:{}},recordIndicator:{classList:{toggle(){}}},updateStageStatus(){},
     showBanner(){},hideBanner(){},checkShareHealth(){},renderMedia(){},renderMembers(){},appendMessages(){},syncControls(){},
     flushMedia(){frameJobs.splice(0).forEach(job=>job());}});
+  room.browser=browser;
   return room;
 }
 const state=()=>({status:'live',members:[],messages:[],likes:0,recording_status:'idle'});
+
+test('insecure page explains that Chrome requires HTTPS for screen capture',async()=>{
+  const room=await harness(async()=>state());room.permissions={can_share:true};room.credentials={};
+  room.browser.isSecureContext=false;
+  room.room={localParticipant:{isScreenShareEnabled:false,setScreenShareEnabled:async()=>{throw new Error('screen capture must not start');}}};
+  await assert.rejects(room.toggleShare(),/HTTPS/);
+});
+
+test('public HTTP redirects to the certificate-backed HTTPS origin',async()=>{
+  const source=await readFile(new URL('../deploy/linux/scu-app-https.conf',import.meta.url),'utf8');
+  assert.match(source,/location \/\s*\{\s*return 301 https:\/\/42\.194\.164\.15\$request_uri;/);
+});
 
 test('screen sharing bounds capture and encoding without capturing system audio by default',async()=>{
   let args;
