@@ -414,6 +414,17 @@ def test_recording_failure_is_visible_not_fake_success(client, monkeypatch):
     assert client.post(f"/api/live/recordings/{lesson['recordings'][0]['id']}/playback", headers=alice).status_code == 409
 
 
+def test_recording_start_signal_failure_has_actionable_host_message(client, monkeypatch):
+    from app.db import connect
+    admin, alice, cid, lid, calls = active_lesson(client, monkeypatch)
+    with connect() as db:
+        db.execute("INSERT INTO live_recordings(lesson_id,status,path,error) VALUES (?,'failed','failed.mp4','Start signal not received')", (lid,))
+    response = client.get(f'/api/live/lessons/{lid}/state', headers=alice)
+    assert response.status_code == 200
+    assert '共享屏幕' in response.json()['recording_error']
+    assert 'Start signal not received' not in response.json()['recording_error']
+
+
 def test_permission_failure_does_not_publish_grant(client, monkeypatch):
     from fastapi import HTTPException
     from app.services import live_media as media

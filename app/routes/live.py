@@ -293,14 +293,18 @@ async def join(lid: int, user=Depends(current_user)):
 
 def state_view(db, lid, user, after=0):
     row, parent = store.lesson(db, lid, user)
+    latest_recording = db.execute('SELECT status,error FROM live_recordings WHERE lesson_id=? ORDER BY id DESC LIMIT 1', (lid,)).fetchone()
     members = [{**dict(item), **{key: bool(item[key]) for key in ('hand', 'request_share', 'can_speak', 'can_share', 'muted')},
                 'is_host': item['user_id'] == parent['host_id']} for item in db.execute('''SELECT p.user_id,u.username,p.hand,p.request_share,p.can_speak,p.can_share,COALESCE((SELECT muted FROM live_moderation mod WHERE mod.lesson_id=p.lesson_id AND mod.user_id=p.user_id),0) AS muted
                 FROM live_presence p JOIN users u ON u.id=p.user_id WHERE lesson_id=? AND seen>=? ORDER BY p.seen''',
                 (lid, time.time() - media.settings()['presence_seconds']))]
     own = next((item for item in members if item['user_id'] == user['id']), {})
+    is_host = parent['host_id'] == user['id'] or store.manage(parent, user)
     return {'status': row['status'], 'messages': [dict(item) for item in db.execute('''SELECT m.id,m.user_id,u.username,m.content,m.created
         FROM live_messages m JOIN users u ON u.id=m.user_id WHERE lesson_id=? AND m.id>? ORDER BY m.id LIMIT 200''', (lid, after))],
-        'members': members, 'likes': row['likes'], 'recording_status': store.recording_status(db, lid), 'muted': own.get('muted', False)}
+        'members': members, 'likes': row['likes'], 'recording_status': latest_recording['status'] if latest_recording else 'idle',
+        'recording_error': store.recording_error_message(latest_recording['error']) if latest_recording and is_host else '',
+        'muted': own.get('muted', False)}
 
 
 @router.get('/lessons/{lid}/state')

@@ -1,8 +1,9 @@
 /** LiveKit classroom lifecycle: stable media panes, moderated controls and recoverable interaction. */
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=1';
-import {elapsed,orderedMembers,recordingText} from './live-model.mjs?v=1';
+import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261201-recording-cancel-v1';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';
+import {createFullscreenControl} from './live-fullscreen.mjs?v=20261201-fullscreen-control-v1';
 const paths={mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',camera:'M16 8l6-4v16l-6-4M2 5h14v14H2z',screen:'M3 3h18v14H3zM8 22h8m-4-5v5M8 9l4-4 4 4m-4-4v9',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 5-3 7-7 7-3 0-5-2-7-5L3 12a2 2 0 0 1 3-2l2 2z',chat:'M3 3h18v14H9l-6 4V3zM7 7h10M7 11h7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',files:'M4 3h6l2 3h8v15H4zM8 11h8M8 15h6',like:'M7 10l5-8c2 0 3 2 2 5l-1 3h7l-2 12H7V10ZM2 10h5v12H2z',record:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8h8v8H8z',exit:'M9 5H3v14h6m6-14 7 7-7 7m-8-7h15',expand:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'};
 function icon(name){const box=el('span','','live-control-icon');box.setAttribute('aria-hidden','true');box.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;return box;}
 function control(name,label,action,extra=''){const node=button('',action,`live-control ${extra}`);node.append(icon(name),el('span',label));node.setAttribute('aria-label',label);node.title=label;return node;}
@@ -21,7 +22,7 @@ export class Classroom {
     this.shell=el('section','','live-classroom');this.root.replaceChildren(this.shell);
     const header=el('header','','live-room-header');const title=el('div','','live-room-title');title.append(el('span','知序 · 直播课堂','live-room-brand'),el('h1',this.lesson.title));
     const meta=el('div','','live-room-meta');this.connection=el('span','正在连接…','live-network');this.connection.setAttribute('role','status');this.clock=el('time','00:00');this.recordIndicator=el('span','未录制','live-record-indicator');
-    this.fullscreen=button('⛶',async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await this.shell.requestFullscreen();},'live-header-button');this.fullscreen.setAttribute('aria-label','切换全屏');
+    this.fullscreenControl=createFullscreenControl(this.shell,{document,button,notify});this.fullscreen=this.fullscreenControl.node;
     meta.append(this.connection,this.recordIndicator,this.clock,this.fullscreen);header.append(title,meta);
     this.body=el('div','','live-room-body');this.media=el('div','','live-room-media');this.stage=el('div','','live-main-stage');this.stageMedia=el('div','','live-stage-media');
     this.stageFallback=el('div','','live-stage-fallback');const mark=el('div',this.lesson.course_title?.slice(0,1)||'知','live-stage-avatar');this.stageTitle=el('h2',this.lesson.title);this.stageCaption=el('p','等待主持人共享屏幕，或开启摄像头。');this.stageRecovery=button('重新连接画面',()=>this.recoverStage(),'button live-stage-recovery');this.stageRecovery.hidden=true;this.stageFallback.setAttribute('role','status');this.stageFallback.append(mark,this.stageTitle,this.stageCaption,this.stageRecovery);
@@ -133,8 +134,9 @@ export class Classroom {
       this.chatInput.disabled=Boolean(self.muted);this.chatInput.placeholder=self.muted?'当前已被禁言':'说点什么，或留下你的问题…';this.send.disabled=Boolean(self.muted);
     }
     this.members=result.members;this.renderMembers();this.appendMessages(result.messages||[]);this.like.lastChild.textContent=`点赞 ${result.likes||0}`;this.memberControl.lastChild.textContent=`成员 ${result.members.length}`;
-    this.recordingStatus=result.recording_status;const recording=['starting','recording','stopping','processing'].includes(result.recording_status);this.recordIndicator.textContent=recordingText(result.recording_status);this.recordIndicator.classList.toggle('active',recording);
-    if(this.record){this.record.lastChild.textContent=result.recording_status==='unknown'?'核对录制状态':result.recording_status==='recording'?'停止录制':'开始录制';this.record.setAttribute('aria-label',this.record.lastChild.textContent);this.record.title=this.record.lastChild.textContent;this.record.disabled=['starting','stopping','processing'].includes(result.recording_status);this.record.classList.toggle('is-recording',result.recording_status==='recording');}
+    const previousRecordingStatus=this.recordingStatus;this.recordingStatus=result.recording_status;const recording=['starting','recording','stopping','processing'].includes(result.recording_status);this.recordIndicator.textContent=recordingText(result.recording_status);this.recordIndicator.classList.toggle('active',recording);
+    if(this.isHost&&result.recording_status==='failed'&&previousRecordingStatus!=='failed'&&result.recording_error)notify(result.recording_error,'error');
+    if(this.record){const action=recordingControl(result.recording_status);this.record.lastChild.textContent=action.label;this.record.setAttribute('aria-label',action.label);this.record.title=action.label;this.record.disabled=action.disabled;this.record.classList.toggle('is-recording',result.recording_status==='recording');}
     this.lastState=result;this.syncControls();void this.checkShareHealth();
   }
   appendMessages(items){
@@ -277,7 +279,7 @@ export class Classroom {
       if(!this.closed&&this.shareHealth===health){health.failed=true;this.showBanner('共享画面发送未恢复，请停止共享并重新选择课件标签页。');}
     }finally{this.shareHealthBusy=false;}
   }
-  async recording(){const action=this.recordingStatus==='unknown'?'reconcile':this.recordingStatus==='recording'?'stop':'start';if(action==='stop'&&!await confirmAction('停止后，本段录播会进入处理状态。',{title:'停止课堂录制？',confirmText:'停止录制'}))return;await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action})});await this.pollOnce();}
+  async recording(){const action=this.recordingStatus==='unknown'?'reconcile':['starting','recording'].includes(this.recordingStatus)?'stop':'start';if(action==='stop'&&!await confirmAction('停止后，本段录播会进入处理状态。',{title:'停止课堂录制？',confirmText:'停止录制'}))return;await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action})});await this.pollOnce();}
   async deviceSettings(){
     const {dialog,body,footer}=modal('音视频设备','请先授权设备，再选择要使用的麦克风、摄像头或扬声器。');const devices=await navigator.mediaDevices.enumerateDevices();if(!dialog.isConnected)return;
     const controls=[];for(const [kind,label]of [['audioinput','麦克风'],['videoinput','摄像头'],['audiooutput','扬声器']]){const select=el('select');for(const [index,device]of devices.filter(item=>item.kind===kind).entries())select.append(Object.assign(el('option',device.label||`${label} ${index+1}`),{value:device.deviceId}));if(!select.options.length)select.append(Object.assign(el('option','尚未授权或没有可用设备'),{value:''}));select.value=this.room.getActiveDevice(kind)||select.value;body.append(field(label,select));controls.push([kind,select]);}
@@ -288,6 +290,7 @@ export class Classroom {
   async finishExit(){if(this.closed)return;this.dispose({leave:true});await this.onExit();}
   dispose({leave=true}={}){
     if(this.closed)return;this.closed=true;clearTimeout(this.pollTimer);clearInterval(this.clockTimer);cancelAnimationFrame(this.mediaFrame);window.removeEventListener('beforeunload',this.beforeUnload);window.removeEventListener('pagehide',this.pageHide);
+    this.fullscreenControl?.dispose();
     this.room?.disconnect(true);for(const timer of this.screenTrackWaiters?.values()||[])clearTimeout(timer);this.screenTrackWaiters?.clear();for(const track of this.mountedTracks.values())track.detach();this.audioNodes.clear();this.stagePlayback?.dispose();for(const tile of this.strip.children)tile._track?.detach();
     if(document.fullscreenElement===this.shell)void document.exitFullscreen().catch(()=>{});
     // Keep a short authenticated leave request alive during document navigation.

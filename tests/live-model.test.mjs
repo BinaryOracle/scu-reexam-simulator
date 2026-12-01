@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveRoute, courseCatalogScope, elapsed, recordingText, orderedMembers, mayJoin, needsLessonUpdates } from '../app/static/live-model.mjs';
+import { liveRoute, courseCatalogScope, elapsed, recordingText, recordingControl, orderedMembers, mayJoin, needsLessonUpdates } from '../app/static/live-model.mjs';
 test('accepts only positive safe course and lesson route identifiers',()=>{
   assert.deepEqual(liveRoute('#view=live/course/12'),{kind:'course',id:12});
   assert.deepEqual(liveRoute('#view=live/lesson/2'),{kind:'lesson',id:2});
@@ -31,6 +31,12 @@ test('keeps host and pending hands prominent without mutating server data',()=>{
 });
 test('never labels an unfinished or failed recording playable',()=>{
  assert.equal(recordingText('failed'),'录制失败');assert.equal(recordingText('processing'),'回放处理中');assert.equal(recordingText('ready'),'可观看');assert.equal(recordingText('recording'),'正在录制');
+});
+test('keeps a stalled recording cancellable and prevents repeated stop requests',()=>{
+ assert.deepEqual(recordingControl('starting'),{label:'取消录制',disabled:false});
+ assert.deepEqual(recordingControl('recording'),{label:'停止录制',disabled:false});
+ assert.deepEqual(recordingControl('stopping'),{label:'开始录制',disabled:true});
+ assert.deepEqual(recordingControl('processing'),{label:'开始录制',disabled:true});
 });
 test('only a live configured classroom accepts entry',()=>{
  assert.equal(mayJoin({status:'scheduled',configured:true}),false);assert.equal(mayJoin({status:'live',configured:false}),false);assert.equal(mayJoin({status:'ended',configured:true}),false);assert.equal(mayJoin({status:'live',configured:true}),true);

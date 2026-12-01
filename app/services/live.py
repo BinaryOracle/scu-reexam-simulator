@@ -72,10 +72,21 @@ def recording_status(db, lid):
     return row['status'] if row else 'idle'
 
 
+def recording_error_message(error):
+    """Translate recorder diagnostics into actionable classroom guidance."""
+    if 'Start signal not received' in error:
+        return '没有检测到可录制的音视频。请先共享屏幕或开启摄像头/麦克风，确认课堂中出现画面后再重试。'
+    if 'websocket url timeout reached' in error.lower():
+        return '录制浏览器连接直播服务超时。请稍后重试；若再次失败，请联系管理员检查录制服务网络。'
+    if '私有视频文件' in error or '共享目录' in error:
+        return '录制完成但私有视频文件不可用，请联系管理员检查录制存储。'
+    return '录制未能完成。请重试；如果再次失败，请联系管理员检查录制服务。' if error else ''
+
+
 def lesson_view(db, row, parent, user):
     return {**row, 'course_title': parent['title'], 'is_host': parent['host_id'] == user['id'],
             'can_manage': manage(parent, user), 'configured': media.configured(),
             'materials': [dict(item) for item in db.execute('SELECT id,name,size FROM live_materials WHERE lesson_id=?', (row['id'],))],
-            'recordings': [{**dict(item), 'url': f"/api/live/recordings/{item['id']}/file" if item['status'] == 'ready' else None}
+            'recordings': [{**dict(item), 'error': recording_error_message(item['error']), 'url': f"/api/live/recordings/{item['id']}/file" if item['status'] == 'ready' else None}
                            for item in db.execute('SELECT id,status,error FROM live_recordings WHERE lesson_id=? ORDER BY id', (row['id'],))],
             'recording_status': recording_status(db, row['id'])}
