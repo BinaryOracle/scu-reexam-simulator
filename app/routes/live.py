@@ -597,14 +597,12 @@ async def webhook(request: Request):
             except ValueError:
                 lid, uid = None, None
             if lid is not None:
-                admitted = db.execute('''SELECT p.*,c.host_id FROM live_presence p
-                    JOIN live_lessons l ON l.id=p.lesson_id JOIN live_courses c ON c.id=l.course_id
-                    JOIN users u ON u.id=p.user_id
-                    WHERE p.lesson_id=? AND p.user_id=? AND l.status='live' AND c.publication_status='published' AND u.is_active=1
-                    AND p.seen>=? AND (c.host_id=p.user_id OR EXISTS(
-                        SELECT 1 FROM live_members m WHERE m.course_id=c.id AND m.user_id=p.user_id))''',
+                admitted = db.execute('''SELECT p.*,l.course_id FROM live_presence p
+                    JOIN live_lessons l ON l.id=p.lesson_id
+                    WHERE p.lesson_id=? AND p.user_id=? AND l.status='live' AND p.seen>=?''',
                     (lid, uid, time.time()-media.settings()['presence_seconds'])).fetchone()
-                if not admitted:
+                participant = db.execute('SELECT * FROM users WHERE id=? AND is_active=1', (uid,)).fetchone() if admitted else None
+                if not admitted or not participant or not learning.can_access_course(db, admitted['course_id'], dict(participant)):
                     await media.call('room', 'remove_participant', api.RoomParticipantIdentity(room=room_name, identity=event.participant.identity))
                 else:
                     # Reconcile reconnects carrying a previously issued token with current grants.

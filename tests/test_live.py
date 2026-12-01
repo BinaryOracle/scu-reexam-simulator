@@ -372,6 +372,34 @@ def test_recording_signed_webhook_ticket_and_membership_recheck(client, monkeypa
     assert client.get(ticket).status_code == 401
 
 
+@pytest.mark.parametrize(('access_mode', 'self_enroll'), [('public', False), ('roster', True)])
+def test_course_entitled_learner_is_not_removed_from_livekit_room(client, monkeypatch, access_mode, self_enroll):
+    import base64
+    import hashlib
+    import json
+    import time
+    from livekit import api
+    from app.db import connect
+    _, _, cid, lid, calls = active_lesson(client, monkeypatch)
+    bob = login(client, 'bob')
+    uid = client.get('/api/me', headers=bob).json()['id']
+    with connect() as db:
+        db.execute('UPDATE live_courses SET access_mode=?, publication_status=? WHERE id=?',
+                   (access_mode, 'published', cid))
+        if self_enroll:
+            db.execute('INSERT INTO course_self_enrollments(course_id,user_id) VALUES (?,?)', (cid, uid))
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=bob).status_code == 200
+    body = json.dumps({'event': 'participant_joined', 'id': 'EV_public_learner',
+        'createdAt': str(int(time.time())), 'room': {'sid': 'RM_test', 'name': f'classroom-{lid}'},
+        'participant': {'sid': 'PA_test', 'identity': str(uid),
+            'permission': {'canSubscribe': True, 'canPublish': False, 'canPublishData': False}}})
+    signature = api.AccessToken('test-key', 'a' * 32).with_sha256(
+        base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()).to_jwt()
+    response = client.post('/api/live/webhook', content=body, headers={'Authorization': signature})
+    assert response.status_code == 200, response.text
+    assert not any(call[1] == 'remove_participant' for call in calls)
+
+
 def test_recording_failure_is_visible_not_fake_success(client, monkeypatch):
     from fastapi import HTTPException
     from app.services import live_media as media
