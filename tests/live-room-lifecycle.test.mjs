@@ -7,7 +7,7 @@ async function harness(request){
   const frameJobs=[];
   const notifications=[];
   const browser={isSecureContext:true};
-  const context=createContext({Date,JSON,Boolean,requestAnimationFrame:job=>(frameJobs.push(job),frameJobs.length),
+  const context=createContext({Date,JSON,Boolean,setTimeout,clearTimeout,requestAnimationFrame:job=>(frameJobs.push(job),frameJobs.length),
     navigator:{mediaDevices:{getDisplayMedia(){}},userActivation:{isActive:true}},window:browser});
   const exports=(values)=>new SyntheticModule(Object.keys(values),function(){for(const [key,value]of Object.entries(values))this.setExport(key,value);},{context});
   const api=exports({api:request,state:{user:{id:1}}});
@@ -19,7 +19,7 @@ async function harness(request){
   const room=Object.create(module.namespace.Classroom.prototype);
   Object.assign(room,{lesson:{id:7},after:0,lastHeartbeat:0,closed:false,
     connection:{dataset:{state:'connected'}},notifications,permissions:{},like:{lastChild:{}},memberControl:{lastChild:{}},recordIndicator:{classList:{toggle(){}}},updateStageStatus(){},
-    showBanner(){},hideBanner(){},checkShareHealth(){},renderMedia(){},renderMembers(){},appendMessages(){},syncControls(){},
+    showBanner(){},hideBanner(){},checkShareHealth(){},renderMedia(){},renderMembers(){},appendMessages(){},syncControls(){},stageCaption:{textContent:''},
     flushMedia(){frameJobs.splice(0).forEach(job=>job());}});
   room.browser=browser;
   return room;
@@ -79,6 +79,25 @@ test('a pending share permission triggers media recovery without extending stale
 
   assert.equal(reconnects,1);assert.equal(presenceCalls,0);
   assert.match(room.notifications.at(-1),/再点击共享屏幕/);
+});
+
+test('a missing remote screen is resubscribed once instead of reconnecting the whole room',async()=>{
+  const room=await harness(async()=>state());const calls=[];
+  const pub={trackSid:'screen-track',source:'screen_share',setSubscribed:async value=>{calls.push(value);}};
+  room.SDK={Track:{Source:{ScreenShare:'screen_share'}}};room.scheduleMediaRender=()=>calls.push('render');
+  room.waitForScreenTrack=()=>calls.push('wait');
+  await room.recoverRemoteTrack(pub);await room.recoverRemoteTrack(pub);
+  assert.deepEqual(calls,[false,true,'render','wait']);
+  assert.equal(room.reconnectNeeded,undefined);
+});
+
+test('a receiver with no frames records stage diagnostics and requests one resubscribe',async()=>{
+  const room=await harness(async()=>state());let resubscribes=0;
+  const item={track:{sid:'remote-screen',getReceiverStats:async()=>[{framesReceived:0,bytesReceived:0}]},person:{identity:'2'},screen:true,
+    pub:{trackSid:'remote-screen',source:'screen_share',setSubscribed:async()=>{resubscribes++;}}};
+  room.SDK={Track:{Source:{ScreenShare:'screen_share'}}};room.scheduleMediaRender=()=>{};room.waitForScreenTrack=()=>{};
+  await room.diagnoseStage(item);
+  assert.equal(resubscribes,2);assert.equal(room.screenRecoveryAttempts.has('remote-screen'),true);
 });
 
 test('polling and repeated clicks cannot open concurrent screen pickers',async()=>{

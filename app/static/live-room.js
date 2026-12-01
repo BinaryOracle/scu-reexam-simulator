@@ -15,7 +15,7 @@ function isCameraPublication(pub,SDK){const expected=SDK?.Track?.Source?.Camera;
 function stageKey(item){return item?`${item.person.identity}:${item.screen?'screen':'camera'}:${item.track?.sid||''}`:'';}
 export class Classroom {
   constructor(root,lesson,credentials,onExit){
-    this.root=root;this.lesson=lesson;this.credentials=credentials;this.onExit=onExit;this.closed=false;this.isHost=credentials.is_host;this.permissions={can_speak:credentials.can_speak,can_share:credentials.can_share};this.messages=new Set();this.after=0;this.members=[];this.lastState=null;this.mediaNodes=new Map();this.mountedTracks=new Map();this.audioNodes=new Map();this.created=Date.now();this.lastHeartbeat=0;this.tab='chat';this.panelOpen=true;this.hand=false;this.requestShare=false;this.selectedStageKey='';this.screenTrackWaiters=new Map();this.build();
+    this.root=root;this.lesson=lesson;this.credentials=credentials;this.onExit=onExit;this.closed=false;this.isHost=credentials.is_host;this.permissions={can_speak:credentials.can_speak,can_share:credentials.can_share};this.messages=new Set();this.after=0;this.members=[];this.lastState=null;this.mediaNodes=new Map();this.mountedTracks=new Map();this.audioNodes=new Map();this.created=Date.now();this.lastHeartbeat=0;this.tab='chat';this.panelOpen=true;this.hand=false;this.requestShare=false;this.selectedStageKey='';this.screenTrackWaiters=new Map();this.screenRecoveryAttempts=new Set();this.stageDiagnosticKey='';this.build();
   }
   build(){
     this.shell=el('section','','live-classroom');this.root.replaceChildren(this.shell);
@@ -185,7 +185,7 @@ export class Classroom {
     const main=selected||remoteScreen||activeCamera||remoteCamera||localCamera||(remoteScreenPending&&previousStillValid?previous:undefined);const currentStageKey=stageKey(main);
     if(this.selectedStageKey&&!selected)this.selectedStageKey='';
     this.stageMain=main;this.localScreen=localScreen;this.stageScreen=remoteScreen;this.remoteScreenPending=remoteScreenPending;
-    if(currentStageKey!==this.stageKey||main?.track!==this.stageTrack){this.stagePlayback?.dispose();this.stagePlayback=null;this.stageMedia.replaceChildren();this.stageKey=currentStageKey;this.stageTrack=main?.track;this.playbackState=main?'connecting':'unavailable';if(main){this.stagePlayback=mountVideo(main.track,this.stageMedia,{onState:value=>{this.playbackState=value;this.updateStageStatus();}});this.stageNode=this.stagePlayback.node;this.stageNode.classList.toggle('camera',!main.screen);}}
+    if(currentStageKey!==this.stageKey||main?.track!==this.stageTrack){this.stagePlayback?.dispose();this.stagePlayback=null;this.stageMedia.replaceChildren();this.stageKey=currentStageKey;this.stageTrack=main?.track;this.playbackState=main?'connecting':'unavailable';this.stageDiagnosticKey='';if(main){this.stagePlayback=mountVideo(main.track,this.stageMedia,{onState:value=>{this.playbackState=value;this.updateStageStatus();if(value==='unavailable')void this.diagnoseStage(main);}});this.stageNode=this.stagePlayback.node;this.stageNode.classList.toggle('camera',!main.screen);}}
     this.stageName.hidden=!main;this.stageName.textContent=main?`${main.person.name||main.person.identity}${main.screen?' · 正在共享屏幕':''}`:'';
     this.updateStageStatus();
     const tileItems=[];for(const person of participants){const camera=videos.find(item=>item.camera&&item.person===person);tileItems.push(camera||{person,track:null,screen:false,camera:true});if(person!==this.room.localParticipant){for(const item of remoteScreens.filter(entry=>entry.person===person))tileItems.push(item);}}
@@ -215,8 +215,40 @@ export class Classroom {
     if(this.closed||this.stageRecovering)return;this.stageRecovering=true;this.stageRecovery.disabled=true;
     try{
       if(this.playbackState==='blocked')await this.stagePlayback?.play();
-      else{this.reconnectNeeded=true;await this.pollOnce();}
+      else if(this.stageMain?.screen&&this.stageMain.person!==this.room.localParticipant){
+        this.screenRecoveryAttempts.delete(this.stageMain.pub.trackSid||this.stageMain.track.sid);
+        await this.recoverRemoteTrack(this.stageMain.pub);
+      }else{this.reconnectNeeded=true;await this.pollOnce();}
     }finally{this.stageRecovering=false;this.stageRecovery.disabled=false;}
+  }
+  async diagnoseStage(item){
+    const track=item.track,key=track.sid;if(this.stageDiagnosticKey===key)return;this.stageDiagnosticKey=key;
+    try{
+      const stats=await track.getReceiverStats?.();if(this.closed||this.stageDiagnosticKey!==key)return;
+      const received=stats?.reduce((sum,value)=>sum+(value.framesReceived||0),0)||0;
+      const bytes=stats?.reduce((sum,value)=>sum+(value.bytesReceived||0),0)||0;
+      console.info('[classroom-media]',{phase:'remote-video-unavailable',participant:item.person.identity,trackSid:key,framesReceived:received,bytesReceived:bytes,connection:this.room?.state});
+      if(item.screen&&received===0)await this.recoverRemoteTrack(item.pub);
+    }catch(error){console.warn('[classroom-media] unable to inspect remote video',error?.name||'Error');}
+  }
+  async recoverRemoteTrack(pub){
+    if(this.closed||!pub?.setSubscribed||!isScreenPublication(pub,this.SDK))return;
+    if(!this.screenRecoveryAttempts)this.screenRecoveryAttempts=new Set();
+    const key=pub.trackSid||pub.track?.sid;if(!key||this.screenRecoveryAttempts.has(key))return;
+    this.screenRecoveryAttempts.add(key);
+    try{
+      await pub.setSubscribed(false);
+      await new Promise(resolve=>setTimeout(resolve,250));
+      if(this.closed)return;
+      await pub.setSubscribed(true);
+      if(this.closed)return;
+      this.scheduleMediaRender();this.waitForScreenTrack(pub);
+      console.info('[classroom-media]',{phase:'remote-screen-resubscribe',trackSid:key,result:'requested'});
+    }catch(error){
+      this.screenRecoveryAttempts.delete(key);
+      console.warn('[classroom-media] remote screen resubscribe failed',error?.name||'Error');
+      if(!this.closed)this.stageCaption.textContent='自动恢复未成功，请再次点击“重新连接画面”；共享者也可以停止后重新共享。';
+    }
   }
   async checkShareHealth(){
     if(this.closed||this.shareHealthBusy||this.shareBusy||!this.room?.localParticipant)return;
