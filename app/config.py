@@ -286,7 +286,7 @@ def _live_config(config):
                 'api_secret_env': 'LIVEKIT_API_SECRET', 'credentials_file': '', 'max_participants': 50,
                 'presence_seconds': 60, 'token_seconds': 120, 'material_max_mb': 25,
                 'directory': 'data/live', 'egress_directory': '/out',
-                'recording_enabled': False, 'playback_seconds': 14400, 'like_interval_seconds': 1}
+                'recording_enabled': False, 'recording_start_timeout_seconds': 90, 'playback_seconds': 14400, 'like_interval_seconds': 1}
     defaults.update(screen_share_width=1920, screen_share_height=1080,
                     screen_share_frame_rate=15, screen_share_max_bitrate=3000000,
                     recording_width=1920, recording_height=1080,
@@ -301,7 +301,7 @@ def _live_config(config):
                                   ('recording_audio_bitrate', 32, 320)]:
         if type(live[key]) is not int or not minimum <= live[key] <= maximum:
             raise ValueError(f'live.{key} 必须在 {minimum} 到 {maximum} 之间')
-    for key in ('max_participants', 'presence_seconds', 'token_seconds', 'material_max_mb', 'playback_seconds', 'like_interval_seconds'):
+    for key in ('max_participants', 'presence_seconds', 'token_seconds', 'material_max_mb', 'playback_seconds', 'like_interval_seconds', 'recording_start_timeout_seconds'):
         maximum = {'max_participants': 50, 'material_max_mb': 100, 'token_seconds': 300, 'playback_seconds': 86400}.get(key, 3600)
         minimum = 15 if key == 'presence_seconds' else 1
         if type(live[key]) is not int or not minimum <= live[key] <= maximum:

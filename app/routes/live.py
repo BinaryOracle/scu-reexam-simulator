@@ -499,6 +499,31 @@ def delete_material(mid: int, user=Depends(current_user)):
     return {}
 
 
+def apply_recording_info(db, row, info):
+    """Use the same verified, monotonic recording lifecycle for callbacks and queries."""
+    status_name = api.EgressStatus.Name(info.status)
+    if status_name == 'EGRESS_COMPLETE':
+        expected = str(Path(media.settings()['egress_directory']) / row['path'])
+        path = private_path('recordings', row['path'])
+        ready = any(item.filename == expected and item.size > 0 and path.is_file()
+                    and path.stat().st_size == item.size for item in info.file_results)
+        status, error = ('ready', '') if ready else ('failed', '录制结束但私有视频文件尚不可用，请检查 Egress 共享目录')
+    elif status_name == 'EGRESS_ABORTED' and row['error'] == '用户取消启动录制':
+        status, error = 'cancelled', ''
+    elif status_name in ('EGRESS_FAILED', 'EGRESS_ABORTED', 'EGRESS_LIMIT_REACHED'):
+        status, error = 'failed', info.error or 'Egress 录制失败'
+    else:
+        status, error = {'EGRESS_STARTING': 'starting', 'EGRESS_ACTIVE': 'recording', 'EGRESS_ENDING': 'stopping'}[status_name], ''
+    rank = {'unknown': 0, 'starting': 0, 'recording': 1, 'stopping': 2, 'ready': 3, 'failed': 3, 'cancelled': 3}
+    if row['status'] in ('ready', 'failed', 'cancelled') or rank[status] < rank[row['status']]:
+        return row['status']
+    if status == 'stopping' and row['error'] == '用户取消启动录制':
+        error = row['error']
+    db.execute('UPDATE live_recordings SET egress_id=?,status=?,error=? WHERE id=?',
+               (info.egress_id, status, error, row['id']))
+    return status
+
+
 @router.post('/lessons/{lid}/recording')
 @serialized_media_write
 async def recording(lid: int, payload: RecordingInput, user=Depends(current_user)):
@@ -524,31 +549,42 @@ async def recording(lid: int, payload: RecordingInput, user=Depends(current_user
                     break
             if match is None:
                 raise HTTPException(409, 'Egress 尚未确认此录制；不能安全重试，请检查服务日志和任务历史')
-            status_name = api.EgressStatus.Name(match.status)
-            if status_name == 'EGRESS_COMPLETE':
-                status = 'ready' if private_path('recordings', active['path']).is_file() else 'failed'
-                error = '' if status == 'ready' else '录制结束但私有文件不可用，请检查共享目录'
-            elif status_name in ('EGRESS_FAILED', 'EGRESS_ABORTED', 'EGRESS_LIMIT_REACHED'):
-                status, error = 'failed', match.error or 'Egress 录制失败，可重新开始'
-            else:
-                status, error = ('stopping' if status_name == 'EGRESS_ENDING' else 'recording'), ''
-            db.execute('UPDATE live_recordings SET egress_id=?,status=?,error=? WHERE id=?', (match.egress_id, status, error, active['id']))
-            return {'status': status}
+            notice = ''
+            if (active['status'] in ('starting', 'unknown') and match.status == api.EgressStatus.EGRESS_STARTING
+                    and match.started_at > 0 and time.time() - match.started_at / 1e9 >= media.settings()['recording_start_timeout_seconds']):
+                match = await media.call('egress', 'stop_egress', api.StopEgressRequest(egress_id=match.egress_id))
+                # Stop has been accepted; stale progress must not put this job back into starting.
+                db.execute("UPDATE live_recordings SET status='stopping' WHERE id=?", (active['id'],))
+                active = db.execute('SELECT * FROM live_recordings WHERE id=?', (active['id'],)).fetchone()
+                notice = '录制启动超时，已请求取消。等待处理完成后可重新录制；课堂直播不受影响。'
+            status = apply_recording_info(db, active, match)
+            error = db.execute('SELECT error FROM live_recordings WHERE id=?', (active['id'],)).fetchone()[0]
+            return {'status': status, 'error': store.recording_error_message(error), 'notice': notice}
         if payload.action == 'stop':
             if not active:
                 return {'status': store.recording_status(db, lid)}
             if not active['egress_id']:
                 raise HTTPException(409, '录制启动状态尚未确认，请检查 Egress 后重试')
             try:
-                await media.call('egress', 'stop_egress', api.StopEgressRequest(egress_id=active['egress_id']))
+                result = await media.call('egress', 'stop_egress', api.StopEgressRequest(egress_id=active['egress_id']))
             except HTTPException:
                 db.execute("UPDATE live_recordings SET error='停止录制失败，请检查 Egress 后重试' WHERE id=?", (active['id'],))
                 db.commit()
                 raise
-            db.execute("UPDATE live_recordings SET status='stopping',error='' WHERE id=?", (active['id'],))
+            db.execute("UPDATE live_recordings SET status='stopping',error=? WHERE id=?",
+                       ('用户取消启动录制' if active['status'] == 'starting' else '', active['id']))
+            if result.status in (api.EgressStatus.EGRESS_COMPLETE, api.EgressStatus.EGRESS_FAILED,
+                                 api.EgressStatus.EGRESS_ABORTED, api.EgressStatus.EGRESS_LIMIT_REACHED):
+                current = db.execute('SELECT * FROM live_recordings WHERE id=?', (active['id'],)).fetchone()
+                return {'status': apply_recording_info(db, current, result)}
             return {'status': 'stopping'}
         if active:
             return {'status': active['status']}
+        participants = await media.call('room', 'list_participants', api.ListParticipantsRequest(room=media.room(lid)))
+        if not any(not person.permission.recorder and not track.muted
+                   and track.type in (api.TrackType.AUDIO, api.TrackType.VIDEO)
+                   for person in participants.participants for track in person.tracks):
+            raise HTTPException(409, '请先共享屏幕或开启摄像头/麦克风，确认课堂中出现音视频后再开始录制。')
         filename = secrets.token_hex(24) + '.mp4'
         private_path('recordings', filename)
         rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'starting',?)", (lid, filename)).lastrowid
@@ -571,7 +607,7 @@ async def recording(lid: int, payload: RecordingInput, user=Depends(current_user
             db.commit()
             raise
         db.execute('UPDATE live_recordings SET egress_id=? WHERE id=?', (result.egress_id, rid))
-        return {'status': 'starting'}
+        return {'status': store.recording_status(db, lid)}
 
 
 @router.post('/webhook')
@@ -622,22 +658,7 @@ async def webhook(request: Request):
                         db.execute('UPDATE live_recordings SET egress_id=? WHERE id=?', (info.egress_id, row['id']))
                         break
             if row:
-                status_name = api.EgressStatus.Name(info.status)
-                if status_name == 'EGRESS_COMPLETE':
-                    expected = str(Path(media.settings()['egress_directory']) / row['path'])
-                    matching = any(item.filename == expected and item.size > 0 for item in info.file_results)
-                    ready = matching and private_path('recordings', row['path']).is_file()
-                    status, error = ('ready', '') if ready else ('failed', '录制结束但私有视频文件尚不可用，请检查 Egress 共享目录')
-                elif status_name in ('EGRESS_FAILED', 'EGRESS_ABORTED', 'EGRESS_LIMIT_REACHED'):
-                    status, error = 'failed', info.error or 'Egress 录制失败'
-                elif status_name == 'EGRESS_ACTIVE':
-                    status, error = 'recording', ''
-                elif status_name == 'EGRESS_ENDING':
-                    status, error = 'stopping', ''
-                else:
-                    status, error = 'starting', ''
-                if row['status'] not in ('ready', 'failed') and not (row['status'] == 'stopping' and status in ('starting', 'recording')):
-                    db.execute('UPDATE live_recordings SET status=?,error=? WHERE id=?', (status, error, row['id']))
+                apply_recording_info(db, row, info)
         db.execute('INSERT INTO live_webhooks VALUES (?,?)', (event.id, time.time()))
     return {}
 

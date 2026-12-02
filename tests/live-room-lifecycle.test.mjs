@@ -1,3 +1,4 @@
+import * as liveModel from '../app/static/live-model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -11,14 +12,15 @@ async function harness(request){
     navigator:{mediaDevices:{getDisplayMedia(){}},userActivation:{isActive:true}},window:browser});
   const exports=(values)=>new SyntheticModule(Object.keys(values),function(){for(const [key,value]of Object.entries(values))this.setExport(key,value);},{context});
   const api=exports({api:request,state:{user:{id:1}}});
-  const ui=exports(Object.fromEntries(['el','button','notify','confirmAction','modal','materialList','field'].map(key=>[key,key==='notify'?(message)=>notifications.push(message):()=>{}])));
-  const model=exports({elapsed:()=>'',orderedMembers:x=>x,recordingText:x=>x});
+  const ui=exports(Object.fromEntries(['el','button','notify','confirmAction','modal','materialList','field'].map(key=>[key,key==='notify'?(message)=>notifications.push(message):key==='confirmAction'?async()=>true:()=>{}])));
+  const model=exports(liveModel);
+  const fullscreen=exports({createFullscreenControl:()=>({node:{},dispose(){}})});
   const video=exports({mountVideo:()=>({node:{classList:{toggle(){}}},dispose(){}})});
   const module=new SourceTextModule(await readFile(new URL('../app/static/live-room.js',import.meta.url),'utf8'),{context});
-  await module.link(path=>path.includes('api.js')?api:path.includes('live-ui.js')?ui:path.includes('live-video.mjs')?video:model);await module.evaluate();
+  await module.link(path=>path.includes('api.js')?api:path.includes('live-ui.js')?ui:path.includes('live-video.mjs')?video:path.includes('live-fullscreen.mjs')?fullscreen:model);await module.evaluate();
   const room=Object.create(module.namespace.Classroom.prototype);
   Object.assign(room,{lesson:{id:7},after:0,lastHeartbeat:0,closed:false,
-    connection:{dataset:{state:'connected'}},notifications,permissions:{},like:{lastChild:{}},memberControl:{lastChild:{}},recordIndicator:{classList:{toggle(){}}},updateStageStatus(){},
+    connection:{dataset:{state:'connected'}},notifications,permissions:{},like:{lastChild:{}},memberControl:{lastChild:{}},recordIndicator:{setAttribute(){},classList:{toggle(){}}},updateStageStatus(){},
     showBanner(){},hideBanner(){},checkShareHealth(){},renderMedia(){},renderMembers(){},appendMessages(){},syncControls(){},stageCaption:{textContent:''},
     flushMedia(){frameJobs.splice(0).forEach(job=>job());}});
   room.browser=browser;
@@ -217,4 +219,26 @@ test('native stop during screen recovery never republishes an ended capture',asy
 test('leaving during a screen stats request prevents renegotiation',async()=>{
   const {room,track,calls}=await screenHealthRoom();let release;track.getSenderStats=()=>new Promise(resolve=>release=resolve);
   const pending=room.checkShareHealth();room.closed=true;release([{framesSent:0}]);await pending;assert.deepEqual(calls,[]);
+});
+
+function recordButton(){return {lastChild:{},setAttribute(){},classList:{toggle(){}}};}
+test('host reconciles a starting recorder and exposes stop after missed callback',async()=>{
+  const calls=[];const room=await harness(async(path,options)=>{calls.push([path,options]);return path.endsWith('/recording')?{status:'recording'}:{...state(),recording_status:'starting'};});
+  room.isHost=true;room.record=recordButton();
+  await room.pollState();
+  assert.equal(room.recordingStatus,'recording');assert.equal(room.record.lastChild.textContent,'停止录制');assert.equal(room.record.disabled,false);
+  assert.equal(calls.filter(([path])=>path.endsWith('/recording')).length,1);
+  await room.pollState();assert.equal(calls.filter(([path])=>path.endsWith('/recording')).length,1);
+});
+test('recording action cannot start duplicate requests and applies accepted state immediately',async()=>{
+  let release;let requests=0;const room=await harness(async()=>{requests++;await new Promise(resolve=>{release=resolve;});return {status:'starting'};});
+  room.record=recordButton();room.recordingStatus='idle';room.pollOnce=async()=>{};
+  const pending=room.recording();await Promise.resolve();const second=room.recording();
+  assert.equal(requests,1);release();await Promise.all([pending,second]);
+  assert.equal(room.record.lastChild.textContent,'取消录制');assert.equal(room.record.disabled,false);
+});
+test('a stale classroom poll cannot replace the accepted recording action state',async()=>{
+ const room=await harness(async()=>state());room.isHost=true;room.record=recordButton();
+ room.recordingStatus='starting';room.recordingBusy=true;
+ await room.pollState();assert.equal(room.recordingStatus,'starting');
 });

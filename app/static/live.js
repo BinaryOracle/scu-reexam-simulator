@@ -2,10 +2,10 @@
 import {api,state,requireAuthenticatedUser} from './api.js?v=20261122-session-guard-v1';
 import {emptyState} from './ui.js?v=20261114-ui-v17';
 import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=1';
-import {liveRoute,liveDate,recordingText,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261121-markdown-v1';
+import {liveRoute,liveDate,recordingText,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261202-recording-lifecycle-v2';
 import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261126-course-popover-resize-v1';
 import {mediaLease} from './live-devices.mjs?v=1';
-import {Classroom} from './live-room.js?v=20261201-media-recovery-v2';
+import {Classroom} from './live-room.js?v=20261202-recording-lifecycle-v2';
 import {writeAppRoute} from './view-route.mjs?v=20261115-navigation-v3';
 let revision=0,room=null,pageTimer=null;
 const root=()=>document.getElementById('liveContent');
@@ -91,6 +91,7 @@ function renderLesson(lesson){
   if(!lesson.recordings?.length)recordings.append(el('div',lesson.status==='ended'?'本次课堂暂无录播文件。':'课堂录制完成后，回放会保存在这里。','live-empty-note'));
   for(const record of lesson.recordings||[]){const row=el('div','','live-recording-row');const text=el('div');text.append(el('strong',record.name||'课堂录播'),el('small',recordingText(record.status)));if(record.error)text.append(el('p',record.error,'live-helper'));row.append(text);
     if(['ready','completed'].includes(record.status))row.append(button('观看回放',()=>playback(record,lesson),'button secondary'));
+    else if(lesson.is_host&&lesson.status==='live'&&['starting','recording'].includes(record.status))row.append(button(record.status==='starting'?'取消录制':'停止录制',async()=>{if(await confirmAction(record.status==='starting'?'取消尚未开始的录制？':'停止后，本段录播会进入处理状态。',{title:record.status==='starting'?'取消录制？':'停止录制？',confirmText:record.status==='starting'?'取消录制':'停止录制'})){await api(`/live/lessons/${lesson.id}/recording`,{method:'POST',body:json({action:'stop'})});await refreshLive();}},'button secondary'));
     else if(lesson.is_host&&['unknown','starting','stopping',...(lesson.status==='ended'?['recording','processing']:[])].includes(record.status))row.append(button('核对录制状态',async()=>{await api(`/live/lessons/${lesson.id}/recording`,{method:'POST',body:json({action:'reconcile'})});await refreshLive();},'button secondary'));
     recordings.append(row);}
   columns.append(materials,recordings);target.append(columns);

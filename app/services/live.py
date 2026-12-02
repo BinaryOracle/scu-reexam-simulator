@@ -74,10 +74,12 @@ def recording_status(db, lid):
 
 def recording_error_message(error):
     """Translate recorder diagnostics into actionable classroom guidance."""
+    if error == '用户取消启动录制':
+        return ''
     if 'Start signal not received' in error:
-        return '没有检测到可录制的音视频。请先共享屏幕或开启摄像头/麦克风，确认课堂中出现画面后再重试。'
+        return '录制器未收到音视频启动信号。请先共享屏幕或开启摄像头/麦克风，确认课堂中出现画面或声音后再重试；若仍失败，请联系管理员检查录制服务。'
     if 'websocket url timeout reached' in error.lower():
-        return '录制浏览器连接直播服务超时。请稍后重试；若再次失败，请联系管理员检查录制服务网络。'
+        return '服务器上的录制浏览器启动超时。请稍后重新开始录制；若再次失败，请联系管理员检查录制服务的 CPU、内存和 Chrome 日志。'
     if '私有视频文件' in error or '共享目录' in error:
         return '录制完成但私有视频文件不可用，请联系管理员检查录制存储。'
     return '录制未能完成。请重试；如果再次失败，请联系管理员检查录制服务。' if error else ''

@@ -112,9 +112,12 @@ def configured(monkeypatch):
     monkeypatch.setenv('LIVEKIT_API_SECRET', 'a' * 32)
     calls = []
     async def call(service, method, request):
-        from types import SimpleNamespace
         calls.append((service, method, request))
-        return SimpleNamespace(egress_id='EG_test')
+        from livekit import api
+        if method == 'list_participants':
+            return api.ListParticipantsResponse(participants=[api.ParticipantInfo(identity='1',
+                tracks=[api.TrackInfo(type=api.TrackType.VIDEO, source=api.TrackSource.SCREEN_SHARE)])])
+        return api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.EGRESS_STARTING)
     monkeypatch.setattr(media, 'call', call)
     return calls
 
@@ -404,7 +407,10 @@ def test_recording_failure_is_visible_not_fake_success(client, monkeypatch):
     from fastapi import HTTPException
     from app.services import live_media as media
     admin, alice, cid, lid, calls = active_lesson(client, monkeypatch)
-    async def fail(*args):
+    original = media.call
+    async def fail(service, method, request):
+        if method == 'list_participants':
+            return await original(service, method, request)
         raise HTTPException(502, 'Egress unavailable')
     monkeypatch.setattr(media, 'call', fail)
     assert client.post(f'/api/live/lessons/{lid}/recording', headers=alice, json={'action': 'start'}).status_code == 502
@@ -650,3 +656,128 @@ def test_mute_survives_leave_and_expired_rejoin(client, monkeypatch):
     assert client.post(base + '/messages', headers=bob, json={'content': 'still muted'}).status_code == 403
     assert client.patch(base + f'/members/{bid}', headers=alice, json={'muted': False}).status_code == 200
     assert client.post(base + '/messages', headers=bob, json={'content': 'allowed'}).status_code == 200
+
+
+@pytest.mark.parametrize('tracks', [[], [{'type': 1, 'source': 3, 'muted': True}]])
+def test_recording_rejects_empty_or_muted_media_before_creating_job(client, monkeypatch, tracks):
+    from livekit import api
+    from app.services import live_media as media
+    from app.db import connect
+    _, alice, _, lid, calls = active_lesson(client, monkeypatch)
+    original = media.call
+    async def call(service, method, request):
+        if method == 'list_participants':
+            return api.ListParticipantsResponse(participants=[api.ParticipantInfo(identity='1', tracks=tracks)])
+        return await original(service, method, request)
+    monkeypatch.setattr(media, 'call', call)
+    result = client.post(f'/api/live/lessons/{lid}/recording', headers=alice, json={'action': 'start'})
+    assert result.status_code == 409
+    assert '共享屏幕' in result.json()['detail']
+    assert not any(item[1] == 'start_room_composite_egress' for item in calls)
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM live_recordings').fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(('remote', 'expected'), [('EGRESS_STARTING', 'starting'), ('EGRESS_ACTIVE', 'recording'), ('EGRESS_ENDING', 'stopping')])
+def test_recording_reconcile_preserves_actual_lifecycle(client, monkeypatch, remote, expected):
+    from livekit import api
+    from app.services import live_media as media
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    async def call(*args):
+        return api.ListEgressResponse(items=[api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.Value(remote))])
+    monkeypatch.setattr(media, 'call', call)
+    result = client.post(url, headers=alice, json={'action': 'reconcile'})
+    assert result.json()['status'] == expected
+
+
+def test_recording_complete_requires_matching_nonempty_output(client, monkeypatch):
+    from livekit import api
+    from app.services import live_media as media
+    from app.routes.live import private_path
+    from app.db import connect
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    with connect() as db:
+        row = dict(db.execute('SELECT * FROM live_recordings').fetchone())
+    private_path('recordings', row['path']).write_bytes(b'partial')
+    async def call(*args):
+        return api.ListEgressResponse(items=[api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.EGRESS_COMPLETE)])
+    monkeypatch.setattr(media, 'call', call)
+    assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'failed'
+
+
+def test_chrome_start_timeout_names_recorder_not_classroom_network():
+    from app.services.live import recording_error_message
+    message = recording_error_message('failed to launch chrome: websocket url timeout reached')
+    assert '启动' in message and '录制' in message
+    assert '网络' not in message
+
+
+def test_recording_start_deadline_requests_stop_once_without_duplicate_recorder(client, monkeypatch):
+    import time
+    from livekit import api
+    from app.services import live_media as media
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    stops = []
+    async def call(service, method, request):
+        if method == 'stop_egress':
+            stops.append(request.egress_id)
+            return api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.EGRESS_ENDING)
+        assert method == 'list_egress'
+        return api.ListEgressResponse(items=[api.EgressInfo(egress_id='EG_test',
+            status=api.EgressStatus.EGRESS_STARTING, started_at=int((time.time()-180)*1e9))])
+    monkeypatch.setattr(media, 'call', call)
+    for _ in range(2):
+        assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'stopping'
+    assert stops == ['EG_test']
+
+
+def test_recording_stop_honors_immediate_failure_instead_of_waiting_for_callback(client, monkeypatch):
+    from livekit import api
+    from app.services import live_media as media
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    async def call(*args):
+        return api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.EGRESS_FAILED, error='Start signal not received')
+    monkeypatch.setattr(media, 'call', call)
+    assert client.post(url, headers=alice, json={'action': 'stop'}).json()['status'] == 'failed'
+
+
+def test_user_cancel_during_start_is_not_reported_as_recorder_failure(client, monkeypatch):
+    from livekit import api
+    from app.services import live_media as media
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    original = media.call
+    async def call(service, method, request):
+        if method == 'stop_egress':
+            return api.EgressInfo(egress_id='EG_test', status=api.EgressStatus.EGRESS_ABORTED, error='Start signal not received')
+        return await original(service, method, request)
+    monkeypatch.setattr(media, 'call', call)
+    assert client.post(url, headers=alice, json={'action': 'stop'}).json()['status'] == 'cancelled'
+    result = client.get(f'/api/live/lessons/{lid}', headers=alice).json()
+    assert result['recordings'][0]['error'] == ''
+
+
+def test_cancel_intent_survives_ending_progress_before_aborted_result(client, monkeypatch):
+    from livekit import api
+    from app.services import live_media as media
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}/recording'
+    client.post(url, headers=alice, json={'action': 'start'})
+    status = api.EgressStatus.EGRESS_ENDING
+    async def call(service, method, request):
+        info = api.EgressInfo(egress_id='EG_test', status=status, error='Start signal not received' if status == api.EgressStatus.EGRESS_ABORTED else '')
+        return api.ListEgressResponse(items=[info]) if method == 'list_egress' else info
+    monkeypatch.setattr(media, 'call', call)
+    assert client.post(url, headers=alice, json={'action': 'stop'}).json()['status'] == 'stopping'
+    assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'stopping'
+    status = api.EgressStatus.EGRESS_ABORTED
+    assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'cancelled'

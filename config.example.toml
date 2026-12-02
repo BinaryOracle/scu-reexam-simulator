@@ -170,6 +170,7 @@ token_seconds = 120
 material_max_mb = 25
 directory = "data/live" # Private, never mount under /static
 recording_enabled = false # Requires separately deployed LiveKit Egress
+recording_start_timeout_seconds = 90 # Stop a confirmed job that never starts producing media
 # Egress /out must mount the same recordings directory as data/live/recordings.
 egress_directory = "/out"
 playback_seconds = 14400

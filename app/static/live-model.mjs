@@ -33,14 +33,15 @@ export function orderedMembers(members) {
   return [...members].sort((a,b)=>Number(Boolean(b.is_host))-Number(Boolean(a.is_host)) || Number(Boolean(b.hand||b.request_share))-Number(Boolean(a.hand||a.request_share)));
 }
 export function recordingText(status) {
-  return ({idle:'尚未录制',starting:'正在启动录制',recording:'正在录制',stopping:'正在停止录制',processing:'回放处理中',ready:'可观看',completed:'可观看',unknown:'录制状态待确认',failed:'录制失败'})[status]||'尚未录制';
+  return ({idle:'尚未录制',cancelled:'已取消录制',starting:'正在启动录制',recording:'正在录制',stopping:'正在停止录制',processing:'回放处理中',ready:'可观看',completed:'可观看',unknown:'录制状态待确认',failed:'录制失败'})[status]||'尚未录制';
 }
 /** Keep a stalled recorder cancellable while preventing duplicate stop requests. */
 export function recordingControl(status) {
   if(status==='starting')return {label:'取消录制',disabled:false};
   if(status==='recording')return {label:'停止录制',disabled:false};
   if(status==='unknown')return {label:'核对录制状态',disabled:false};
-  if(status==='stopping'||status==='processing')return {label:'开始录制',disabled:true};
+  if(status==='stopping')return {label:'正在停止',disabled:true};
+  if(status==='processing')return {label:'回放处理中',disabled:true};
   return {label:'开始录制',disabled:false};
 }
 export function mayJoin(lesson) { return lesson.status==='live' && lesson.configured===true; }

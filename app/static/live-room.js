@@ -1,7 +1,7 @@
 /** LiveKit classroom lifecycle: stable media panes, moderated controls and recoverable interaction. */
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=1';
-import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261201-recording-cancel-v1';
+import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-recording-lifecycle-v2';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';
 import {createFullscreenControl} from './live-fullscreen.mjs?v=20261201-fullscreen-control-v1';
 const paths={mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',camera:'M16 8l6-4v16l-6-4M2 5h14v14H2z',screen:'M3 3h18v14H3zM8 22h8m-4-5v5M8 9l4-4 4 4m-4-4v9',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 5-3 7-7 7-3 0-5-2-7-5L3 12a2 2 0 0 1 3-2l2 2z',chat:'M3 3h18v14H9l-6 4V3zM7 7h10M7 11h7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',files:'M4 3h6l2 3h8v15H4zM8 11h8M8 15h6',like:'M7 10l5-8c2 0 3 2 2 5l-1 3h7l-2 12H7V10ZM2 10h5v12H2z',record:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8h8v8H8z',exit:'M9 5H3v14h6m6-14 7 7-7 7m-8-7h15',expand:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'};
@@ -21,7 +21,7 @@ export class Classroom {
   build(){
     this.shell=el('section','','live-classroom');this.root.replaceChildren(this.shell);
     const header=el('header','','live-room-header');const title=el('div','','live-room-title');title.append(el('span','知序 · 直播课堂','live-room-brand'),el('h1',this.lesson.title));
-    const meta=el('div','','live-room-meta');this.connection=el('span','正在连接…','live-network');this.connection.setAttribute('role','status');this.clock=el('time','00:00');this.recordIndicator=el('span','未录制','live-record-indicator');
+    const meta=el('div','','live-room-meta');this.connection=el('span','正在连接…','live-network');this.connection.setAttribute('role','status');this.clock=el('time','00:00');this.recordIndicator=this.isHost?button('未录制',()=>this.recording(),'live-record-indicator live-record-action'):el('span','未录制','live-record-indicator');
     this.fullscreenControl=createFullscreenControl(this.shell,{document,button,notify});this.fullscreen=this.fullscreenControl.node;
     meta.append(this.connection,this.recordIndicator,this.clock,this.fullscreen);header.append(title,meta);
     this.body=el('div','','live-room-body');this.media=el('div','','live-room-media');this.stage=el('div','','live-main-stage');this.stageMedia=el('div','','live-stage-media');
@@ -134,9 +134,12 @@ export class Classroom {
       this.chatInput.disabled=Boolean(self.muted);this.chatInput.placeholder=self.muted?'当前已被禁言':'说点什么，或留下你的问题…';this.send.disabled=Boolean(self.muted);
     }
     this.members=result.members;this.renderMembers();this.appendMessages(result.messages||[]);this.like.lastChild.textContent=`点赞 ${result.likes||0}`;this.memberControl.lastChild.textContent=`成员 ${result.members.length}`;
-    const previousRecordingStatus=this.recordingStatus;this.recordingStatus=result.recording_status;const recording=['starting','recording','stopping','processing'].includes(result.recording_status);this.recordIndicator.textContent=recordingText(result.recording_status);this.recordIndicator.classList.toggle('active',recording);
-    if(this.isHost&&result.recording_status==='failed'&&previousRecordingStatus!=='failed'&&result.recording_error)notify(result.recording_error,'error');
-    if(this.record){const action=recordingControl(result.recording_status);this.record.lastChild.textContent=action.label;this.record.setAttribute('aria-label',action.label);this.record.title=action.label;this.record.disabled=action.disabled;this.record.classList.toggle('is-recording',result.recording_status==='recording');}
+    if(this.isHost&&!this.recordingBusy&&['starting','recording','stopping','unknown'].includes(result.recording_status)&&Date.now()-(this.lastRecordingCheck||0)>=5000){
+      this.lastRecordingCheck=Date.now();
+      try{const checked=await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action:'reconcile'})});if(this.closed)return;result.recording_status=checked.status;result.recording_error=checked.error||result.recording_error;if(checked.notice)notify(checked.notice,'error');}
+      catch(error){if(this.closed)return;if([401,403,404].includes(error.status))throw error;this.showBanner(`录制状态暂未同步：${error.message}。可以取消或停止录制。`);}
+    }
+    if(!this.recordingBusy)this.updateRecording(result.recording_status,result.recording_error);
     this.lastState=result;this.syncControls();void this.checkShareHealth();
   }
   appendMessages(items){
@@ -279,7 +282,25 @@ export class Classroom {
       if(!this.closed&&this.shareHealth===health){health.failed=true;this.showBanner('共享画面发送未恢复，请停止共享并重新选择课件标签页。');}
     }finally{this.shareHealthBusy=false;}
   }
-  async recording(){const action=this.recordingStatus==='unknown'?'reconcile':['starting','recording'].includes(this.recordingStatus)?'stop':'start';if(action==='stop'&&!await confirmAction('停止后，本段录播会进入处理状态。',{title:'停止课堂录制？',confirmText:'停止录制'}))return;await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action})});await this.pollOnce();}
+  updateRecording(status,error=''){
+    const previous=this.recordingStatus;this.recordingStatus=status;
+    this.recordIndicator.textContent=recordingText(status);this.recordIndicator.classList.toggle('active',['starting','recording','stopping','processing'].includes(status));
+    if(this.isHost&&status==='failed'&&previous!=='failed'&&error)notify(error,'error');
+    if(this.isHost){const canStop=['starting','recording'].includes(status);this.recordIndicator.disabled=Boolean(this.recordingBusy)||!canStop;this.recordIndicator.textContent=recordingText(status)+(canStop?(status==='starting'?' · 取消':' · 停止'):'');this.recordIndicator.title=canStop?recordingControl(status).label:recordingText(status);this.recordIndicator.setAttribute('aria-label',this.recordIndicator.title);}
+    if(this.record){const action=recordingControl(status);this.record.lastChild.textContent=action.label;this.record.setAttribute('aria-label',action.label);this.record.title=action.label;this.record.disabled=Boolean(this.recordingBusy)||action.disabled;this.record.classList.toggle('is-recording',status==='recording');}
+  }
+  async recording(){
+    if(this.recordingBusy||this.closed)return;
+    this.recordingBusy=true;this.updateRecording(this.recordingStatus);
+    try{
+      const cancelling=this.recordingStatus==='starting';
+      const action=this.recordingStatus==='unknown'?'reconcile':['starting','recording'].includes(this.recordingStatus)?'stop':'start';
+      if(action==='stop'&&!await confirmAction(cancelling?'录制尚在启动中。取消后不会保留尚未生成的视频。':'停止后，本段录播会进入处理状态。',{title:cancelling?'取消启动录制？':'停止课堂录制？',confirmText:cancelling?'取消录制':'停止录制'}))return;
+      if(this.closed)return;
+      const result=await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action})});
+      if(this.closed)return;this.updateRecording(result.status);await this.pollOnce();
+    }finally{this.recordingBusy=false;if(!this.closed)this.updateRecording(this.recordingStatus);}
+  }
   async deviceSettings(){
     const {dialog,body,footer}=modal('音视频设备','请先授权设备，再选择要使用的麦克风、摄像头或扬声器。');const devices=await navigator.mediaDevices.enumerateDevices();if(!dialog.isConnected)return;
     const controls=[];for(const [kind,label]of [['audioinput','麦克风'],['videoinput','摄像头'],['audiooutput','扬声器']]){const select=el('select');for(const [index,device]of devices.filter(item=>item.kind===kind).entries())select.append(Object.assign(el('option',device.label||`${label} ${index+1}`),{value:device.deviceId}));if(!select.options.length)select.append(Object.assign(el('option','尚未授权或没有可用设备'),{value:''}));select.value=this.room.getActiveDevice(kind)||select.value;body.append(field(label,select));controls.push([kind,select]);}

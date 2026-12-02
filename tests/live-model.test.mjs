@@ -35,8 +35,8 @@ test('never labels an unfinished or failed recording playable',()=>{
 test('keeps a stalled recording cancellable and prevents repeated stop requests',()=>{
  assert.deepEqual(recordingControl('starting'),{label:'取消录制',disabled:false});
  assert.deepEqual(recordingControl('recording'),{label:'停止录制',disabled:false});
- assert.deepEqual(recordingControl('stopping'),{label:'开始录制',disabled:true});
- assert.deepEqual(recordingControl('processing'),{label:'开始录制',disabled:true});
+ assert.deepEqual(recordingControl('stopping'),{label:'正在停止',disabled:true});
+ assert.deepEqual(recordingControl('processing'),{label:'回放处理中',disabled:true});
 });
 test('only a live configured classroom accepts entry',()=>{
  assert.equal(mayJoin({status:'scheduled',configured:true}),false);assert.equal(mayJoin({status:'live',configured:false}),false);assert.equal(mayJoin({status:'ended',configured:true}),false);assert.equal(mayJoin({status:'live',configured:true}),true);
