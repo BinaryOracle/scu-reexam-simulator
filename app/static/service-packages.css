@@ -76,6 +76,7 @@
 .package-purchase-add .button { flex: none; min-height: 44px; }
 .package-recipient-fields { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: #faf7f1; }
 .package-recipient-fields input { width: 100%; min-width: 0; min-height: 44px; margin: 0; }
+.package-recipient-fields .feishu-recipient-name { grid-column: 2; }
 .package-editor { display: grid; gap: 18px; }
 .package-benefits-editor { display: grid; gap: 16px; padding: 22px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf7; }
 .package-benefits-editor h3 { margin: 0; font-size: 15px; color: var(--ink); }
@@ -125,6 +126,7 @@
   .package-purchase-row > .text-button { grid-column: 3; justify-self: end; }
   .package-purchase-total { gap: 16px; padding: 18px; }
   .package-enable-controls, .package-recipient-fields { grid-template-columns: minmax(0, 1fr); }
+  .package-recipient-fields .feishu-recipient-name { grid-column: auto; }
 }
 @media (max-width: 620px) {
   .package-page-heading { flex-direction: column; gap: 15px; }

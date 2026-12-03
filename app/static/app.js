@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261202-recording-lifecycle-v2";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261202-preview-return-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -18,7 +18,7 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261122-contest-rewards-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261126-signup-points-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261203-feishu-onboarding-v2";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261126-signup-points-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
@@ -30,11 +30,11 @@ import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncem
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261115-layout-v1";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261122-points-display-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261203-reference-code-label-v1";
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261124-oauth-v1";
 import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
 
-import { refreshServicePackages } from './service-packages.js?v=20261124-feishu-mobile-v1';
+import { refreshServicePackages } from './service-packages.js?v=20261203-feishu-onboarding-v2';
 
 configureCodingBridge(requestJudgeSubmit);
 

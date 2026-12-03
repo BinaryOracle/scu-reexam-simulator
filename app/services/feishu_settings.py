@@ -57,6 +57,21 @@ def public_settings(db):
         'app_secret_configured': bool(stored.get('app_secret_encrypted') or environment_secret),
         'credential_source': source,
         'redirect_uri': redirect_uri(db),
+        'auto_invite_users': stored.get('auto_invite_users', False),
+        'onboarding_department_id': stored.get('onboarding_department_id', ''),
+        'onboarding_employee_type': stored.get('onboarding_employee_type', 5),
+    }
+
+
+def onboarding():
+    """Return the configured organization-invitation policy without exposing credentials."""
+    with connect() as db:
+        stored = read(db)
+    return {
+        'enabled': stored.get('auto_invite_users', False),
+        'department_id': stored.get('onboarding_department_id', ''),
+        'department_id_type': 'open_department_id',
+        'employee_type': stored.get('onboarding_employee_type', 5),
     }
 
 
@@ -68,6 +83,9 @@ def update(db, changes):
     settings = read(db)
     if 'redirect_uri' in changes:
         settings['redirect_uri'] = feishu_oauth.validate_redirect_uri(changes['redirect_uri'])
+    for key in ('auto_invite_users', 'onboarding_department_id', 'onboarding_employee_type'):
+        if key in changes:
+            settings[key] = changes[key]
     if 'app_id' in changes:
         if changes['app_id']:
             settings['app_id'] = changes['app_id']

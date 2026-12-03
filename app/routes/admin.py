@@ -182,6 +182,9 @@ class FeishuSettingsUpdate(BaseModel):
     app_secret: str | None = Field(default=None, max_length=4096)
     clear_app_secret: StrictBool = False
     redirect_uri: str | None = Field(default=None, max_length=2048)
+    auto_invite_users: StrictBool | None = None
+    onboarding_department_id: str | None = Field(default=None, max_length=128)
+    onboarding_employee_type: Annotated[StrictInt, Field(ge=1, le=1000)] | None = None
 
     @field_validator('redirect_uri')
     @classmethod
@@ -202,11 +205,23 @@ class FeishuSettingsUpdate(BaseModel):
             raise ValueError('飞书凭证不能包含换行或控制字符')
         return value
 
+    @field_validator('onboarding_department_id')
+    @classmethod
+    def validate_department_id(cls, value):
+        if value is None:
+            return value
+        value = value.strip()
+        if any(char in value for char in ('\r', '\n', '\x00')):
+            raise ValueError('部门 ID 不能包含控制字符')
+        return value
+
     @model_validator(mode='after')
     def validate_secret_action(self):
         """Require one explicit action when updating the App Secret."""
         if self.clear_app_secret and self.app_secret:
             raise ValueError('不能同时设置和清除飞书 App Secret')
+        if self.auto_invite_users and not (self.onboarding_department_id or '').strip():
+            raise ValueError('启用组织邀请前，请填写飞书通讯录部门 ID')
         return self
 
 
@@ -241,7 +256,10 @@ def get_feishu_settings():
 
 
 @router.patch('/feishu-settings')
-def update_feishu_settings(payload: FeishuSettingsUpdate):
+def update_feishu_settings(payload: FeishuSettingsUpdate, user=Depends(administrator)):
+    onboarding_fields = {'auto_invite_users', 'onboarding_department_id', 'onboarding_employee_type'}
+    if onboarding_fields.intersection(payload.model_fields_set) and not user['is_superadmin']:
+        raise HTTPException(403, '只有超级管理员可以配置飞书组织邀请')
     try:
         with connect() as db:
             return feishu_settings.update(db, payload.model_dump(exclude_unset=True))

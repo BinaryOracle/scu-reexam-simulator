@@ -127,7 +127,7 @@ def add_purchase(db, uid, pid, actor_id, *, recipient=None, actor=None):
     from app.services.package_benefits import FeishuRecipient, apply
     if benefits['feishu_resources'] and recipient:
         try:
-            recipient = FeishuRecipient.model_validate(recipient).model_dump()
+            recipient = FeishuRecipient.model_validate(recipient).model_dump(exclude_none=True)
         except ValueError:
             raise HTTPException(422, '请输入有效飞书邮箱或绑定手机号；非中国大陆手机号需包含 + 国际区号') from None
     try:

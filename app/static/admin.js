@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261124-feishu-mobile-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261203-feishu-onboarding-v2';
 import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261124-oauth-v1';
 
 let accounts = [];
@@ -139,6 +139,9 @@ export async function refreshFeishuSettings() {
   $('feishuAppSecret').value = '';
   $('feishuAppSecret').placeholder = settings.app_secret_configured
     ? '••••••••••••••••（留空保持不变）' : '请输入飞书 App Secret';
+  $('feishuAutoInvite').checked = Boolean(settings.auto_invite_users);
+  $('feishuDepartmentId').value = settings.onboarding_department_id || '';
+  $('feishuEmployeeType').value = String(settings.onboarding_employee_type ?? 5);
   const status = $('feishuSettingsStatus');
   status.textContent = settings.app_secret_configured
     ? `凭证已配置 · 当前来源：${settings.credential_source}`
@@ -709,14 +712,23 @@ export function setupAdmin() {
     const save = form.querySelector('[type="submit"]');
     const appId = $("feishuAppId");
     const secret = $("feishuAppSecret");
+    const autoInvite = $("feishuAutoInvite");
+    const departmentId = $("feishuDepartmentId");
+    const employeeType = $("feishuEmployeeType");
     const status = $("feishuSettingsStatus");
-    save.disabled = true; appId.readOnly = true; secret.readOnly = true; status.hidden = true;
+    save.disabled = true; appId.readOnly = true; secret.readOnly = true;
+    autoInvite.disabled = departmentId.disabled = employeeType.disabled = true; status.hidden = true;
     void api('/admin/feishu-settings', {
       method: 'PATCH',
-      body: JSON.stringify({ app_id: appId.value.trim(), redirect_uri: $('feishuRedirectUri').value.trim(), ...(secret.value ? { app_secret: secret.value } : {}) }),
+      body: JSON.stringify({ app_id: appId.value.trim(), redirect_uri: $('feishuRedirectUri').value.trim(),
+        auto_invite_users: autoInvite.checked, onboarding_department_id: departmentId.value.trim(),
+        onboarding_employee_type: Number(employeeType.value), ...(secret.value ? { app_secret: secret.value } : {}) }),
     }).then(settings => {
       appId.value = settings.app_id || '';
       secret.value = '';
+      autoInvite.checked = Boolean(settings.auto_invite_users);
+      departmentId.value = settings.onboarding_department_id || '';
+      employeeType.value = String(settings.onboarding_employee_type ?? 5);
       secret.placeholder = settings.app_secret_configured ? '••••••••••••••••（留空保持不变）' : '请输入飞书 App Secret';
       status.textContent = settings.app_secret_configured
         ? `飞书凭证已保存 · 当前来源：${settings.credential_source}` : 'App ID 已保存；App Secret 尚未配置。';
@@ -725,7 +737,8 @@ export function setupAdmin() {
       void refreshFeishuOAuth();
     }).catch(error => {
       status.textContent = error.message; status.hidden = false; status.classList.add('form-error');
-    }).finally(() => { save.disabled = false; appId.readOnly = false; secret.readOnly = false; });
+    }).finally(() => { save.disabled = false; appId.readOnly = false; secret.readOnly = false;
+      autoInvite.disabled = departmentId.disabled = employeeType.disabled = false; });
   });
   $("clearFeishuAppSecret").addEventListener("click", async () => {
     if (!await confirmAction('清除后台保存的飞书 App Secret 后，服务端将回退到环境变量中的 FEISHU_APP_SECRET。若环境变量也未配置，飞书文档授权将无法使用。', {

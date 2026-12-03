@@ -15,7 +15,7 @@ from app.services import feishu_settings
 from app.services.password_vault import decrypt_password, encrypt_password
 
 AUTHORIZE_URL = 'https://accounts.feishu.cn/open-apis/authen/v1/authorize'
-TOKEN_URL = 'https://accounts.feishu.cn/oauth/v3/token'
+TOKEN_URL = 'https://open.feishu.cn/open-apis/authen/v2/oauth/token'
 SCOPES = frozenset(('docs:permission.member:create', 'offline_access'))
 CONNECTION_KEY = 'feishu_oauth_connection'
 PENDING_KEY = 'feishu_oauth_pending'
@@ -118,20 +118,33 @@ def _client():
 def _exchange(config, parameters):
     try:
         with _client() as client:
-            response = client.post(TOKEN_URL, data={'client_id': config['app_id'],
+            response = client.post(TOKEN_URL, json={'client_id': config['app_id'],
                 'client_secret': config['app_secret'], **parameters})
-            data = response.json()
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError:
         raise OAuthError('飞书授权请求未完成，请检查网络并重新连接') from None
-    if not isinstance(data, dict) or not response.is_success or data.get('code', 0) != 0 or data.get('error'):
-        raise OAuthError('飞书未接受授权或续期请求，请检查应用配置并重新连接')
-    if (not isinstance(data.get('scope'), str) or not SCOPES.issubset(data['scope'].split())
-            or not all(isinstance(data.get(key), str) and data[key] for key in ('access_token', 'refresh_token'))
-            or not all(type(data.get(key)) is int and data[key] > 0 for key in ('expires_in', 'refresh_token_expires_in'))):
+    try:
+        data = response.json()
+    except ValueError:
+        raise OAuthError(f'飞书令牌接口返回非 JSON 响应（HTTP {response.status_code}），请检查回调和应用配置') from None
+    if not isinstance(data, dict):
+        raise OAuthError(f'飞书令牌接口返回格式异常（HTTP {response.status_code}），请重新连接')
+    provider_code = data.get('code')
+    safe_code = f'；飞书错误码 {provider_code}' if type(provider_code) is int else ''
+    if not response.is_success or provider_code != 0 or data.get('error'):
+        raise OAuthError(f'飞书未接受授权或续期请求（HTTP {response.status_code}{safe_code}），'
+                         '请检查应用凭证、回调地址及授权配置后重新连接')
+    tokens = data.get('data')
+    if not isinstance(tokens, dict) and isinstance(data.get('access_token'), str):
+        tokens = data
+    if not isinstance(tokens, dict):
+        raise OAuthError(f'飞书令牌接口响应缺少令牌数据（HTTP {response.status_code}{safe_code}），请重新连接')
+    if (not isinstance(tokens.get('scope'), str) or not SCOPES.issubset(tokens['scope'].split())
+            or not all(isinstance(tokens.get(key), str) and tokens[key] for key in ('access_token', 'refresh_token'))
+            or not all(type(tokens.get(key)) is int and tokens[key] > 0 for key in ('expires_in', 'refresh_token_expires_in'))):
         raise OAuthError('飞书授权未包含文档协作者和离线访问权限，请检查权限后重新连接')
-    return {'access_token': data['access_token'], 'refresh_token': data['refresh_token'],
-            'expires_at': time.time() + data['expires_in'],
-            'refresh_expires_at': time.time() + data['refresh_token_expires_in']}
+    return {'access_token': tokens['access_token'], 'refresh_token': tokens['refresh_token'],
+            'expires_at': time.time() + tokens['expires_in'],
+            'refresh_expires_at': time.time() + tokens['refresh_token_expires_in']}
 
 
 def complete(state, binding, code):
@@ -161,6 +174,8 @@ def complete(state, binding, code):
                'fingerprint': attempt['fingerprint'], 'connected_at': time.time(),
                'tokens_encrypted': encrypt_password(json.dumps(tokens)),
                'refresh_expires_at': tokens['refresh_expires_at']})
+    from app.services.package_benefits import requeue_oauth_failed_grants
+    requeue_oauth_failed_grants()
 
 
 def access_token():
@@ -204,11 +219,16 @@ class CallbackLogFilter(logging.Filter):
 
 
 def maintain():
-    """Renew an active connection without adding collaborators or issuing local benefits."""
+    """Renew consent and resume document grants after invited users join the organization."""
     with connect() as db:
         active = status(db)['connected']
     if active:
-        access_token()
+        try:
+            access_token()
+        except OAuthError:
+            logging.getLogger(__name__).warning('Feishu OAuth renewal failed; pending document grants will still be checked')
+    from app.services.package_benefits import process_pending_invitations
+    process_pending_invitations()
 
 
 def _run():

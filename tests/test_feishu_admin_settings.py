@@ -18,7 +18,9 @@ def test_feishu_app_secret_is_encrypted_and_never_returned(client, monkeypatch):
     assert secret not in response.text
     assert response.json() == {'app_id': 'cli_test_app', 'app_secret_configured': True,
                                'credential_source': '后台设置',
-                               'redirect_uri': 'http://127.0.0.1:8000/api/feishu/oauth/callback'}
+                               'redirect_uri': 'http://127.0.0.1:8000/api/feishu/oauth/callback',
+                               'auto_invite_users': False, 'onboarding_department_id': '',
+                               'onboarding_employee_type': 5}
 
     with connect() as db:
         encoded = db.execute("SELECT value FROM app_settings WHERE key='feishu_credentials'").fetchone()['value']

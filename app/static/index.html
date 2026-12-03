@@ -8,16 +8,16 @@
     <script src="/static/browser-compat.js?v=20261126-uuid-v1"></script>
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=0.19.1" />
-    <link rel="stylesheet" href="/static/style.css?v=20261130-classroom-restore-v2" />
+    <link rel="stylesheet" href="/static/style.css?v=20261203-feishu-onboarding-v2" />
     <link rel="stylesheet" href="/static/workspace.css?v=20261121-header-grid-v13" />
     <link rel="stylesheet" href="/static/contest-focus.css?v=20261115-contest-records-v2" />
-    <link rel="stylesheet" href="/static/live.css?v=20261202-recording-lifecycle-v2" />
-    <link rel="stylesheet" href="/static/course-learning.css?v=20261126-course-popover-resize-v1" />
+    <link rel="stylesheet" href="/static/live.css?v=20261202-classroom-playback-v1" />
+    <link rel="stylesheet" href="/static/course-learning.css?v=20261202-multiple-live-v1" />
     <link rel="stylesheet" href="/static/coding.css?v=20261121-local-cases-v2" />
     <link rel="stylesheet" href="/static/home-layout.css?v=20261115-layout-v1" />
     <link rel="stylesheet" href="/static/training.css?v=20261121-empty-state-v2" />
     <link rel="stylesheet" href="/static/leaderboard.css?v=20261117-weekly-leaderboard-v3" />
-    <link rel="stylesheet" href="/static/service-packages.css?v=20261124-feishu-mobile-v1" />
+    <link rel="stylesheet" href="/static/service-packages.css?v=20261203-feishu-onboarding-v2" />
     <link rel="stylesheet" href="/static/credits.css?v=20261122-voucher-spacing-v2" />
     <link rel="stylesheet" href="/static/select-controls.css?v=20261116-v2" />
     <script>
@@ -453,12 +453,22 @@
               <label for="feishuRedirectUri">OAuth 回调地址</label>
               <input id="feishuRedirectUri" type="url" maxlength="2048" autocomplete="off" placeholder="https://你的网站/api/feishu/oauth/callback" />
               <p class="field-hint">将此地址完整添加到飞书开放平台 → 安全设置 → 重定向 URL。正式部署使用 HTTPS，本机调试可使用 127.0.0.1。</p>
+              <div class="feishu-onboarding-settings">
+                <label class="check-option"><input id="feishuAutoInvite" type="checkbox" /><span>手机号未匹配通讯录成员时，自动邀请加入学员部门</span></label>
+                <p class="field-hint">开启后系统会按手机号创建组织成员邀请，并每分钟检查一次接受状态；对方接受后自动继续文档授权。这是加入组织的邀请，不是外部联系人好友申请。应用需开通通讯录写权限 contact:contact、手机号查询接口权限 contact:user.id:readonly、读取 user_id 字段权限 contact:user.employee_id:readonly、成员状态读取权限 contact:user.employee:readonly，并将目标部门加入通讯录数据范围；同时确认已获用户同意且席位可用。</p>
+                <label for="feishuDepartmentId">邀请加入的组织部门 ID</label>
+                <input id="feishuDepartmentId" type="text" maxlength="128" autocomplete="off" placeholder="填写飞书 open_department_id；根部门为 0" />
+                <p class="field-hint">根部门 ID 为 0；只有确认希望用户直接加入根部门时才填 0。当前应用查询到根部门下没有子部门。若选择根部门，应用通讯录数据范围需要覆盖全部成员。</p>
+                <label for="feishuEmployeeType">成员类型编号</label>
+                <input id="feishuEmployeeType" type="number" min="1" max="1000" step="1" value="5" />
+                <p class="field-hint">成员类型编号以飞书组织中的人员类型配置为准；默认 5（顾问）。关闭自动邀请时不会创建组织成员。</p>
+              </div>
               <div class="feishu-admin-actions"><p id="feishuSettingsStatus" role="status" aria-live="polite" hidden></p><button id="clearFeishuAppSecret" type="button" class="button secondary danger">清除已保存 Secret</button><button type="submit" class="button primary">保存飞书凭证</button></div>
             </form>
             <section class="panel feishu-oauth-panel" aria-labelledby="feishuOAuthTitle">
               <div><span class="eyebrow">ADMINISTRATOR CONNECTION</span><h2 id="feishuOAuthTitle">连接飞书资料管理账号</h2><p class="muted">使用有权分享资料的飞书账号完成授权，套餐启用后将以该账号的身份添加文档协作者。</p></div>
               <p id="feishuOAuthStatus" class="feishu-oauth-status" role="status" aria-live="polite">正在读取连接状态…</p>
-              <p class="field-hint">仅申请添加云文档协作者与离线访问权限，令牌由服务端加密保存并自动续期。外部学员请使用飞书绑定邮箱，并先与资料管理员建立联系人关系。手机号查询仍受应用通讯录范围限制。</p>
+              <p class="field-hint">手机号用户接受组织邀请后，通过自动加入的组织群聊继承资料权限，不逐人添加协作者。此连接仅供邮箱方式逐人添加协作者时使用；令牌由服务端加密保存并自动续期。</p>
               <div class="feishu-oauth-actions"><button id="disconnectFeishuOAuth" type="button" class="button secondary danger" hidden>断开连接</button><button id="connectFeishuOAuth" type="button" class="button primary" hidden>连接飞书账号</button></div>
             </section>
             <div class="model-settings-form">
@@ -981,6 +991,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261202-recording-lifecycle-v2"></script>
+    <script type="module" src="/static/app.js?v=20261203-reference-code-label-v1"></script>
   </body>
 </html>

@@ -31,11 +31,11 @@ def test_application_token_is_cached_and_grant_uses_permission_api(monkeypatch):
     feishu.clear_token_cache()
 
 
-def test_mobile_is_resolved_with_application_identity_before_document_grant(monkeypatch):
+def test_mobile_uses_organization_group_access_without_document_grant(monkeypatch):
     import json
     from app.services import feishu_permissions as feishu
     monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
-    monkeypatch.setenv('FEISHU_USER_ACCESS_TOKEN', 'user-grant-token')
+    monkeypatch.delenv('FEISHU_USER_ACCESS_TOKEN', raising=False)
     calls = []
     def handler(request):
         calls.append(request)
@@ -45,27 +45,193 @@ def test_mobile_is_resolved_with_application_identity_before_document_grant(monk
             assert json.loads(request.content) == {'mobiles': ['13800138000']}
             return httpx.Response(200, json={'code': 0, 'data': {'user_list': [
                 {'mobile': '13800138000', 'user_id': 'ou_student'}]}})
-        assert request.headers['Authorization'] == 'Bearer user-grant-token'
-        assert json.loads(request.content) == {'member_type': 'openid', 'member_id': 'ou_student',
-                                               'perm': 'view', 'type': 'user'}
-        return httpx.Response(200, json={'code': 0})
+        if request.url.path == '/open-apis/contact/v3/users/ou_student':
+            assert request.headers['Authorization'] == 'Bearer tenant-test'
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'user': {'status': {'is_activated': True}},
+            }})
+        raise AssertionError('organization-group access must not call the document collaborator API')
     client_factory = httpx.Client
     monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
-    feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
-                 {'member_type': 'mobile', 'member_id': '13800138000'})
-    assert len(calls) == 2
+    result = feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
+                          {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert result == {'status': 'granted_via_group'}
+    assert [request.url.path for request in calls] == [
+        '/open-apis/contact/v3/users/batch_get_id',
+        '/open-apis/contact/v3/users/ou_student',
+    ]
+
+
+def test_active_organization_member_uses_group_inherited_access_without_direct_document_grant(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == '/open-apis/contact/v3/users/batch_get_id':
+            assert json.loads(request.content) == {'mobiles': ['13800138000']}
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': [
+                {'mobile': '13800138000', 'user_id': 'ou_student'},
+            ]}})
+        if request.url.path == '/open-apis/contact/v3/users/ou_student':
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'user': {'status': {'is_activated': True}},
+            }})
+        raise AssertionError('group-inherited access must not call the document collaborator API')
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    result = feishu.grant({'url': 'https://my.feishu.cn/drive/folder/Folder123', 'permission': 'view'},
+                          {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert result == {'status': 'granted_via_group'}
+    assert [request.url.path for request in calls] == [
+        '/open-apis/contact/v3/users/batch_get_id',
+        '/open-apis/contact/v3/users/ou_student',
+    ]
+
+
+def test_resolved_but_unaccepted_member_waits_before_document_grant(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == '/open-apis/contact/v3/users/batch_get_id':
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': [
+                {'mobile': '13800138000', 'user_id': 'ou_student'},
+            ]}})
+        assert request.url.path == '/open-apis/contact/v3/users/ou_student'
+        return httpx.Response(200, json={'code': 0, 'data': {
+            'user': {'status': {'is_activated': False}},
+        }})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    with pytest.raises(feishu.PendingAcceptance) as error:
+        feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
+                     {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert error.value.user_id == 'ou_student'
+    assert [request.url.path for request in calls] == [
+        '/open-apis/contact/v3/users/batch_get_id',
+        '/open-apis/contact/v3/users/ou_student',
+    ]
+
+
+def test_unlisted_phone_onboards_member_before_grant_when_auto_invite_is_enabled(monkeypatch):
+    import json
+    import uuid
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': True, 'department_id': 'od_root', 'employee_type': 5,
+    })
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == '/open-apis/contact/v3/users/batch_get_id':
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': []}})
+        if request.url.path == '/open-apis/contact/v3/users':
+            assert request.url.params['user_id_type'] == 'open_id'
+            assert request.url.params['department_id_type'] == 'open_department_id'
+            assert str(uuid.UUID(request.url.params['client_token'])) == request.url.params['client_token']
+            assert '13800138000' not in request.url.params['client_token']
+            assert request.headers['Authorization'] == 'Bearer tenant-test'
+            assert json.loads(request.content) == {
+                'name': '学员·138000', 'mobile': '+8613800138000', 'department_ids': ['od_root'],
+                'employee_type': 5,
+            }
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+        if request.url.path == '/open-apis/contact/v3/users/ou_student':
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': True}}}})
+        raise AssertionError('organization-group access must not call the document collaborator API')
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    result = feishu.grant({'url': 'https://my.feishu.cn/drive/folder/Folder123', 'permission': 'view'},
+                          {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert result == {'status': 'granted_via_group'}
+    assert len(calls) == 3
+
+
+def test_mobile_lookup_match_without_user_id_starts_onboarding_when_enabled(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {'app_id': 'cli-test', 'app_secret': 'secret'})
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': True, 'department_id': 'od_root', 'employee_type': 5,
+    })
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path.endswith('batch_get_id'):
+            assert json.loads(request.content) == {'mobiles': ['13800138000']}
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'user_list': [{'mobile': '13800138000'}],
+            }})
+        if request.url.path == '/open-apis/contact/v3/users':
+            assert json.loads(request.content)['mobile'] == '+8613800138000'
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+        return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': False}}}})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    with pytest.raises(feishu.PendingAcceptance):
+        feishu.grant({'url': 'https://my.feishu.cn/drive/folder/Folder123', 'permission': 'view'},
+                     {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert [request.url.path for request in calls] == ['/open-apis/contact/v3/users/batch_get_id',
+        '/open-apis/contact/v3/users', '/open-apis/contact/v3/users/ou_student']
+
+
+def test_unaccepted_invited_member_stays_pending_and_does_not_receive_document_grant(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': True, 'department_id': 'od_root', 'employee_type': 5,
+    })
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == '/open-apis/contact/v3/users/batch_get_id':
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': []}})
+        if request.url.path == '/open-apis/contact/v3/users':
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+        assert request.url.path == '/open-apis/contact/v3/users/ou_student'
+        return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': False}}}})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    with pytest.raises(feishu.PendingAcceptance, match='等待用户接受') as error:
+        feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
+                     {'member_type': 'mobile', 'member_id': '13800138000', 'name': '李同学'})
+    assert error.value.user_id == 'ou_student'
+    assert len(calls) == 3
 
 
 @pytest.mark.parametrize('status,body,message', [
     (200, {'code': 0, 'data': {'user_list': []}}, '未找到'),
-    (200, {'code': 0, 'data': {'user_list': [{'mobile': '13800138000'}]}}, '未找到'),
+    (200, {'code': 0, 'data': {'user_list': [{'mobile': '13800138000'}]}}, '组织邀请'),
     (403, {'code': 99991672, 'msg': 'secret-from-provider'}, '权限'),
-    (200, {'code': 0, 'data': {'user_list': [{'user_id': 'ou_one'}, {'user_id': 'ou_two'}]}}, '未找到'),
+    (200, {'code': 0, 'data': {'user_list': [{'user_id': 'ou_one'}, {'user_id': 'ou_two'}]}}, '成员数量异常'),
     (200, {'code': 0, 'data': []}, '响应'),
 ])
 def test_mobile_lookup_failure_never_calls_document_grant(monkeypatch, status, body, message):
     from app.services import feishu_permissions as feishu
     monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-secret')
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': False, 'department_id': '', 'employee_type': 5,
+    })
     calls = []
     def handler(request):
         calls.append(request)
@@ -92,6 +258,168 @@ def test_phone_recipient_rejects_invalid_numbers(phone):
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         FeishuRecipient(member_type='mobile', member_id=phone)
+
+
+def test_international_invitation_phone_requires_email():
+    from app.services import feishu_permissions as feishu
+    config = {'department_id': 'od_root', 'employee_type': 5}
+    with pytest.raises(feishu.GrantError, match='海外手机号时还需要填写'):
+        feishu._create_member('+14155552671', '李同学', None, config)
+
+
+def test_unknown_phone_can_be_invited_without_manual_name(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {'app_id': 'cli-test', 'app_secret': 'secret'})
+    factory = httpx.Client
+    def handle(request):
+        assert request.url.path == '/open-apis/contact/v3/users'
+        body = json.loads(request.content)
+        assert body['name'] == '学员·061548'
+        assert body['mobile'] == '+8618724061548'
+        return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handle)))
+    assert feishu._create_member('18724061548', None, None, {
+        'department_id': 'od_students', 'employee_type': 5,
+    }) == 'ou_student'
+
+
+def test_member_invitation_uses_configured_department_id_type(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    factory = httpx.Client
+
+    def handler(request):
+        assert request.url.params['department_id_type'] == 'department_id'
+        assert json.loads(request.content)['department_ids'] == ['students']
+        return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handler)))
+    assert feishu._create_member('18724061548', '学员', None, {
+        'department_id': 'students', 'department_id_type': 'department_id', 'employee_type': 5,
+    }) == 'ou_student'
+
+
+def test_invitation_error_includes_safe_provider_log_id(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda _: httpx.Response(400, json={'code': 40001, 'msg': 'param error',
+            'error': {'log_id': '20261202202530114594B55E667C2B8693'}}))))
+    with pytest.raises(feishu.GrantError, match='请求参数校验失败') as error:
+        feishu._create_member('18724061548', '学员061548', None, {
+            'department_id': 'od_students', 'employee_type': 5,
+        })
+    assert '20261202202530114594B55E667C2B8693' in str(error.value)
+
+
+def test_phone_match_without_member_id_invites_user_in_international_format(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-secret')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {'app_id': 'cli-test', 'app_secret': 'secret'})
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': True, 'department_id': 'od_students', 'employee_type': 5,
+    })
+    calls = []
+    factory = httpx.Client
+    def handle(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith('batch_get_id'):
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': [{'mobile': '13800138000'}]}})
+        if request.url.path == '/open-apis/contact/v3/users':
+            assert json.loads(request.content)['mobile'] == '+8613800138000'
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'user_id': 'ou_student'}}})
+        return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': False}}}})
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handle)))
+    with pytest.raises(feishu.PendingAcceptance):
+        feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
+                     {'member_type': 'mobile', 'member_id': '13800138000'})
+    assert calls == ['/open-apis/contact/v3/users/batch_get_id', '/open-apis/contact/v3/users',
+                     '/open-apis/contact/v3/users/ou_student']
+
+
+def test_invitation_error_ignores_malformed_provider_log_id(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda _: httpx.Response(400, json={'code': 40001, 'msg': 'param error',
+            'error': {'log_id': 'secret token'}}))))
+    with pytest.raises(feishu.GrantError) as error:
+        feishu._create_member('18724061548', '学员061548', None, {
+            'department_id': 'od_students', 'employee_type': 5,
+        })
+    assert 'secret token' not in str(error.value)
+
+
+@pytest.mark.parametrize(('code', 'message'), [
+    (41001, '手机号已被当前组织成员使用'),
+    (41002, '邮箱已被当前组织的其他成员使用'),
+    (41003, '手机号与邮箱分别绑定了不同的飞书账号'),
+    (41053, '用户已存在于当前组织'),
+])
+def test_invitation_conflicts_report_the_actual_feishu_reason(monkeypatch, code, message):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda _: httpx.Response(400, json={'code': code, 'msg': 'provider detail'}))))
+    with pytest.raises(feishu.GrantError, match=message):
+        feishu._create_member('18724061548', '学员061548', None, {
+            'department_id': 'od_students', 'employee_type': 5,
+        })
+
+
+def test_existing_tenant_phone_is_resolved_again_instead_of_recreating_member(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    monkeypatch.setattr(feishu.feishu_settings, 'credentials', lambda: {
+        'app_id': 'cli-test', 'app_secret': 'app-secret',
+    })
+    monkeypatch.setattr(feishu.feishu_settings, 'onboarding', lambda: {
+        'enabled': True, 'department_id': 'od_students', 'employee_type': 5,
+    })
+    monkeypatch.setattr(feishu.feishu_oauth, 'access_token', lambda: 'manager-token')
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith('batch_get_id'):
+            count = calls.count(request.url.path)
+            user_list = [] if count == 1 else [{'mobile': '18724061548', 'user_id': 'ou_existing'}]
+            return httpx.Response(200, json={'code': 0, 'data': {'user_list': user_list}})
+        if request.url.path == '/open-apis/contact/v3/users':
+            return httpx.Response(400, json={'code': 41001, 'msg': 'mobile has already exist error'})
+        if request.url.path.endswith('/ou_existing'):
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': True}}}})
+        assert request.url.path.endswith('/members')
+        body = json.loads(request.content)
+        assert body['member_id'] == 'ou_existing'
+        return httpx.Response(200, json={'code': 0})
+
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handler)))
+    feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
+                 {'member_type': 'mobile', 'member_id': '18724061548'})
+    assert calls.count('/open-apis/contact/v3/users') == 1
+    assert calls.count('/open-apis/contact/v3/users/batch_get_id') == 2
 
 
 def test_user_token_and_permissions_errors_never_leak_credentials(monkeypatch):

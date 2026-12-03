@@ -40,11 +40,15 @@ def provider(monkeypatch, *, expires=7200, scopes=None):
     calls = []
     def handle(request):
         calls.append(request)
-        assert str(request.url) == 'https://accounts.feishu.cn/oauth/v3/token'
+        assert str(request.url) == 'https://open.feishu.cn/open-apis/authen/v2/oauth/token'
+        assert request.headers['content-type'].startswith('application/json')
+        payload = json.loads(request.content)
         return httpx.Response(200, json={
-            'code': 0, 'access_token': 'private-access-' + str(len(calls)), 'expires_in': expires,
-            'refresh_token': 'private-refresh-' + str(len(calls)), 'refresh_token_expires_in': 604800,
-            'scope': scopes if scopes is not None else 'docs:permission.member:create offline_access',
+            'code': 0, 'data': {
+                'access_token': 'private-access-' + str(len(calls)), 'expires_in': expires,
+                'refresh_token': 'private-refresh-' + str(len(calls)), 'refresh_token_expires_in': 604800,
+                'scope': scopes if scopes is not None else 'docs:permission.member:create offline_access',
+            },
         })
     factory = httpx.Client
     monkeypatch.setattr(feishu_oauth, '_client', lambda: factory(transport=httpx.MockTransport(handle)))
@@ -59,9 +63,29 @@ def test_oauth_management_requires_superadmin(client):
     assert client.get('/api/feishu/oauth/status').status_code == 401
 
 
+def test_organization_invitation_settings_require_department_and_are_admin_managed(client):
+    headers = root_login(client)
+    missing_department = client.patch('/api/admin/feishu-settings', headers=headers, json={
+        'auto_invite_users': True,
+    })
+    assert missing_department.status_code == 422
+    saved = client.patch('/api/admin/feishu-settings', headers=headers, json={
+        'auto_invite_users': True, 'onboarding_department_id': 'od_root', 'onboarding_employee_type': 5,
+    })
+    assert saved.status_code == 200, saved.text
+    assert saved.json()['auto_invite_users'] is True
+    assert saved.json()['onboarding_department_id'] == 'od_root'
+    assert client.patch('/api/admin/feishu-settings', headers=login(client, 'manager'), json={
+        'auto_invite_users': False,
+    }).status_code == 403
+
+
 def test_callback_is_bound_to_browser_and_session_and_is_single_use(client, monkeypatch):
+    from app.services import package_benefits
     headers = prepare(client)
     calls = provider(monkeypatch)
+    requeued = []
+    monkeypatch.setattr(package_benefits, 'requeue_oauth_failed_grants', lambda: requeued.append(True) or 1)
     state = begin(client, headers)
     binding = client.cookies.get('feishu_oauth_binding')
     assert binding
@@ -72,9 +96,13 @@ def test_callback_is_bound_to_browser_and_session_and_is_single_use(client, monk
     response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'}, follow_redirects=False)
     assert response.status_code == 303
     assert response.headers['location'] == '/admin#view=systemSettings'
+    assert requeued == [True]
     assert len(calls) == 1
-    payload = parse_qs(calls[0].content.decode())
-    assert payload['grant_type'] == ['authorization_code'] and payload['code'] == ['test-code']
+    payload = json.loads(calls[0].content)
+    assert payload['grant_type'] == 'authorization_code' and payload['code'] == 'test-code'
+    assert payload['client_id'] == 'cli_oauth_test' and payload['client_secret'] == 'oauth-app-secret'
+    assert payload['redirect_uri'] == 'http://127.0.0.1:8000/api/feishu/oauth/callback'
+    assert payload['code_verifier']
     status = client.get('/api/feishu/oauth/status', headers=headers)
     assert status.json()['connected'] is True
     assert 'private-' not in status.text and 'oauth-app-secret' not in status.text
@@ -112,7 +140,7 @@ def test_refresh_rotates_once_and_failed_refresh_does_not_fallback(client, monke
     state = begin(client, headers)
     assert client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'}, follow_redirects=False).status_code == 303
     assert feishu_oauth.access_token() == 'private-access-2'
-    assert parse_qs(calls[1].content.decode())['refresh_token'] == ['private-refresh-1']
+    assert json.loads(calls[1].content)['refresh_token'] == 'private-refresh-1'
     factory = httpx.Client
     monkeypatch.setattr(feishu_oauth, '_client', lambda: factory(transport=httpx.MockTransport(
         lambda request: httpx.Response(400, json={'code': 20026, 'error_description': 'private-refresh-2'}))))
@@ -132,6 +160,58 @@ def test_partial_consent_does_not_create_connection(client, monkeypatch):
     response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'}, follow_redirects=False)
     assert response.status_code == 400
     assert client.get('/api/feishu/oauth/status', headers=headers).json()['connected'] is False
+
+
+@pytest.mark.parametrize(('status', 'payload', 'expected'), [
+    (400, {'code': 20026, 'msg': 'private-provider-message'}, 'HTTP 400；飞书错误码 20026'),
+    (200, {'code': 20026, 'error_description': 'private-provider-message'}, '飞书错误码 20026'),
+    (200, {'code': 0, 'msg': 'private-provider-message'}, '响应缺少令牌数据'),
+])
+def test_oauth_exchange_reports_safe_provider_diagnostics(client, monkeypatch, status, payload, expected):
+    from app.services import feishu_oauth
+    headers = prepare(client)
+    state = begin(client, headers)
+    factory = httpx.Client
+    monkeypatch.setattr(feishu_oauth, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(status, json=payload))))
+    response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'private-code'},
+                          follow_redirects=False)
+    assert response.status_code == 400
+    assert expected in response.text
+    assert 'private-provider-message' not in response.text
+    assert 'private-code' not in response.text
+
+
+def test_oauth_exchange_reports_non_json_http_response_safely(client, monkeypatch):
+    from app.services import feishu_oauth
+    headers = prepare(client)
+    state = begin(client, headers)
+    factory = httpx.Client
+    monkeypatch.setattr(feishu_oauth, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(502, text='private-upstream-body'))))
+    response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'private-code'},
+                          follow_redirects=False)
+    assert response.status_code == 400
+    assert 'HTTP 502' in response.text
+    assert 'private-upstream-body' not in response.text
+    assert 'private-code' not in response.text
+
+
+def test_oauth_exchange_accepts_top_level_token_fields(client, monkeypatch):
+    from app.services import feishu_oauth
+    headers = prepare(client)
+    state = begin(client, headers)
+    factory = httpx.Client
+    monkeypatch.setattr(feishu_oauth, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={
+            'code': 0, 'access_token': 'private-access', 'expires_in': 7200,
+            'refresh_token': 'private-refresh', 'refresh_token_expires_in': 604800,
+            'scope': 'docs:permission.member:create offline_access',
+        }))))
+    response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'},
+                          follow_redirects=False)
+    assert response.status_code == 303
+    assert client.get('/api/feishu/oauth/status', headers=headers).json()['connected'] is True
 
 
 def test_callback_url_rejects_non_loopback_http_and_query(client):
@@ -190,6 +270,18 @@ def test_maintenance_refreshes_a_connected_account(client, monkeypatch):
     client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'}, follow_redirects=False)
     feishu_oauth.maintain()
     assert len(calls) == 2
+
+
+def test_maintenance_processes_accepted_invites_when_oauth_refresh_fails(monkeypatch):
+    from app.services import feishu_oauth, package_benefits
+    processed = []
+    monkeypatch.setattr(feishu_oauth, 'status', lambda db: {'connected': True})
+    def failed_refresh():
+        raise feishu_oauth.OAuthError('refresh failed')
+    monkeypatch.setattr(feishu_oauth, 'access_token', failed_refresh)
+    monkeypatch.setattr(package_benefits, 'process_pending_invitations', lambda: processed.append(True))
+    feishu_oauth.maintain()
+    assert processed == [True]
 
 
 def test_connected_user_identity_is_used_for_document_grants(client, monkeypatch):

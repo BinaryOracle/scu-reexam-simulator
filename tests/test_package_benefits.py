@@ -104,3 +104,193 @@ def test_feishu_failures_persist_and_retry_without_repeating_local_rewards(clien
     assert all(g['status'] == 'granted' for g in detail['grants'])
     assert len(calls) == 2
     assert client.get('/api/me', headers=bob).json()['points'] == 7
+
+
+def test_transient_feishu_failure_retries_automatically_with_backoff(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, bob, bid = setup_accounts(client)
+    resource = {'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'}
+    package = create_package(client, manager, benefits={'gift_points': 5, 'feishu_resources': [resource]})
+    calls = []
+
+    def grant(resource, recipient):
+        calls.append((resource, recipient))
+        if len(calls) == 1:
+            raise feishu_permissions.TransientGrantError('临时网络错误')
+
+    monkeypatch.setattr(feishu_permissions, 'grant', grant)
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'email', 'member_id': 'student@example.com'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    endpoint = f'/api/admin/users/{bid}/package-purchases/{purchase_id}/benefits'
+    waiting = next(grant for grant in client.get(endpoint, headers=manager).json()['grants'] if grant['kind'] == 'feishu')
+    assert waiting['status'] == 'pending' and waiting['error'].startswith(package_benefits.AUTO_RETRY_PREFIX)
+    assert waiting['attempts'] == 1 and len(calls) == 1
+    with connect() as db:
+        db.execute('UPDATE package_benefit_grants SET updated=? WHERE purchase_id=?', (time.time() - 61, purchase_id))
+
+    package_benefits.process_pending_invitations()
+    granted = next(grant for grant in client.get(endpoint, headers=manager).json()['grants'] if grant['kind'] == 'feishu')
+    assert granted['status'] == 'granted' and granted['attempts'] == 2 and len(calls) == 2
+    assert client.get('/api/me', headers=bob).json()['points'] == 5
+
+
+def test_scheduler_recovers_expired_processing_grant_lease(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, _, bid = setup_accounts(client)
+    resource = {'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'}
+    package = create_package(client, manager, benefits={'feishu_resources': [resource]})
+    calls = []
+    monkeypatch.setattr(feishu_permissions, 'grant', lambda *args: calls.append(args))
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'email', 'member_id': 'student@example.com'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    with connect() as db:
+        db.execute("UPDATE package_benefit_grants SET status='processing',lease_until=? WHERE purchase_id=?",
+                   (time.time() - 1, purchase_id))
+
+    package_benefits.process_pending_invitations()
+    detail = client.get(f'/api/admin/users/{bid}/package-purchases/{purchase_id}/benefits', headers=manager).json()
+    assert detail['grants'][0]['status'] == 'granted' and len(calls) == 2
+
+
+def test_oauth_reconnect_requeues_grants_blocked_by_old_identity(client):
+    import time
+    from app.db import connect
+    from app.services import package_benefits
+    manager, _, _, bid = setup_accounts(client)
+    resource = {'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'}
+    package = create_package(client, manager, benefits={'feishu_resources': [resource]})
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'email', 'member_id': 'student@example.com'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    with connect() as db:
+        db.execute("UPDATE package_benefit_grants SET status='failed',error=? WHERE purchase_id=? AND kind='feishu'",
+                   ('调用身份无权管理该资源；请重新授权', purchase_id))
+
+    assert package_benefits.requeue_oauth_failed_grants() == 1
+    with connect() as db:
+        grant = db.execute('SELECT status,error,lease_until,updated FROM package_benefit_grants WHERE purchase_id=? AND kind=?',
+                           (purchase_id, 'feishu')).fetchone()
+    assert grant['status'] == 'pending'
+    assert '正在自动重试' in grant['error']
+    assert grant['lease_until'] == 0 and grant['updated'] <= time.time()
+
+
+def test_invitation_waits_for_acceptance_then_records_group_inherited_access(client, monkeypatch):
+    import httpx
+    from app.services import feishu_permissions
+    from app.services import feishu_oauth
+    from app.db import connect
+    manager, _, _, bid = setup_accounts(client)
+    resource = {'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'}
+    package = create_package(client, manager, benefits={'feishu_resources': [resource]})
+    real_grant = feishu_permissions.grant
+    def wait_for_acceptance(resource, recipient):
+        raise feishu_permissions.PendingAcceptance('ou_student')
+    monkeypatch.setattr(feishu_permissions, 'grant', wait_for_acceptance)
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000', 'name': '李同学'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    endpoint = f'/api/admin/users/{bid}/package-purchases/{purchase_id}/benefits'
+    waiting = client.get(endpoint, headers=manager).json()['grants'][0]
+    assert waiting['status'] == 'pending'
+    assert '等待用户接受' in waiting['error']
+    with connect() as db:
+        payload = db.execute('SELECT payload FROM package_benefit_grants WHERE purchase_id=?', (purchase_id,)).fetchone()
+        import json
+        assert json.loads(payload['payload'])['recipient']['invited_user_id'] == 'ou_student'
+
+    calls = []
+    monkeypatch.setattr(feishu_permissions, '_application_token', lambda: 'tenant-token')
+    client_factory = httpx.Client
+    def handle(request):
+        calls.append(request)
+        if request.method == 'GET':
+            assert request.url.path == '/open-apis/contact/v3/users/ou_student'
+            assert request.headers['Authorization'] == 'Bearer tenant-token'
+            return httpx.Response(200, json={'code': 0, 'data': {'user': {'status': {'is_activated': True}}}})
+        raise AssertionError('accepted organization members must use group-inherited access')
+    monkeypatch.setattr(feishu_permissions, '_client', lambda: client_factory(transport=httpx.MockTransport(handle)))
+    monkeypatch.setattr(feishu_permissions, 'grant', real_grant)
+    feishu_oauth.maintain()
+    completed = client.get(endpoint, headers=manager).json()['grants'][0]
+    assert completed['status'] == 'granted', completed
+    assert [request.url.path for request in calls] == ['/open-apis/contact/v3/users/ou_student']
+
+
+def test_unaccepted_invitation_stops_polling_after_one_hour(client, monkeypatch):
+    import json
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, _, bid = setup_accounts(client)
+    resource = {'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'}
+    package = create_package(client, manager, benefits={'feishu_resources': [resource]})
+    monkeypatch.setattr(feishu_permissions, 'grant', lambda *args: (_ for _ in ()).throw(
+        feishu_permissions.PendingAcceptance('ou_student')))
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    with connect() as db:
+        db.execute('''UPDATE package_benefit_grants SET payload=?,updated=? WHERE purchase_id=? AND kind='feishu' ''',
+                   (json.dumps({'resource': resource, 'recipient': {'member_type': 'mobile', 'member_id': '13800138000',
+                     'invited_user_id': 'ou_student', 'invitation_sent_at': time.time() - 3601}}),
+                    time.time() - 3601, purchase_id))
+
+    package_benefits.process_pending_invitations()
+    grant = client.get(f'/api/admin/users/{bid}/package-purchases/{purchase_id}/benefits', headers=manager).json()['grants'][0]
+    assert grant['status'] == 'failed'
+    assert '一小时' in grant['error']
+
+
+def test_one_invitation_is_reused_for_every_feishu_resource_in_a_package(client, monkeypatch):
+    from app.services import feishu_permissions
+    from app.db import connect
+    import json
+    manager, _, _, bid = setup_accounts(client)
+    resources = [
+        {'url': 'https://my.feishu.cn/docx/FirstDoc', 'permission': 'view'},
+        {'url': 'https://my.feishu.cn/docx/SecondDoc', 'permission': 'view'},
+    ]
+    package = create_package(client, manager, benefits={'feishu_resources': resources})
+    calls = []
+
+    def invite_once(resource, recipient):
+        calls.append((resource['url'], recipient.copy()))
+        if resource['url'] == resources[0]['url']:
+            raise feishu_permissions.PendingAcceptance('ou_student')
+        assert recipient.get('invited_user_id') == 'ou_student'
+        raise feishu_permissions.PendingAcceptance('ou_student')
+
+    monkeypatch.setattr(feishu_permissions, 'grant', invite_once)
+    response = client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={
+        'package_id': package['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000', 'name': '李同学'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    endpoint = f'/api/admin/users/{bid}/package-purchases/{purchase_id}/benefits'
+    grants = client.get(endpoint, headers=manager).json()['grants']
+    assert [grant['status'] for grant in grants] == ['pending', 'pending']
+    with connect() as db:
+        recipients = [json.loads(row['payload'])['recipient'] for row in db.execute(
+            "SELECT payload FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu' ORDER BY id",
+            (purchase_id,))]
+    assert [recipient.get('invited_user_id') for recipient in recipients] == ['ou_student', 'ou_student']
+    assert len(calls) == 2

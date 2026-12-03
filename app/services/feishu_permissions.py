@@ -1,14 +1,19 @@
 """Grant Feishu document collaborators using server-side credentials and the Drive API."""
+import hashlib
+import hmac
 import os
 import re
 import threading
 import time
+import uuid
 import httpx
 from app.services.package_benefits import resource_location
 from app.services import feishu_settings, feishu_oauth
 
 TOKEN_URL = 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal'
 USER_LOOKUP_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/batch_get_id'
+USER_CREATE_URL = 'https://open.feishu.cn/open-apis/contact/v3/users'
+USER_INFO_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/{user_id}'
 API_URL = 'https://open.feishu.cn/open-apis/drive/v1/permissions/{token}/members'
 _lock = threading.Lock()
 _cached_token = ''
@@ -17,6 +22,22 @@ _token_expires = 0.0
 
 class GrantError(RuntimeError):
     """A safe, actionable error returned to an administrator for a failed grant."""
+
+
+class TransientGrantError(GrantError):
+    """A temporary provider or network failure that the background worker can retry."""
+
+
+class PendingAcceptance(GrantError):
+    """An organization invitation exists but the user has not accepted it yet."""
+
+    def __init__(self, user_id):
+        self.user_id = user_id
+        super().__init__('飞书组织邀请已发送，等待用户接受；接受后系统会自动继续文档授权')
+
+
+class ExistingTenantMember(GrantError):
+    """The contact exists in this tenant and must be resolved instead of recreated."""
 
 
 def clear_token_cache():
@@ -46,10 +67,12 @@ def _application_token():
                 response = client.post(TOKEN_URL, json={'app_id': app_id, 'app_secret': secret})
                 data = response.json()
         except (httpx.HTTPError, ValueError):
-            raise GrantError('获取飞书应用访问令牌失败，请检查服务端网络与应用凭据') from None
+            raise TransientGrantError('获取飞书应用访问令牌时遇到临时网络错误') from None
         if not isinstance(data, dict):
             raise GrantError('获取飞书应用访问令牌失败：响应格式异常')
         if not response.is_success or data.get('code') != 0 or not isinstance(data.get('tenant_access_token'), str) or not data['tenant_access_token']:
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TransientGrantError(f'飞书应用令牌接口暂时不可用（HTTP {response.status_code}）')
             raise GrantError(f'获取飞书应用访问令牌失败（HTTP {response.status_code}，错误码 {_safe_code(response)}）')
         _cached_token = data['tenant_access_token']
         _token_expires = time.time() + max(int(data.get('expire', 7200)) - 120, 60)
@@ -65,6 +88,17 @@ def _safe_code(response):
     return str(code) if type(code) is int else '未知'
 
 
+def _safe_log_id(response):
+    """Return a provider request identifier without exposing response content."""
+    try:
+        data = response.json()
+    except ValueError:
+        return ''
+    error = data.get('error') if isinstance(data, dict) else None
+    log_id = error.get('log_id') if isinstance(error, dict) else None
+    return log_id if isinstance(log_id, str) and re.fullmatch(r'[A-Za-z0-9_-]{8,80}', log_id) else ''
+
+
 def _resolve_mobile(mobile):
     """Resolve a visible contact using the configured application's tenant token."""
     token_value = _application_token()
@@ -74,23 +108,107 @@ def _resolve_mobile(mobile):
                                    headers={'Authorization': f'Bearer {token_value}'}, json={'mobiles': [mobile]})
             data = response.json()
     except (httpx.HTTPError, ValueError):
-        raise GrantError('通过手机号定位飞书用户失败，请检查服务端网络后重试') from None
+        raise TransientGrantError('通过手机号定位飞书用户时遇到临时网络错误') from None
     if not isinstance(data, dict):
         raise GrantError('飞书手机号查询响应格式异常，请稍后重试')
     if not response.is_success or data.get('code') != 0:
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书手机号查询暂时不可用（HTTP {response.status_code}）')
         raise GrantError('飞书手机号查询失败，请为应用开通 contact:user.id:readonly 权限并配置通讯录数据范围'
                          f'（错误码 {_safe_code(response)}）')
     result = data.get('data')
     users = result.get('user_list') if isinstance(result, dict) else None
     if not isinstance(users, list):
         raise GrantError('飞书手机号查询响应格式异常，请稍后重试')
-    if len(users) != 1 or not isinstance(users[0], dict) or not isinstance(users[0].get('user_id'), str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', users[0]['user_id']):
-        raise GrantError('未找到该手机号对应的可授权飞书用户，请核对绑定手机号及应用通讯录范围；外部学员可改用飞书邮箱')
-    return users[0]['user_id']
+    if not users:
+        raise LookupError('未找到该手机号对应的可授权飞书用户')
+    if len(users) != 1:
+        raise GrantError('飞书手机号查询返回的匹配成员数量异常，请检查手机号及应用通讯录范围')
+    if not isinstance(users[0], dict):
+        raise GrantError('飞书手机号查询响应格式异常，请稍后重试')
+    user_id = users[0].get('user_id')
+    if user_id is None:
+        raise LookupError('手机号查询没有返回组织成员 user_id；该手机号可能尚未加入当前组织')
+    if not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id):
+        raise GrantError('飞书手机号查询返回了无效用户标识；请检查通讯录数据范围与用户 ID 权限')
+    return user_id
+
+
+def _create_member(mobile, name, email, config):
+    """Invite a phone owner into the configured organization using its app identity."""
+    if mobile.startswith('+') and not mobile.startswith('+86') and not email:
+        raise GrantError('飞书组织邀请使用海外手机号时还需要填写该用户的邮箱')
+    name = name or f'学员·{mobile[-6:]}'
+    token_value = _application_token()
+    app_secret = feishu_settings.credentials()['app_secret']
+    client_token = str(uuid.UUID(bytes=hmac.new(app_secret.encode(), mobile.encode(), hashlib.sha256).digest()[:16]))
+    try:
+        invitation_mobile = f'+86{mobile}' if re.fullmatch(r'1\d{10}', mobile) else mobile
+        with _client() as client:
+            response = client.post(USER_CREATE_URL, params={'user_id_type': 'open_id',
+                                                            'department_id_type': config.get('department_id_type', 'open_department_id'),
+                                                            'client_token': client_token},
+                                   headers={'Authorization': f'Bearer {token_value}'},
+                                   json={'name': name, 'mobile': invitation_mobile,
+                                         'department_ids': [config['department_id']],
+                                         'employee_type': config['employee_type'],
+                                         **({'email': email} if email else {})})
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise TransientGrantError('发送飞书组织邀请时遇到临时网络错误') from None
+    user = data.get('data', {}).get('user') if isinstance(data, dict) else None
+    user_id = user.get('user_id') if isinstance(user, dict) else None
+    if not response.is_success or not isinstance(data, dict) or data.get('code') != 0:
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书组织邀请暂时不可用（HTTP {response.status_code}）')
+        code = _safe_code(response)
+        log_id = _safe_log_id(response)
+        diagnostic = f'，请求日志 ID {log_id}' if log_id else ''
+        if code in ('41001', '41053'):
+            reason = '手机号已被当前组织成员使用' if code == '41001' else '用户已存在于当前组织'
+            raise ExistingTenantMember(f'{reason}，系统将重新查询成员 ID；若仍查不到，请检查应用通讯录范围和 user_id 字段权限'
+                                       f'（错误码 {code}{diagnostic}）')
+        if code == '41002':
+            raise GrantError(f'该邮箱已被当前组织的其他成员使用，请确认接收人邮箱是否正确（错误码 {code}{diagnostic}）')
+        if code == '41003':
+            raise GrantError(f'手机号与邮箱分别绑定了不同的飞书账号，飞书无法将两者合并；请核实后仅使用同一账号的联系方式（错误码 {code}{diagnostic}）')
+        if code == '41004':
+            raise GrantError(f'飞书拒绝该手机号格式，请按国家区号格式填写（错误码 {code}{diagnostic}）')
+        if code == '41007' or code == '41008':
+            raise GrantError(f'飞书组织成员席位已满，无法发送邀请；请管理员扩容或清理成员（错误码 {code}{diagnostic}）')
+        if code == '40004':
+            raise GrantError(f'应用无权操作所选部门，请检查通讯录权限范围和部门 ID 类型（错误码 {code}{diagnostic}）')
+        if code == '40001':
+            raise GrantError('飞书拒绝创建组织成员：请求参数校验失败。请核对部门 ID 与部门 ID 类型、成员类型编号、手机号格式及必填字段'
+                             f'（错误码 {code}{diagnostic}）')
+        raise GrantError(f'发送飞书组织邀请失败，请检查 contact:contact 权限、部门范围与席位配置'
+                         f'（错误码 {code}{diagnostic}）')
+    if not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id):
+        raise GrantError('飞书已处理组织邀请，但未返回有效用户标识；请检查通讯录字段权限后重试')
+    return user_id
+
+
+def _require_active_member(user_id):
+    token_value = _application_token()
+    try:
+        with _client() as client:
+            response = client.get(USER_INFO_URL.format(user_id=user_id), params={'user_id_type': 'open_id'},
+                                  headers={'Authorization': f'Bearer {token_value}'})
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise TransientGrantError('查询飞书组织邀请状态时遇到临时网络错误') from None
+    user = data.get('data', {}).get('user') if isinstance(data, dict) else None
+    status = user.get('status') if isinstance(user, dict) else None
+    if not response.is_success or not isinstance(data, dict) or data.get('code') != 0 or not isinstance(status, dict):
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书成员状态接口暂时不可用（HTTP {response.status_code}）')
+        raise GrantError('无法确认飞书成员是否已接受邀请，请为应用开通 contact:user.employee:readonly 或其他成员状态读取权限后重试')
+    if status.get('is_activated') is not True:
+        raise PendingAcceptance(user_id)
 
 
 def grant(resource, recipient):
-    """Grant by email or resolved phone identity; support previously saved Open ID jobs."""
+    """Use organization-group access for phone recipients; retain direct grants for other IDs."""
     if not isinstance(resource, dict) or not isinstance(recipient, dict):
         raise GrantError('飞书授权配置无效，请检查套餐权益')
     try:
@@ -106,8 +224,30 @@ def grant(resource, recipient):
     except (KeyError, ValueError, TypeError):
         raise GrantError('飞书授权配置无效，请检查资源链接、授权对象和权限级别') from None
     if member_type == 'mobile':
-        member_id = _resolve_mobile(member_id)
-        member_type = 'openid'
+        invited_user_id = recipient.get('invited_user_id')
+        if invited_user_id:
+            if not re.fullmatch(r'ou_[A-Za-z0-9_-]+', invited_user_id):
+                raise GrantError('飞书组织邀请记录无效，请在后台检查后重试')
+            _require_active_member(invited_user_id)
+            member_id = invited_user_id
+        else:
+            try:
+                member_id = _resolve_mobile(member_id)
+            except LookupError:
+                onboarding = feishu_settings.onboarding()
+                if not onboarding['enabled']:
+                    raise GrantError('未找到可授权的组织成员 ID；请先开启组织邀请，或确认目标用户已加入当前组织') from None
+                try:
+                    member_id = _create_member(member_id, recipient.get('name'), recipient.get('email'), onboarding)
+                except ExistingTenantMember as error:
+                    try:
+                        member_id = _resolve_mobile(member_id)
+                    except LookupError:
+                        raise error from None
+                _require_active_member(member_id)
+            else:
+                _require_active_member(member_id)
+        return {'status': 'granted_via_group'}
     try:
         token_value = feishu_oauth.access_token() or os.getenv('FEISHU_USER_ACCESS_TOKEN', '') or _application_token()
     except feishu_oauth.OAuthError as error:
@@ -119,9 +259,11 @@ def grant(resource, recipient):
                                    json={'member_type': member_type, 'member_id': member_id,
                                          'perm': permission, 'type': 'user'})
     except httpx.HTTPError:
-        raise GrantError('调用飞书授权接口失败，请检查网络后重试；超时结果请先在飞书确认权限') from None
+        raise TransientGrantError('飞书文档授权请求遇到临时网络错误；系统将安全重试相同的授权') from None
     code = _safe_code(response)
     if not response.is_success or code != '0':
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书文档授权服务暂时不可用（HTTP {response.status_code}）')
         messages = {
             '1063001': '资源或授权对象无效，请核对飞书链接与用户邮箱/手机号',
             '1063002': '调用身份无权管理该资源；请将应用添加为文档应用，或改用有分享权限的用户令牌',
