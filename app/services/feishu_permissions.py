@@ -336,6 +336,10 @@ def add_chat_member(chat_id, user_id):
             raise GrantError('飞书机器人能力尚未启用，请启用机器人并发布应用版本后重试')
         if code == '99991672':
             raise GrantError('飞书应用缺少添加群成员权限，请开通应用身份权限并发布应用版本')
+        if code == '232024':
+            raise GrantError('飞书应用对该用户不可见，或双方没有协作权限（错误码 232024）。'
+                             '请在飞书开发者后台「应用发布 → 版本管理与发布」中，将该用户或其所在部门纳入应用可用范围并发布；'
+                             '若已包含该用户，请检查协作权限。配置生效后系统将自动重试')
         raise GrantError(f'添加飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
     result = data.get('data', {})
     if not isinstance(result, dict) or any(result.get(key) for key in (

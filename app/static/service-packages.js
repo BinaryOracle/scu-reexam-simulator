@@ -83,6 +83,13 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
   const { dialog, body } = dialogShell(`${user.username} · 套餐服务`, true);
   const token = state.token;
   const base = manage ? `/admin/users/${user.id}/package-purchases` : `/profile/referrals/${user.id}/package-purchases`;
+  let chatNamesPromise;
+  function chatNames() {
+    // Share one lookup across this dialog's rows and status polls, including failures.
+    return chatNamesPromise ||= api('/admin/feishu/chats')
+      .then(chats => new Map(chats.map(chat => [chat.chat_id, chat.name])))
+      .catch(() => null);
+  }
   let revision = 0;
   async function load() {
     const current = ++revision;
@@ -158,8 +165,19 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
                 grant.payload?.organization_active ? '已在组织内，正在处理入群' : '等待加入组织并自动入群') :
               inviteStatus === 'invited' ? '组织邀请已发送（不代表已加入群聊）' :
                 inviteStatus === 'already_member' ? '用户已在组织内（不代表已加入群聊）' : labels[grant.status] || grant.status;
-            const group = grant.payload?.chat_id ? `群聊 ${grant.payload.chat_id}` : '飞书组织邀请';
-            status.append(el('p', `${group} · ${label}${grant.error ? `：${grant.error}` : ''}`));
+            const chatId = grant.payload?.chat_id;
+            const suffix = ` · ${label}${grant.error ? `：${grant.error}` : ''}`;
+            const line = el('p', `${chatId ? '飞书群聊' : '飞书组织邀请'}${suffix}`);
+            status.append(line);
+            if (chatId) {
+              line.title = chatId;
+              void chatNames().then(names => {
+                if (!line.isConnected || !dialog.open || token !== state.token) return;
+                const name = names?.get(chatId);
+                line.textContent = `${name || `群聊 ${chatId}`}${suffix}`;
+                if (!name) line.title = `${chatId}（群名暂时无法读取，暂以编号显示）`;
+              });
+            }
           }
           retry.hidden = !grants.some(grant => ['pending', 'failed'].includes(grant.status));
           if (authorization.open) refreshTimer = setTimeout(() => { void run(loadAuthorization, refresh); }, 15000);

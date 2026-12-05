@@ -718,3 +718,19 @@ def test_chat_add_does_not_ignore_rejected_member_ids(monkeypatch):
         lambda request: httpx.Response(200, json={'code': 0, 'data': {'invalid_id_list': ['ou_student']}}))))
     with pytest.raises(feishu.GrantError):
         feishu.add_chat_member('oc_classroom', 'ou_student')
+
+
+def test_chat_add_reports_app_availability_action_for_232024(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(400, json={'code': 232024, 'msg': 'private-provider-detail'}))))
+    with pytest.raises(feishu.GrantError) as failure:
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+    message = str(failure.value)
+    assert '可用范围' in message
+    assert '发布' in message
+    assert '协作权限' in message
+    assert '232024' in message
+    assert 'private-provider-detail' not in message
