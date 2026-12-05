@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-copy-preview-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-package-entitlements-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -17,8 +17,8 @@ import {
   suspendContestWorkspace,
   setupContestCreation,
   requestJudgeSubmit,
-} from "./contest.js?v=20261205-roster-search-toggle-v3";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-filter-select-v3";
+} from "./contest.js?v=20261205-package-entitlements-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-entitlements-v1";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261205-floating-replay-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
@@ -34,7 +34,7 @@ import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261205-centralized-rewards-v1";
 import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-interest-contact-update-v1';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-package-entitlements-v1';
 
 configureCodingBridge(requestJudgeSubmit);
 

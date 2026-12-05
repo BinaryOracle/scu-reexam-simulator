@@ -4,8 +4,11 @@ from fastapi import HTTPException
 
 def can_access(db, contest, user):
     return bool(user['is_admin'] or contest['access_mode'] == 'all' or db.execute(
-        'SELECT 1 FROM contest_participants WHERE contest_id=? AND user_id=?',
-        (contest['id'], user['id'])).fetchone())
+        '''SELECT 1 WHERE EXISTS (SELECT 1 FROM contest_participants WHERE contest_id=? AND user_id=?)
+            OR EXISTS (SELECT 1 FROM package_contest_grants g
+                JOIN service_package_purchases p ON p.benefit_source_id=g.purchase_id AND p.user_id=g.user_id
+                WHERE g.contest_id=? AND g.user_id=? AND p.removed IS NULL)''',
+        (contest['id'], user['id'], contest['id'], user['id'])).fetchone())
 
 
 def require_access(db, cid, user):

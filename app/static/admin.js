@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261204-package-delete-rules-v2';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261205-package-entitlements-v1';
 
 let accounts = [];
 let servicePackages = [];

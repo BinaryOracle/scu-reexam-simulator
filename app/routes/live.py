@@ -76,9 +76,7 @@ def course_view(db, row, user):
 @router.get('/people')
 def people(q: str = Query(default='', max_length=100), user=Depends(administrator)):
     with connect() as db:
-        from app.services.service_packages import active_package_ids_by_user
-        package_ids = active_package_ids_by_user(db)
-        return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute('''SELECT id,username,email,feishu_mobile,wechat_contact FROM users WHERE is_active=1
+        return [dict(row) for row in db.execute('''SELECT id,username,email,feishu_mobile,wechat_contact FROM users WHERE is_active=1
             AND (is_admin=0 OR ?=1 OR id=?) AND instr(lower(username),lower(?))>0 ORDER BY username''',
             (user['is_superadmin'], user['id'], q))]
 

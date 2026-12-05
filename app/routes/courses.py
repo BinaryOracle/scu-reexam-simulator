@@ -277,7 +277,9 @@ def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'
                 ((p.access_start_date IS NOT NULL AND p.access_start_date<=? AND p.access_end_date>=?) OR
                  (p.access_start_date IS NULL AND (p.access_expires_at IS NULL OR p.access_expires_at>?)))
             LEFT JOIN package_course_grants g ON g.course_id=c.id AND g.user_id=? AND
-                (g.access_start_date IS NULL OR (g.access_start_date<=? AND g.access_end_date>=?))
+                (g.access_start_date IS NULL OR (g.access_start_date<=? AND g.access_end_date>=?)) AND
+                EXISTS (SELECT 1 FROM service_package_purchases b WHERE b.benefit_source_id=g.purchase_id
+                    AND b.user_id=g.user_id AND b.removed IS NULL)
                 WHERE ((e.user_id=? AND (c.access_mode='public' OR NOT EXISTS (SELECT 1 FROM course_purchases x WHERE x.course_id=c.id AND x.user_id=?))) OR p.user_id=? OR g.user_id=? OR (m.user_id=? AND c.host_id<>?
                     AND NOT (?=1 AND (?=1 OR c.owner_id=?))))
                 AND c.publication_status='published'

@@ -44,7 +44,9 @@ def can_access_course(db, course_id, user):
         return True
     return bool(db.execute('''SELECT 1 WHERE
         EXISTS (SELECT 1 FROM live_members WHERE course_id=? AND user_id=?) OR
-        EXISTS (SELECT 1 FROM package_course_grants WHERE course_id=? AND user_id=? AND
+        EXISTS (SELECT 1 FROM package_course_grants g WHERE g.course_id=? AND g.user_id=? AND
+            EXISTS (SELECT 1 FROM service_package_purchases p WHERE p.benefit_source_id=g.purchase_id
+                AND p.user_id=g.user_id AND p.removed IS NULL) AND
             (access_start_date IS NULL OR (access_start_date<=? AND access_end_date>=?))) OR
         (EXISTS (SELECT 1 FROM course_self_enrollments WHERE course_id=? AND user_id=?) AND
          NOT EXISTS (SELECT 1 FROM course_purchases WHERE course_id=? AND user_id=?)) OR
@@ -66,7 +68,9 @@ def is_enrolled(db, course_id, user):
              (access_start_date IS NULL AND (access_expires_at IS NULL OR access_expires_at>?)))''',
                   (course_id, user['id'], date.today().isoformat(), date.today().isoformat(), time.time())).fetchone():
         return True
-    if db.execute('''SELECT 1 FROM package_course_grants WHERE course_id=? AND user_id=?
+    if db.execute('''SELECT 1 FROM package_course_grants g WHERE g.course_id=? AND g.user_id=?
+        AND EXISTS (SELECT 1 FROM service_package_purchases p WHERE p.benefit_source_id=g.purchase_id
+            AND p.user_id=g.user_id AND p.removed IS NULL)
         AND (access_start_date IS NULL OR (access_start_date<=? AND access_end_date>=?))''',
                   (course_id, user['id'], date.today().isoformat(), date.today().isoformat())).fetchone():
         return True
@@ -285,12 +289,24 @@ def course_detail(db, course_id, user, *, include_content=True):
                 (course_id,))]
             detail['enrollment_summary'] = {'joined_count': len(learners), 'students': learners}
         elif course['access_mode'] == 'roster':
-            learners = [{**dict(row), 'started': bool(row['started'])} for row in db.execute('''SELECT u.username,
+            learners = [{**dict(row), 'started': bool(row['started'])} for row in db.execute('''SELECT u.id,u.username,
+                '手动分配' AS source,
                 EXISTS(SELECT 1 FROM course_progress p JOIN course_lessons l ON l.id=p.lesson_id
                     WHERE l.course_id=? AND p.user_id=u.id) AS started
                 FROM live_members m JOIN users u ON u.id=m.user_id
-                WHERE m.course_id=? AND m.user_id<>? ORDER BY u.username''',
-                (course_id, course_id, course['host_id']))]
+                WHERE m.course_id=? AND m.user_id<>?
+                UNION ALL SELECT u.id,u.username,'套餐授权' AS source,
+                EXISTS(SELECT 1 FROM course_progress p JOIN course_lessons l ON l.id=p.lesson_id
+                    WHERE l.course_id=? AND p.user_id=u.id) AS started
+                FROM package_course_grants g JOIN users u ON u.id=g.user_id
+                WHERE g.course_id=? AND u.id<>? AND (g.access_start_date IS NULL OR
+                    (g.access_start_date<=? AND g.access_end_date>=?))
+                    AND EXISTS (SELECT 1 FROM service_package_purchases p WHERE p.benefit_source_id=g.purchase_id
+                        AND p.user_id=g.user_id AND p.removed IS NULL)
+                    AND NOT EXISTS (SELECT 1 FROM live_members m WHERE m.course_id=g.course_id AND m.user_id=g.user_id)
+                ORDER BY username''',
+                (course_id, course_id, course['host_id'], course_id, course_id, course['host_id'],
+                 date.today().isoformat(), date.today().isoformat()))]
             detail['enrollment_summary'] = {'assigned_count': len(learners),
                 'joined_count': sum(bool(row['started']) for row in learners), 'students': learners}
         else:
@@ -300,6 +316,8 @@ def course_detail(db, course_id, user, *, include_content=True):
                 WHERE p.course_id=? UNION ALL SELECT u.username,NULL AS purchased_at,g.access_start_date,
                     g.access_end_date,NULL AS access_expires_at,'套餐授权' AS source
                 FROM package_course_grants g JOIN users u ON u.id=g.user_id WHERE g.course_id=?
+                    AND EXISTS (SELECT 1 FROM service_package_purchases b WHERE b.benefit_source_id=g.purchase_id
+                        AND b.user_id=g.user_id AND b.removed IS NULL)
                 ORDER BY purchased_at DESC,username''', (course_id, course_id))]
             detail['enrollment_summary'] = {'purchased_count': len(learners), 'students': learners}
         detail['publish_issues'] = publish_issues(db, course_id)

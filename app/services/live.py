@@ -16,7 +16,9 @@ def course(db, cid, user):
     privileged = row and (manage(row, user) or row['host_id'] == user['id'])
     enrolled = row and row['publication_status'] == 'published' and (row['access_mode'] == 'public' or db.execute(
             '''SELECT 1 WHERE EXISTS (SELECT 1 FROM live_members WHERE course_id=? AND user_id=?) OR
-            EXISTS (SELECT 1 FROM package_course_grants WHERE course_id=? AND user_id=? AND
+            EXISTS (SELECT 1 FROM package_course_grants g WHERE g.course_id=? AND g.user_id=? AND
+                EXISTS (SELECT 1 FROM service_package_purchases p WHERE p.benefit_source_id=g.purchase_id
+                    AND p.user_id=g.user_id AND p.removed IS NULL) AND
                 (access_start_date IS NULL OR (access_start_date<=? AND access_end_date>=?))) OR
             (EXISTS (SELECT 1 FROM course_self_enrollments WHERE course_id=? AND user_id=?) AND
              NOT EXISTS (SELECT 1 FROM course_purchases WHERE course_id=? AND user_id=?)) OR

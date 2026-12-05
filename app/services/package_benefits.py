@@ -45,9 +45,10 @@ class Benefits(BaseModel):
     modules: list[Literal['training', 'coding', 'interview', 'exam']] = Field(default_factory=list, max_length=4)
     gift_points: StrictInt = Field(default=0, ge=0, le=1000000)
     course_ids: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list, max_length=500)
+    contest_ids: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list, max_length=500)
     feishu_resources: list[FeishuResource] = Field(default_factory=list, max_length=20)
 
-    @field_validator('modules', 'course_ids')
+    @field_validator('modules', 'course_ids', 'contest_ids')
     @classmethod
     def unique_values(cls, values):
         return list(dict.fromkeys(values))
@@ -112,6 +113,12 @@ def initialize(db):
         access_start_date TEXT, access_end_date TEXT,
         PRIMARY KEY(purchase_id,course_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS package_course_user ON package_course_grants(user_id,course_id)')
+    db.execute('''CREATE TABLE IF NOT EXISTS package_contest_grants(
+        purchase_id INTEGER NOT NULL,
+        contest_id INTEGER NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY(purchase_id,contest_id))''')
+    db.execute('CREATE INDEX IF NOT EXISTS package_contest_user ON package_contest_grants(user_id,contest_id)')
     db.execute('''UPDATE package_benefit_grants SET status='granted',error='飞书组织邀请已发送，无需等待用户接受',
         lease_until=0,updated=? WHERE kind='feishu' AND status='pending' AND payload LIKE '%"invited_user_id"%' ''',
         (time.time(),))
@@ -132,6 +139,13 @@ def validate_courses(db, benefits, actor):
             raise HTTPException(422, f'课程「{course["title"]}」尚未发布，不能加入套餐')
 
 
+def validate_contests(db, benefits):
+    """Reject package access grants that refer to contests no longer in the catalog."""
+    for cid in benefits['contest_ids']:
+        if not db.execute('SELECT 1 FROM contests WHERE id=?', (cid,)).fetchone():
+            raise HTTPException(422, f'比赛 {cid} 不存在，请重新选择')
+
+
 def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
     """Apply each user's package benefits once; a removed registration cannot earn again."""
     previous = db.execute('''SELECT id,benefit_source_id,benefits_snapshot FROM service_package_purchases
@@ -141,6 +155,7 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
                    (previous['benefits_snapshot'], previous['benefit_source_id'], purchase_id))
         return
     validate_courses(db, benefits, actor)
+    validate_contests(db, benefits)
     if benefits['feishu_resources'] and recipient is None:
         raise HTTPException(422, '该套餐需要发送飞书组织邀请，请填写用户的飞书手机号')
     snapshot = {**benefits, 'feishu_recipient': recipient}
@@ -172,6 +187,9 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
             VALUES (?,?,?,?,?)''', (purchase_id, cid, uid, start, end))
         db.execute('DELETE FROM course_library_hidden WHERE course_id=? AND user_id=?', (cid, uid))
         record('course', cid, {'title': course['title'], 'access_start_date': start, 'access_end_date': end})
+    for cid in benefits['contest_ids']:
+        db.execute('INSERT INTO package_contest_grants(purchase_id,contest_id,user_id) VALUES (?,?,?)',
+                   (purchase_id, cid, uid))
     for index, resource in enumerate(benefits['feishu_resources']):
         record('feishu', index, {'resource': resource, 'recipient': recipient}, 'pending')
 
@@ -180,10 +198,17 @@ def details(db, uid, purchase_id):
     row = db.execute('SELECT * FROM service_package_purchases WHERE id=? AND user_id=?', (purchase_id, uid)).fetchone()
     if not row:
         raise HTTPException(404, '购买记录不存在')
-    return {'benefits': json.loads(row['benefits_snapshot']), 'source_purchase_id': row['benefit_source_id'],
-            'grants': [{**dict(grant), 'payload': json.loads(grant['payload'])} for grant in db.execute('''SELECT
+    grants = [{**dict(grant), 'payload': json.loads(grant['payload'])} for grant in db.execute('''SELECT
                 id,kind,target,payload,status,attempts,error,updated FROM package_benefit_grants
-                WHERE purchase_id=? ORDER BY id''', (row['benefit_source_id'],))]}
+                WHERE purchase_id=? ORDER BY id''', (row['benefit_source_id'],))]
+    grants.extend({'kind': 'contest', 'target': str(grant['contest_id']),
+                   'payload': {'title': grant['title']}, 'status': 'granted', 'attempts': 0,
+                   'error': '', 'updated': row['created']}
+                  for grant in db.execute('''SELECT g.contest_id,c.title FROM package_contest_grants g
+                      JOIN contests c ON c.id=g.contest_id WHERE g.purchase_id=? ORDER BY g.contest_id''',
+                                          (row['benefit_source_id'],)))
+    return {'benefits': json.loads(row['benefits_snapshot']), 'source_purchase_id': row['benefit_source_id'],
+            'grants': grants}
 
 
 def process_purchase(purchase_id):
