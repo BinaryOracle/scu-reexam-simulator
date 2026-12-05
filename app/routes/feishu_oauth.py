@@ -11,7 +11,7 @@ COOKIE = 'feishu_oauth_binding'
 
 def superadministrator(user=Depends(administrator)):
     if not user['is_superadmin']:
-        raise HTTPException(403, '仅超级管理员可以连接飞书资料管理账号')
+        raise HTTPException(403, '仅超级管理员可以连接飞书管理员账号')
     return user
 
 

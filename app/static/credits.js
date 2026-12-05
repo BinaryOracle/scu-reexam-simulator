@@ -5,9 +5,9 @@ import { refreshAccountSettings, setupAccountSettings } from "./profile-account.
 
 import { refreshTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261205-feishu-chat-names-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-feishu-user-token-v1';
 import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';
-import { dialogShell } from './service-packages.js?v=20261205-feishu-chat-names-v1';
+import { dialogShell } from './service-packages.js?v=20261206-feishu-user-token-v1';
 
 let voucherPackage = "";
 let voucherPage = 1;

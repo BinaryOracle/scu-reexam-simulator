@@ -312,11 +312,17 @@ def is_chat_member(chat_id, user_id):
 
 
 def add_chat_member(chat_id, user_id):
-    """Add an activated organization member to a chat using the bot identity."""
+    """Add an activated organization member using the connected administrator identity."""
     if (not isinstance(chat_id, str) or not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', chat_id)
             or not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id)):
         raise GrantError('飞书群聊或成员标识无效，请刷新群列表后重试')
-    token_value = _application_token()
+    try:
+        user_token = feishu_oauth.access_token()
+    except feishu_oauth.OAuthError as error:
+        raise GrantError(str(error)) from None
+    if not user_token:
+        raise GrantError('尚未连接飞书管理员账号。请在「系统设置」连接有权管理目标群聊的账号，并授权群成员管理权限后重试')
+    token_value = user_token
     try:
         with _client() as client:
             response = client.post(CHAT_MEMBERS_URL.format(chat_id=chat_id),
@@ -335,11 +341,10 @@ def add_chat_member(chat_id, user_id):
         if code == '232025':
             raise GrantError('飞书机器人能力尚未启用，请启用机器人并发布应用版本后重试')
         if code == '99991672':
-            raise GrantError('飞书应用缺少添加群成员权限，请开通应用身份权限并发布应用版本')
+            raise GrantError('飞书管理员授权缺少群成员管理权限。请在开发者后台开通 im:chat.members:write_only 并重新连接账号')
         if code == '232024':
-            raise GrantError('飞书应用对该用户不可见，或双方没有协作权限（错误码 232024）。'
-                             '请在飞书开发者后台「应用发布 → 版本管理与发布」中，将该用户或其所在部门纳入应用可用范围并发布；'
-                             '若已包含该用户，请检查协作权限。配置生效后系统将自动重试')
+            raise GrantError('飞书管理员账号与目标用户没有协作权限（错误码 232024）。'
+                             '请确认该管理员账号能在飞书客户端中将此用户添加到该群')
         raise GrantError(f'添加飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
     result = data.get('data', {})
     if not isinstance(result, dict) or any(result.get(key) for key in (

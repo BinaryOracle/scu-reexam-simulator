@@ -13,7 +13,8 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261205-feishu-chat-names-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-feishu-user-token-v1';
+import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261206-feishu-user-token-v1';
 
 let accounts = [];
 let servicePackages = [];
@@ -186,6 +187,7 @@ export async function refreshFeishuSettings() {
     : `尚未配置 App Secret · 当前来源：${settings.credential_source}`;
   status.hidden = false;
   status.classList.remove('form-error');
+  await refreshFeishuOAuth();
 }
 let modelSettingsRevision = 0;
 function renderModelSettings(settings) {
@@ -747,6 +749,7 @@ async function submitPassword(event) {
 }
 export function setupAdmin() {
   setupBackups();
+  setupFeishuOAuth();
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearVisiblePasswords(); });
   $("exportUsers").addEventListener("click", () => void exportUsers().catch(error => notify(error.message, "error")));
   $("newUser").addEventListener("click", () => void openAccount().catch(error => notify(error.message, "error")));

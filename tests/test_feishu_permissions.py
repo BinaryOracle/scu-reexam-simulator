@@ -84,10 +84,11 @@ def test_group_list_returns_chat_names_across_pages(monkeypatch):
     assert all(call.headers['Authorization'] == 'Bearer tenant-test' for call in calls)
 
 
-def test_add_chat_member_uses_bot_identity_and_open_id(monkeypatch):
+def test_add_chat_member_uses_admin_identity_and_open_id(monkeypatch):
     import json
-    from app.services import feishu_permissions as feishu
-    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('user token should be used'))
     calls = []
 
     def handler(request):
@@ -101,8 +102,24 @@ def test_add_chat_member_uses_bot_identity_and_open_id(monkeypatch):
     assert calls[0].method == 'POST'
     assert calls[0].url.path == '/open-apis/im/v1/chats/oc_classroom/members'
     assert calls[0].url.params['member_id_type'] == 'open_id'
-    assert calls[0].headers['Authorization'] == 'Bearer tenant-test'
+    assert calls[0].headers['Authorization'] == 'Bearer admin-token'
     assert json.loads(calls[0].content) == {'id_list': ['ou_student']}
+
+
+def test_add_chat_member_requires_admin_identity_when_none_is_connected(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: None)
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('group addition must not use app identity'))
+    with pytest.raises(feishu.GrantError, match='尚未连接飞书管理员账号'):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+
+
+def test_add_chat_member_does_not_hide_stale_admin_authorization(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: (_ for _ in ()).throw(feishu_oauth.OAuthError('需重新连接')))
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('must not bypass a stale admin token'))
+    with pytest.raises(feishu.GrantError, match='重新连接'):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
 
 
 def test_member_invitation_refreshes_token_once_after_40004(monkeypatch):
@@ -711,8 +728,8 @@ def test_chat_membership_unknown_state_is_not_treated_as_absent(monkeypatch, bod
 
 
 def test_chat_add_does_not_ignore_rejected_member_ids(monkeypatch):
-    from app.services import feishu_permissions as feishu
-    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
     factory = httpx.Client
     monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, json={'code': 0, 'data': {'invalid_id_list': ['ou_student']}}))))
@@ -720,17 +737,17 @@ def test_chat_add_does_not_ignore_rejected_member_ids(monkeypatch):
         feishu.add_chat_member('oc_classroom', 'ou_student')
 
 
-def test_chat_add_reports_app_availability_action_for_232024(monkeypatch):
-    from app.services import feishu_permissions as feishu
-    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+def test_chat_add_reports_operator_collaboration_action_for_232024(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
     factory = httpx.Client
     monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
         lambda request: httpx.Response(400, json={'code': 232024, 'msg': 'private-provider-detail'}))))
     with pytest.raises(feishu.GrantError) as failure:
         feishu.add_chat_member('oc_classroom', 'ou_student')
     message = str(failure.value)
-    assert '可用范围' in message
-    assert '发布' in message
+    assert '管理员账号' in message
+    assert '飞书客户端' in message
     assert '协作权限' in message
     assert '232024' in message
     assert 'private-provider-detail' not in message
