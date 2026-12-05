@@ -3,7 +3,7 @@ import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, emptyState, notify, run, dateTime, badge, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import { refreshAccountSettings, setupAccountSettings } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
-import { refreshTransfers } from "./credit-transfers.js?v=20261122-profile-load-guard-v1";
+import { refreshTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
 
 import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261204-package-delete-rules-v2';
 import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';

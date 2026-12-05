@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-host-desktop-activity-v2";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-floating-replay-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -19,13 +19,13 @@ import {
   requestJudgeSubmit,
 } from "./contest.js?v=20261205-roster-search-toggle-v3";
 import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-filter-select-v3";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261205-rebate-contact-update-v1";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261205-floating-replay-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
-import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-workbook-pinch-v2";
-import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261205-workbook-pinch-v2";
+import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
+import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261205-floating-replay-v1";
 
-import { clearTransfers } from "./credit-transfers.js?v=20261117-points-v1";
+import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
 import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261205-feishu-package-mobile-v1";
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261115-layout-v1";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";

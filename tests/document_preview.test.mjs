@@ -8,6 +8,8 @@ class Node extends EventTarget{
   append(...nodes){this.children.push(...nodes);}
   replaceChildren(...nodes){this.children=nodes;}
   setAttribute(name,value){this.attributes[name]=value;}
+  querySelector(selector){return this.children.find(child=>selector==='.icon-button'&&child.classList.contains('icon-button'))||this.children.map(child=>child.querySelector?.(selector)).find(Boolean)||null;}
+  prepend(...nodes){this.children.unshift(...nodes);}
   contains(node){return node===this||this.children.some(child=>child.contains?.(node));}
   getBoundingClientRect(){return {left:100,top:80,bottom:680,width:900,height:600};}
   hasPointerCapture(){return false;}
@@ -78,4 +80,31 @@ test('closing a document aborts in-flight page requests and prevents queued page
   await pages.ready;f.observers[0].emit();await tick();
   assert.equal(signals.length,3);pages.dispose();assert.ok(signals.every(signal=>signal.aborted));
   pending.forEach(resolve=>resolve());await tick();assert.equal(calls,4);
+});
+
+
+test('recording playback uses a nonmodal window and releases the player once on close',async()=>{
+  const f=fixture(),mounted=[];let disposed=0;
+  f.context.mountReplayPlayback=(video,controls,id)=>{mounted.push({video,controls,id});return ()=>disposed++;};
+  const source=readFileSync(new URL('../app/static/live.js',import.meta.url),'utf8');
+  vm.runInContext(source.slice(source.indexOf('async function playback(')),f.context);
+  await f.context.playback({id:42},{title:'课堂回放'});
+  const dialog=f.doc.body.children[0],video=mounted[0].video;
+  assert.equal(dialog.open,true);assert.equal(dialog.attributes['aria-modal'],'false');
+  assert.equal(dialog.dataset.liveOwned,'true');assert.equal(mounted[0].id,42);
+  video.currentTime=37;video.paused=false;
+  const expand=dialog.children[0].children[1];click(expand);click(expand);
+  assert.equal(mounted.length,1);assert.equal(video.currentTime,37);assert.equal(video.paused,false);
+  assert.equal(disposed,0);dialog.close();dialog.close();
+  assert.equal(disposed,1);assert.equal(dialog.removed,true);
+});
+
+
+test('a moved preview remains entirely reachable when the viewport shrinks',()=>{
+  const f=fixture(),view=f.context.previewWindow('课堂回放');
+  view.dialog.style.transform='none';
+  view.dialog.getBoundingClientRect=()=>({left:240,top:120,width:366,height:744});
+  f.win.innerWidth=390;f.win.innerHeight=844;f.win.dispatchEvent(new Event('resize'));
+  assert.equal(view.dialog.style.left,'24px');assert.equal(view.dialog.style.top,'100px');
+  view.dialog.close();
 });

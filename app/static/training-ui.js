@@ -3,7 +3,7 @@ import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { el, button, notify, confirmAction } from './ui.js?v=20261114-ui-v17';
 import {questionMarkdownEditor} from './question-markdown-editor.js?v=20261121-v1';
 import {appendProblemStatement} from './problem-content.js?v=20261121-question-images-v1';
-import {previewSourceImage} from './preview-window.mjs?v=20261205-workbook-pinch-v2';
+import {previewSourceImage} from './preview-window.mjs?v=20261205-floating-replay-v1';
 export const chapterNames = { interview: '面试篇', written_c: '笔试-软件工程篇', written_ai: '笔试-人工智能篇' };
 const urls = new Set();
 export function clearLearningMedia() {

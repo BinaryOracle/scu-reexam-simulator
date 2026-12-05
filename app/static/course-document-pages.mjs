@@ -1,6 +1,6 @@
 /** Progressive PDF/Office pages with gesture zoom and at most three raster requests in flight. */
 import {el} from './ui.js?v=20261114-ui-v17';
-import {previewControl as button} from './preview-window.mjs?v=20261205-workbook-pinch-v2';
+import {previewControl as button} from './preview-window.mjs?v=20261205-floating-replay-v1';
 import {bindPreviewGestures,preservePreviewAnchor} from './preview-gestures.mjs?v=20261205-workbook-pinch-v2';
 
 /** Compute the resolution needed for the displayed page without exceeding the raster API limit. */

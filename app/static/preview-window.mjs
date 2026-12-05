@@ -29,7 +29,7 @@ export function previewWindow(title,description=''){
   const stopDrag=enablePreviewWindowDrag(dialog,header);
   const escape=event=>{if(event.key==='Escape'&&windows.at(-1)===dialog&&!document.querySelector('dialog:modal')){event.preventDefault();dialog.close();}};
   document.addEventListener('keydown',escape);
-  const resize=()=>{if(dialog.classList.contains('is-expanded'))return;const rect=dialog.getBoundingClientRect();if(dialog.style.transform==='none'){dialog.style.left=`${Math.max(0,Math.min(rect.left,window.innerWidth-120))}px`;dialog.style.top=`${Math.max(0,Math.min(rect.top,window.innerHeight-60))}px`;}};
+  const resize=()=>{if(dialog.classList.contains('is-expanded'))return;const rect=dialog.getBoundingClientRect();if(dialog.style.transform==='none'){dialog.style.left=`${Math.max(0,Math.min(rect.left,window.innerWidth-rect.width))}px`;dialog.style.top=`${Math.max(0,Math.min(rect.top,window.innerHeight-rect.height))}px`;}};
   window.addEventListener('resize',resize);
   dialog.addEventListener('close',()=>{
     stopDrag();document.removeEventListener('keydown',escape);window.removeEventListener('resize',resize);

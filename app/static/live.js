@@ -1,10 +1,11 @@
 /** Live lesson detail, classroom entry, and recording playback. */
+import {previewWindow} from './preview-window.mjs?v=20261205-floating-replay-v1';
 import {mountReplayPlayback} from './replay-player.js?v=20261204-replay-v2';
 import {api,state,requireAuthenticatedUser} from './api.js?v=20261122-session-guard-v1';
 import {emptyState} from './ui.js?v=20261114-ui-v17';
 import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=2';
 import {liveRoute,liveDate,recordingText,recordingGroups,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261202-classroom-playback-v1';
-import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261205-roster-search-toggle-v2';
+import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261205-floating-replay-v1';
 import {mediaLease} from './live-devices.mjs?v=1';
 import {Classroom} from './live-room.js?v=20261205-host-activity-v5';
 import {writeAppRoute} from './view-route.mjs?v=20261115-navigation-v3';
@@ -134,10 +135,13 @@ async function joinLesson(lesson,{restore=false,turn=revision}={}){
   }
 }
 async function playback(record,lesson){
-  const {dialog,body,footer}=modal(lesson.title);dialog.classList.add('live-playback-dialog');footer.firstChild.textContent='关闭回放';
+  const {dialog,body}=previewWindow(lesson.title,'拖动标题栏移动 · 拖动右下角调整大小');
+  dialog.classList.add('live-playback-dialog');dialog.dataset.liveOwned='true';
+  dialog.querySelector('.icon-button').setAttribute('aria-label','关闭回放');
+  const footer=el('div','','dialog-footer');footer.append(button('关闭回放',()=>dialog.close(),'button secondary'));dialog.append(footer);
   const video=el('video');video.controls=true;video.playsInline=true;
   const viewport=el('div','','live-playback-viewport');viewport.append(video);body.append(viewport);
   const controls=el('div','','live-playback-tools');footer.prepend(controls);
   const dispose=mountReplayPlayback(video,controls,record.id);
-  dialog.addEventListener('live-dispose',dispose,{once:true});
+  dialog.addEventListener('preview-dispose',dispose,{once:true});
 }
