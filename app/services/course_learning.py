@@ -281,6 +281,12 @@ def course_detail(db, course_id, user, *, include_content=True):
             'is_self_enrolled': bool(db.execute('SELECT 1 FROM course_self_enrollments WHERE course_id=? AND user_id=?',
                                                 (course_id, user['id'])).fetchone())})
     if detail['can_manage'] and include_content:
+        detail['package_member_ids'] = [row[0] for row in db.execute('''SELECT DISTINCT g.user_id
+            FROM package_course_grants g WHERE g.course_id=?
+                AND (g.access_start_date IS NULL OR (g.access_start_date<=? AND g.access_end_date>=?))
+                AND EXISTS (SELECT 1 FROM service_package_purchases p WHERE p.benefit_source_id=g.purchase_id
+                    AND p.user_id=g.user_id AND p.removed IS NULL)
+            ORDER BY g.user_id''', (course_id, date.today().isoformat(), date.today().isoformat()))]
         detail['package_access_packages'] = [{**dict(row), 'enabled': bool(row['enabled'])}
             for row in db.execute('''SELECT p.id,p.name,p.enabled FROM service_packages p
                 WHERE EXISTS (SELECT 1 FROM json_each(p.benefits,'$.course_ids') item

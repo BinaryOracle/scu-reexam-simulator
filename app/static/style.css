@@ -5583,6 +5583,10 @@ td .badge {
 .contest-roster-user:hover { background: #faf5eb; }
 .contest-roster-user[data-selected="true"] { background: #f8f1e6; }
 .contest-roster-checkbox { width: 17px; height: 17px; margin: 0; accent-color: #9a4d3b; cursor: pointer; }
+.contest-roster-checkbox:disabled { accent-color: #90969d; cursor: not-allowed; }
+.contest-roster-user[data-automatic="true"] { background: #f5f5f4; cursor: default; }
+.contest-roster-user[data-automatic="true"] .contest-roster-user-avatar { background: #e8e8e6; color: #656b72; }
+.contest-roster-user[data-automatic="true"] .contest-roster-user-state { color: #656b72; }
 .contest-roster-user-identity { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .contest-roster-user-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #eee4d5; color: #794638; font-size: 13px; font-weight: 750; }
 .contest-roster-user[data-selected="true"] .contest-roster-user-avatar { background: #ead6c4; color: #733a30; }

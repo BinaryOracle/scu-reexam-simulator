@@ -1,7 +1,7 @@
 /** Searchable manual enrollment alongside automatic package grants. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button } from "./ui.js?v=20261114-ui-v17";
-import { filterRosterUsers, toggleFilteredRosterSelection } from "./roster-selection.mjs?v=20261205-roster-search-toggle-v2";
+import { filterRosterUsers, toggleFilteredRosterSelection } from "./roster-selection.mjs?v=20261205-locked-package-rosters-v1";
 
 let selected = new Set();
 let users = [];
@@ -28,14 +28,19 @@ function render() {
   const draw = () => {
     list.replaceChildren(); count.textContent = `手动指定 ${selected.size} 位 · 套餐自动授权 ${packageParticipantIds.size} 位`;
     const matches = filtered();
-    const selectable = matches;
-    if (batchButton) batchButton.textContent = selectable.length && selectable.every(user => selected.has(user.id)) ? "取消选择筛选结果" : "选择筛选结果";
+    const selectable = matches.filter(user => !packageParticipantIds.has(user.id));
+    if (batchButton) {
+      batchButton.textContent = selectable.length && selectable.every(user => selected.has(user.id)) ? "取消选择筛选结果" : "选择筛选结果";
+      batchButton.disabled = !selectable.length;
+    }
     for (const user of matches) {
       const label = el("label", "", "contest-roster-user");
       const automatic = packageParticipantIds.has(user.id);
-      const check = el("input", "", "contest-roster-checkbox"); check.type = "checkbox"; check.checked = selected.has(user.id);
+      const check = el("input", "", "contest-roster-checkbox"); check.type = "checkbox";
+      check.checked = automatic || selected.has(user.id); check.disabled = automatic;
+      label.dataset.automatic = String(automatic);
       label.dataset.selected = String(check.checked);
-      check.setAttribute("aria-label", `手动允许 ${user.username} 参加比赛${automatic ? "；套餐已自动授权" : ""}`);
+      check.setAttribute("aria-label", automatic ? `${user.username}：套餐自动授权` : `允许 ${user.username} 参加比赛`);
       check.addEventListener("change", () => {
         if (check.checked) selected.add(user.id); else selected.delete(user.id);
         label.dataset.selected = String(check.checked);
@@ -48,14 +53,15 @@ function render() {
       const details = [user.email, user.feishu_mobile ? `飞书 ${user.feishu_mobile}` : "", user.wechat_contact ? `微信 ${user.wechat_contact}` : "", !user.is_active ? "账号已停用" : ""].filter(Boolean);
       if (details.length) copy.append(el("small", details.join(" · ")));
       identity.append(copy);
-      const state = el("span", automatic ? `套餐自动授权${check.checked ? " · 另含手动授权" : ""}` : check.checked ? "手动指定" : "", "contest-roster-user-state");
-      label.append(check, identity, state); list.append(label);
+      label.append(check, identity);
+      if (automatic) label.append(el("span", "套餐自动授权", "contest-roster-user-state"));
+      list.append(label);
     }
     if (!matches.length) list.append(el("p", "没有匹配的用户", "muted"));
   };
   search.addEventListener("input", () => { query = search.value.trim(); draw(); });
   const actions = el("div", "", "contest-roster-actions");
-  batchButton = button("选择筛选结果", () => { toggleFilteredRosterSelection(selected, filtered()); draw(); }, "text-button");
+  batchButton = button("选择筛选结果", () => { toggleFilteredRosterSelection(selected, filtered(), packageParticipantIds); draw(); }, "text-button");
   actions.append(batchButton);
   tools.append(search, actions);
   root.append(tools, list);

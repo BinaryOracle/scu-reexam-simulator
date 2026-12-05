@@ -6,11 +6,12 @@ export function filterRosterUsers(users, query) {
     .some(value => String(value || '').toLocaleLowerCase().includes(needle)));
 }
 
-/** Select all filtered users, or clear only them when they are already selected. */
-export function toggleFilteredRosterSelection(selected, filteredUsers) {
-  if (!filteredUsers.length) return false;
-  const clear = filteredUsers.every(user => selected.has(user.id));
-  for (const user of filteredUsers) {
+/** Toggle filtered manual grants without changing automatic members' saved grants. */
+export function toggleFilteredRosterSelection(selected, filteredUsers, automaticIds = new Set()) {
+  const selectable = filteredUsers.filter(user => !automaticIds.has(user.id));
+  if (!selectable.length) return false;
+  const clear = selectable.every(user => selected.has(user.id));
+  for (const user of selectable) {
     if (clear) selected.delete(user.id);
     else selected.add(user.id);
   }

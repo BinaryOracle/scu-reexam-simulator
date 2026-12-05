@@ -56,16 +56,18 @@ test('package entitlements grant contest access without package-based user filte
   assert.match(source, /user\.package_ids/);
   assert.match(source, /套餐自动授权/);
   assert.match(source, /api\("\/admin\/service-packages"\)/);
-  assert.match(source, /toggleFilteredRosterSelection\(selected, filtered\(\)\)/);
-  assert.match(source, /check\.checked = selected\.has\(user\.id\)/);
+  assert.match(source, /toggleFilteredRosterSelection\(selected, filtered\(\), packageParticipantIds\)/);
+  assert.match(source, /check\.checked = automatic \|\| selected\.has\(user\.id\)/);
+  assert.match(source, /check\.disabled = automatic/);
   assert.doesNotMatch(source, /按套餐服务筛选|packageFilter/);
 });
 
 test('course roster keeps package access automatic and manual search independent', () => {
   assert.match(source, /飞书或微信手机号/);
   assert.match(selectionSource, /套餐自动授权/);
-  assert.match(selectionSource, /toggleFilteredRosterSelection\(chosen,filteredPeople\(\)\)/);
-  assert.match(selectionSource, /check\.checked=chosen\.has\(person\.id\)/);
+  assert.match(selectionSource, /toggleFilteredRosterSelection\(chosen,filteredPeople\(\),packageParticipantIds\)/);
+  assert.match(selectionSource, /check\.checked=automatic\|\|chosen\.has\(person\.id\)/);
+  assert.match(selectionSource, /check\.disabled=automatic/);
   assert.doesNotMatch(selectionSource, /course-roster-package-select|按套餐服务筛选课程学员|packages\?\.includes/);
   assert.match(selectionSource, /飞书或微信手机号/);
 });

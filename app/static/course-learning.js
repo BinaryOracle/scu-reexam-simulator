@@ -10,7 +10,7 @@ import {mountCourseReader,exitCourseReaderFullscreen} from './course-reader.mjs?
 import {courseCatalogScope} from './live-model.mjs?v=20261121-markdown-v1';
 import {mountMarkdownWorkspace} from './course-markdown-workspace.js?v=20261121-v1';
 import {closeCourseMenusOutsideClick} from './course-menu.mjs?v=20261122-course-controls-v1';
-import {filterRosterUsers,toggleFilteredRosterSelection} from './roster-selection.mjs?v=20261205-roster-search-toggle-v2';
+import {filterRosterUsers,toggleFilteredRosterSelection} from './roster-selection.mjs?v=20261205-locked-package-rosters-v1';
 
 let goTo=()=>{},generation=0,courseCompletionCleanup=()=>{},courseReaderCleanup=()=>{},markdownCleanup=()=>{};
 const courseProgressFlushers=new Set();
@@ -497,16 +497,30 @@ async function renderEditorPublish(course,turn,target){
   if(hasLive){const host=el('select');for(const person of people){const option=el('option',person.username);option.value=person.id;host.append(option);}if(!people.some(person=>person.id===course.host_id)){const current=el('option',course.host_name||'当前主持人');current.value=course.host_id;host.append(current);}host.value=String(course.host_id);panel.append(field('课程主持人',host,'主持人可在直播课时中管理课堂。'));}
   const chosen=new Set(course.member_ids||[]);if(course.access_mode==='roster'){
     const roster=el('div','','course-roster');roster.append(el('strong','学员访问权限'));
-    const packageParticipantIds=new Set((course.enrollment_summary?.students||[]).filter(student=>student.source==='套餐授权').map(student=>student.id));
+    const packageParticipantIds=new Set(course.package_member_ids||[]);
     const rosterTools=el('div','','course-roster-package-tools');
     const rosterSearch=el('input','','course-roster-search');rosterSearch.type='search';rosterSearch.placeholder='搜索用户名、邮箱、飞书或微信手机号';rosterSearch.setAttribute('aria-label','按用户名、邮箱、飞书手机号或微信手机号搜索课程学员');
     const filteredPeople=()=>filterRosterUsers(people.filter(person=>person.id!==state.user.id),rosterSearch.value);
-    const chooseRoster=button('选择筛选结果',()=>{toggleFilteredRosterSelection(chosen,filteredPeople());drawRoster();},'button secondary');
+    const chooseRoster=button('选择筛选结果',()=>{toggleFilteredRosterSelection(chosen,filteredPeople(),packageParticipantIds);drawRoster();},'button secondary');
     rosterSearch.addEventListener('input',drawRoster);
     rosterTools.append(rosterSearch,chooseRoster);
-    const rosterSummary=el('p',`已有 ${packageParticipantIds.size} 位学员通过套餐自动获得本课程权限；下方仅用于单独手动授权。需要自动授权时，请在套餐管理中把本课程加入套餐权益。`,'course-muted');
+    const rosterSummary=el('p',`已有 ${packageParticipantIds.size} 位学员通过套餐自动获得本课程权限，已勾选并锁定。其他学员可手动授权；套餐权益请在套餐管理中调整。`,'course-muted');
     const list=el('div','','course-roster-list');
-    function drawRoster(){const matches=filteredPeople();chooseRoster.textContent=matches.length&&matches.every(person=>chosen.has(person.id))?'取消选择筛选结果':'选择筛选结果';list.replaceChildren();for(const person of matches){const automatic=packageParticipantIds.has(person.id);const label=el('label','','course-roster-person');const check=el('input');check.type='checkbox';check.checked=chosen.has(person.id);check.addEventListener('change',()=>{if(check.checked)chosen.add(person.id);else chosen.delete(person.id);drawRoster();});const details=[person.email,person.feishu_mobile?`飞书 ${person.feishu_mobile}`:'',person.wechat_contact?`微信 ${person.wechat_contact}`:''].filter(Boolean);const identity=el('span','','course-roster-person-copy');identity.append(el('strong',person.username));if(details.length)identity.append(el('small',details.join(' · ')));const accessLabel=automatic?`套餐自动授权${check.checked?' · 另含手动授权':''}`:check.checked?'手动指定':'';label.append(check,identity,el('span',accessLabel,'course-enrollment-student'));list.append(label);}if(!list.childElementCount)list.append(el('span','暂无匹配学员','course-muted'));}
+    function drawRoster(){
+      const matches=filteredPeople();const selectable=matches.filter(person=>!packageParticipantIds.has(person.id));
+      chooseRoster.textContent=selectable.length&&selectable.every(person=>chosen.has(person.id))?'取消选择筛选结果':'选择筛选结果';
+      chooseRoster.disabled=!selectable.length;list.replaceChildren();
+      for(const person of matches){
+        const automatic=packageParticipantIds.has(person.id);const label=el('label','','course-roster-person');label.dataset.automatic=String(automatic);
+        const check=el('input');check.type='checkbox';check.checked=automatic||chosen.has(person.id);check.disabled=automatic;
+        check.setAttribute('aria-label',automatic?`${person.username}：套餐自动授权`:`允许 ${person.username} 学习课程`);
+        check.addEventListener('change',()=>{if(check.checked)chosen.add(person.id);else chosen.delete(person.id);drawRoster();});
+        const details=[person.email,person.feishu_mobile?`飞书 ${person.feishu_mobile}`:'',person.wechat_contact?`微信 ${person.wechat_contact}`:''].filter(Boolean);
+        const identity=el('span','','course-roster-person-copy');identity.append(el('strong',person.username));if(details.length)identity.append(el('small',details.join(' · ')));
+        label.append(check,identity);if(automatic)label.append(el('span','套餐自动授权','course-enrollment-student'));list.append(label);
+      }
+      if(!list.childElementCount)list.append(el('span','暂无匹配学员','course-muted'));
+    }
     drawRoster();roster.append(rosterTools,rosterSummary,list);panel.append(roster);
   }
   const summary=course.enrollment_summary||{students:[]};const participation=el('section','','course-enrollment-summary');const participationHeading=el('div','','course-enrollment-summary-heading');participationHeading.append(el('strong','课程参与情况'));let countText='';if(course.access_mode==='public')countText=`已加入 ${summary.joined_count||0} 人`;else if(course.access_mode==='roster')countText=`已加入学习 ${summary.joined_count||0} / ${summary.assigned_count||0} 人`;else countText=`已购买 ${summary.purchased_count||0} 人`;participationHeading.append(el('span',countText,'course-chip'));participation.append(participationHeading);const studentList=el('div','','course-enrollment-students');if(summary.students?.length){summary.students.forEach(student=>{let detail='';if(course.access_mode==='roster')detail=`${student.source||'手动分配'} · ${student.started?'已开始学习':'尚未开始'}`;else if(course.access_mode==='points')detail=`${student.source||'积分购买'} · `+(student.access_start_date?`访问 ${displayDate(student.access_start_date)} 至 ${student.access_end_date==='9999-12-31'?'长期有效':displayDate(student.access_end_date)}`:student.access_expires_at?`历史权限至 ${new Date(student.access_expires_at*1000).toLocaleDateString()}`:'长期权限');studentList.append(el('span',detail?`${student.username} · ${detail}`:student.username,'course-enrollment-student'));});}else studentList.append(el('span','暂无学员记录','course-muted'));participation.append(studentList);panel.append(participation);

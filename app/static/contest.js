@@ -24,7 +24,7 @@ import { createCodeDrafts, saveDraftOnShortcut } from "./code-drafts.mjs?v=20261
 import { hasCodeDraft } from "./draft-compat.mjs?v=20261121-cache-compat-v2";
 import { createLayoutStore, mountWorkspaceLayout } from "./workspace-layout.mjs?v=20261121-workspace-v7";
 import { openContestRecords, closeContestRecords } from "./contest-records.js?v=20261122-contest-record-drilldown-v1";
-import { loadContestRoster, resetContestRoster, contestParticipantIds, contestPackageIds, setupContestRoster } from "./contest-roster.js?v=20261205-contest-package-assignment-v1";
+import { loadContestRoster, resetContestRoster, contestParticipantIds, contestPackageIds, setupContestRoster } from "./contest-roster.js?v=20261205-locked-package-rosters-v1";
 import { judgePlatform, judgePlatformOptions, judgeProblemUrl, judgeRecordUrl, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
 let contests = [];
