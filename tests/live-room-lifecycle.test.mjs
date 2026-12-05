@@ -1,4 +1,5 @@
 import * as liveModel from '../app/static/live-model.mjs';
+import * as liveActivity from '../app/static/live-activity.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -14,10 +15,11 @@ async function harness(request){
   const api=exports({api:request,state:{user:{id:1}}});
   const ui=exports(Object.fromEntries(['el','button','notify','confirmAction','modal','materialList','field'].map(key=>[key,key==='notify'?(message)=>notifications.push(message):key==='confirmAction'?async()=>true:()=>{}])));
   const model=exports(liveModel);
+  const activity=exports(liveActivity);
   const fullscreen=exports({createFullscreenControl:()=>({node:{},dispose(){}})});
   const video=exports({mountVideo:()=>({node:{classList:{toggle(){}}},dispose(){}})});
   const module=new SourceTextModule(await readFile(new URL('../app/static/live-room.js',import.meta.url),'utf8'),{context});
-  await module.link(path=>path.includes('api.js')?api:path.includes('live-ui.js')?ui:path.includes('live-video.mjs')?video:path.includes('live-fullscreen.mjs')?fullscreen:model);await module.evaluate();
+  await module.link(path=>path.includes('api.js')?api:path.includes('live-ui.js')?ui:path.includes('live-video.mjs')?video:path.includes('live-fullscreen.mjs')?fullscreen:path.includes('live-activity.mjs')?activity:model);await module.evaluate();
   const room=Object.create(module.namespace.Classroom.prototype);
   Object.assign(room,{lesson:{id:7},after:0,lastHeartbeat:0,closed:false,
     connection:{dataset:{state:'connected'}},notifications,permissions:{},like:{lastChild:{}},memberControl:{lastChild:{}},recordIndicator:{setAttribute(){},classList:{toggle(){}}},updateStageStatus(){},

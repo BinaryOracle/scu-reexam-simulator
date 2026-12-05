@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../app/static/index.html', import.meta.url), 'utf8');
 const admin = await readFile(new URL('../app/static/package-interests.js', import.meta.url), 'utf8');
+const credits = await readFile(new URL('../app/static/credits.js', import.meta.url), 'utf8');
 
 test('package management places a deletable rebate-request list after purchase enquiries', () => {
   const purchaseTab = html.indexOf('id="packageInterestsTab"');
@@ -18,4 +19,12 @@ test('package management places a deletable rebate-request list after purchase e
   assert.match(admin, /\/admin\/rebate-requests\/\$\{item\.id\}/);
   assert.match(admin, /删除返利请求/);
   assert.match(admin, /renderPagination\(pager, rebateRequestPage/);
+});
+
+test('purchase and rebate contact updates distinguish unchanged details and existing requests', () => {
+  assert.match(admin, /联系方式没有变化，无需重复更新/);
+  assert.match(admin, /购买意向中的联系方式已更新/);
+  assert.match(credits, /更新返利申请联系方式/);
+  assert.match(credits, /联系方式没有变化，无需重复更新/);
+  assert.match(credits, /返利申请中的联系方式已更新/);
 });

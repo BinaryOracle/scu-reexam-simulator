@@ -2,6 +2,7 @@
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=2';
 import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-classroom-playback-v1';
+import {presenceActivities} from './live-activity.mjs?v=20261205-host-activity-v1';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';
 import {createFullscreenControl} from './live-fullscreen.mjs?v=20261201-fullscreen-control-v1';
 const paths={mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',camera:'M16 8l6-4v16l-6-4M2 5h14v14H2z',screen:'M3 3h18v14H3zM8 22h8m-4-5v5M8 9l4-4 4 4m-4-4v9',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 5-3 7-7 7-3 0-5-2-7-5L3 12a2 2 0 0 1 3-2l2 2z',chat:'M3 3h18v14H9l-6 4V3zM7 7h10M7 11h7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',files:'M4 3h6l2 3h8v15H4zM8 11h8M8 15h6',like:'M7 10l5-8c2 0 3 2 2 5l-1 3h7l-2 12H7V10ZM2 10h5v12H2z',record:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8h8v8H8z',exit:'M9 5H3v14h6m6-14 7 7-7 7m-8-7h15',expand:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'};
@@ -16,7 +17,7 @@ function isCameraPublication(pub,SDK){const expected=SDK?.Track?.Source?.Camera;
 function stageKey(item){return item?`${item.person.identity}:${item.screen?'screen':'camera'}:${item.track?.sid||''}`:'';}
 export class Classroom {
   constructor(root,lesson,credentials,onExit){
-    this.root=root;this.lesson=lesson;this.credentials=credentials;this.onExit=onExit;this.closed=false;this.isHost=credentials.is_host;this.permissions={can_speak:credentials.can_speak,can_share:credentials.can_share};this.messages=new Set();this.after=0;this.members=[];this.lastState=null;this.mediaNodes=new Map();this.mountedTracks=new Map();this.audioNodes=new Map();this.created=Date.now();this.lastHeartbeat=0;this.tab='chat';this.panelOpen=true;this.hand=false;this.requestShare=false;this.selectedStageKey='';this.screenTrackWaiters=new Map();this.screenRecoveryAttempts=new Set();this.stageDiagnosticKey='';this.build();
+    this.root=root;this.lesson=lesson;this.credentials=credentials;this.onExit=onExit;this.closed=false;this.isHost=credentials.is_host;this.permissions={can_speak:credentials.can_speak,can_share:credentials.can_share};this.messages=new Set();this.after=0;this.members=[];this.activityPresence=new Map();this.lastState=null;this.mediaNodes=new Map();this.mountedTracks=new Map();this.audioNodes=new Map();this.created=Date.now();this.lastHeartbeat=0;this.tab='chat';this.panelOpen=true;this.hand=false;this.requestShare=false;this.selectedStageKey='';this.screenTrackWaiters=new Map();this.screenRecoveryAttempts=new Set();this.stageDiagnosticKey='';this.build();
   }
   build(){
     this.shell=el('section','','live-classroom');this.root.replaceChildren(this.shell);
@@ -27,6 +28,7 @@ export class Classroom {
     this.body=el('div','','live-room-body');this.media=el('div','','live-room-media');this.stage=el('div','','live-main-stage');this.stageMedia=el('div','','live-stage-media');
     this.stageFallback=el('div','','live-stage-fallback');const mark=icon('screen');mark.classList.add('live-stage-symbol');this.stageTitle=el('h2',this.lesson.title);this.stageCaption=el('p','等待主持人共享屏幕，或开启摄像头。');this.stageRecovery=button('重新连接画面',()=>this.recoverStage(),'button live-stage-recovery');this.stageRecovery.hidden=true;this.stageFallback.setAttribute('role','status');this.stageFallback.append(mark,this.stageTitle,this.stageCaption,this.stageRecovery);
     this.stageName=el('span','','live-stage-name');this.stageName.hidden=true;this.stage.append(this.stageFallback,this.stageMedia,this.stageName);
+    if(this.isHost){this.activityPanel=el('aside','','live-host-activity');this.activityPanel.setAttribute('aria-label','课堂实时动态');const activityHeading=el('div','','live-host-activity-heading');activityHeading.append(el('strong','课堂动态'),el('span','实时','live-host-activity-live'));this.activityList=el('div','','live-host-activity-list');this.activityList.setAttribute('role','log');this.activityList.setAttribute('aria-live','polite');this.activityList.setAttribute('aria-label','学员聊天和互动申请');this.activityPanel.append(activityHeading,this.activityList);this.stage.append(this.activityPanel);}
     this.media.append(this.stage);
     this.audioSink=el('div','','live-audio-sink');this.audioSink.hidden=true;this.media.append(this.audioSink);
     this.sidebar=el('aside','','live-room-sidebar');this.sidebar.setAttribute('aria-label','课堂互动');
@@ -133,7 +135,7 @@ export class Classroom {
       if(!self.can_share&&oldShare)await this.room.localParticipant.setScreenShareEnabled(false);
       this.chatInput.disabled=Boolean(self.muted);this.chatInput.placeholder=self.muted?'当前已被禁言':'说点什么，或留下你的问题…';this.send.disabled=Boolean(self.muted);
     }
-    this.members=result.members;this.renderMembers();this.appendMessages(result.messages||[]);this.like.lastChild.textContent=`点赞 ${result.likes||0}`;this.memberControl.lastChild.textContent=`成员 ${result.members.length}`;
+    this.appendPresenceActivities(result.members||[]);this.members=result.members;this.renderMembers();this.appendMessages(result.messages||[]);this.like.lastChild.textContent=`点赞 ${result.likes||0}`;this.memberControl.lastChild.textContent=`成员 ${result.members.length}`;
     if(this.isHost&&!this.recordingBusy&&['starting','recording','stopping','unknown'].includes(result.recording_status)&&Date.now()-(this.lastRecordingCheck||0)>=5000){
       this.lastRecordingCheck=Date.now();
       try{const checked=await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action:'reconcile'})});if(this.closed)return;result.recording_status=checked.status;result.recording_error=checked.error||result.recording_error;if(checked.notice)notify(checked.notice,'error');}
@@ -146,8 +148,23 @@ export class Classroom {
     const follow=this.chatList.scrollHeight-this.chatList.scrollTop-this.chatList.clientHeight<90;let added=0;
     for(const item of items){this.after=Math.max(this.after,item.id);if(this.messages.has(item.id))continue;this.messages.add(item.id);added++;
       const row=el('article','',`live-message ${item.user_id===state.user.id?'own':''}`);const meta=el('div','','live-message-meta');meta.append(el('strong',item.username),el('time',new Date(item.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));row.append(meta,el('p',item.content));this.chatList.append(row);
+      if(this.isHost&&item.user_id!==state.user.id)this.appendActivity('message',item.username,item.content,item.created);
     }
     if(follow)this.chatList.scrollTop=this.chatList.scrollHeight;if(added&&(!this.panelOpen||this.tab!=='chat'))this.tabs.chat.textContent='评论 · 新';
+  }
+  appendPresenceActivities(members){
+    if(!this.isHost)return;
+    const result=presenceActivities(this.activityPresence,members);this.activityPresence=result.next;
+    for(const item of result.activities)this.appendActivity(item.type,item.username,'',Date.now()/1000);
+  }
+  appendActivity(type,username,content='',created=Date.now()/1000){
+    if(!this.activityList)return;
+    const label=type==='hand'?'举手申请':type==='share'?'申请共享屏幕':'';
+    const row=el('article','',`live-activity-item ${type==='message'?'message':`request ${type}`}`);
+    const meta=el('div','','live-activity-meta');meta.append(el('strong',type==='message'?username:`${username} · ${label}`),el('time',new Date(created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
+    row.append(meta);if(type==='message')row.append(el('p',content));
+    this.activityList.append(row);while(this.activityList.childElementCount>32)this.activityList.firstElementChild.remove();
+    this.activityList.scrollTop=this.activityList.scrollHeight;
   }
   renderMembers(){
     // Only rebuild member controls when permissions or presence change, preserving focus between polls.
