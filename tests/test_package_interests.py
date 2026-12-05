@@ -78,6 +78,23 @@ def test_updated_package_contact_sends_a_fresh_notification(client, monkeypatch)
     assert len(sent) == 2
     assert '微信号：alice_new' in sent[-1]['body']
     assert '飞书手机号：13800138002' in sent[-1]['body']
+    assert '更新了购买意向中的联系方式' in sent[-1]['body']
+    assert '新的套餐购买意向' not in sent[-1]['subject']
+
+
+def test_unchanged_package_contact_does_not_send_an_update_notification(client, monkeypatch):
+    from app.services import email_auth
+    sent = []
+    monkeypatch.setattr(email_auth, 'send_notification', lambda **kwargs: sent.append(kwargs))
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    package = create_package(client, manager)
+    payload = {'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_wechat',
+               'feishu_mobile': '13800138001'}
+    assert client.post('/api/package-interests', headers=alice, json=payload).status_code == 201
+    response = client.post('/api/package-interests', headers=alice, json=payload)
+    assert response.status_code == 200
+    assert response.json()['contact'] == 'alice_wechat'
+    assert len(sent) == 1
 
 
 def test_public_catalog_only_exposes_enabled_package_content(client):

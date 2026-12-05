@@ -25,6 +25,7 @@ def initialize(db):
         package_name TEXT NOT NULL, price_fen INTEGER NOT NULL,
         contact_type TEXT NOT NULL CHECK(contact_type IN ('wechat','phone')),
         contact TEXT NOT NULL, created REAL NOT NULL,
+        notification_kind TEXT NOT NULL DEFAULT 'new' CHECK(notification_kind IN ('new','contact_update')),
         notification_email TEXT NOT NULL, message_id TEXT NOT NULL UNIQUE,
         mail_status TEXT NOT NULL DEFAULT 'pending'
             CHECK(mail_status IN ('pending','processing','sent','failed')),
@@ -32,6 +33,9 @@ def initialize(db):
         mail_sent_at REAL, lease_until REAL NOT NULL DEFAULT 0, lease_token TEXT,
         UNIQUE(user_id,package_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS package_interest_mail ON package_interests(mail_status,lease_until)')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(package_interests)')}
+    if 'notification_kind' not in columns:
+        db.execute("ALTER TABLE package_interests ADD COLUMN notification_kind TEXT NOT NULL DEFAULT 'new'")
 
 
 def public_catalog(db, uid):
@@ -68,7 +72,7 @@ def create(db, uid, pid, contact_type, contact, feishu_mobile=''):
                 raise HTTPException(429, '更新过于频繁，请稍后再试', headers={'Retry-After': '3600'})
             db.execute('''UPDATE package_interests SET contact_type=?,contact=?,created=?,notification_email=?,
                 message_id=?,mail_status='pending',mail_error='',mail_attempts=0,mail_sent_at=NULL,
-                lease_until=0,lease_token=NULL WHERE id=?''',
+                lease_until=0,lease_token=NULL,notification_kind='contact_update' WHERE id=?''',
                 (contact_type, contact, now, settings['notification_email'],
                  f'<package-interest-{secrets.token_hex(24)}@scu.local>', previous['id']))
         db.execute('UPDATE users SET wechat_contact=?,feishu_mobile=CASE WHEN ? != \'\' THEN ? ELSE feishu_mobile END WHERE id=?',
@@ -165,9 +169,11 @@ def _deliver_notification(iid):
     created = datetime.fromtimestamp(row['created'], ZoneInfo('Asia/Shanghai')).strftime('%Y-%m-%d %H:%M:%S')
     status, error = 'sent', ''
     try:
-        email_auth.send_notification(recipient=row['notification_email'], subject='知序 · 新的套餐购买意向',
+        subject = '知序 · 套餐购买意向联系方式已更新' if row['notification_kind'] == 'contact_update' else '知序 · 新的套餐购买意向'
+        action = '更新了购买意向中的联系方式' if row['notification_kind'] == 'contact_update' else '提交了购买意向'
+        email_auth.send_notification(recipient=row['notification_email'], subject=subject,
             message_id=row['message_id'], body=(
-                f"用户 {row['username']}（用户编号 {row['user_id']}）提交了购买意向。\n\n"
+                f"用户 {row['username']}（用户编号 {row['user_id']}）{action}。\n\n"
                 f"套餐：{row['package_name']}\n价格：¥{row['price_fen'] // 100}.{row['price_fen'] % 100:02d}\n"
                 f"{label}：{row['contact']}\n飞书手机号：{row['feishu_mobile']}\n"
                 f"提交时间：{created}（北京时间）\n意向编号：{iid}\n\n"

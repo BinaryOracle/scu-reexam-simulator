@@ -43,7 +43,8 @@ def test_request_emails_pending_purchase_breakdown_without_settling(client, monk
     assert receipt['mail_status'] == 'sent'
     assert submit(client, alice, bid).status_code == 200
     assert len(messages) == 1
-    assert submit(client, alice, bid, contact='changed').status_code == 409
+    assert submit(client, alice, bid, contact='changed').status_code == 200
+    assert len(messages) == 2 and '更新了返利申请联系方式' in messages[-1]['body']
     assert client.get('/api/profile/referrals', headers=alice).json()['items'][0]['rebate_status'] == 'pending'
     # Only new, unsettled purchases are included in a subsequent request.
     client.patch(f'/api/admin/users/{bid}/rebate', headers=manager, json={'redeemed': True})
@@ -51,6 +52,37 @@ def test_request_emails_pending_purchase_breakdown_without_settling(client, monk
     client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={'package_id': third['id']})
     assert submit(client, alice, bid).json()['amount_fen'] == 500
     assert '新增辅导' in messages[-1]['body'] and '全程督学' not in messages[-1]['body']
+
+
+def test_existing_rebate_request_can_update_contact_and_notify_as_update(client, monkeypatch):
+    from app.services import email_auth
+    messages = []
+    monkeypatch.setattr(email_auth, 'send_notification', lambda **kwargs: messages.append(kwargs))
+    manager, alice, _, bid, _ = prepare(client)
+    path = f'/api/profile/referrals/{bid}/rebate-request'
+    created = submit(client, alice, bid)
+    assert created.status_code == 201
+    assert len(messages) == 1
+    updated = submit(client, alice, bid, contact='new_wechat')
+    assert updated.status_code == 200, updated.text
+    assert len(messages) == 2
+    assert '新的返利申请' not in messages[-1]['subject']
+    assert '更新了返利申请联系方式' in messages[-1]['body']
+    assert 'new_wechat' in messages[-1]['body']
+    assert updated.json()['contact'] == 'new_wechat'
+    assert client.get(path, headers=alice).json()['request']['contact'] == 'new_wechat'
+
+
+def test_unchanged_rebate_contact_is_noop_without_duplicate_email(client, monkeypatch):
+    from app.services import email_auth
+    messages = []
+    monkeypatch.setattr(email_auth, 'send_notification', lambda **kwargs: messages.append(kwargs))
+    _, alice, _, bid, _ = prepare(client)
+    first = submit(client, alice, bid)
+    assert first.status_code == 201
+    same = submit(client, alice, bid)
+    assert same.status_code == 200
+    assert len(messages) == 1
 
 
 def test_only_inviter_can_request_and_only_positive_pending_rebates_qualify(client):
@@ -153,5 +185,5 @@ def test_schema_upgrade_and_backup_keep_rebate_requests(client, monkeypatch):
     response = restore(client, owner, archive)
     assert response.status_code == 200, response.text
     with connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 52
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 55
         assert db.execute('SELECT contact FROM rebate_requests WHERE id=?', (iid,)).fetchone()[0] == 'my_wechat'

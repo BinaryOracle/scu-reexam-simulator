@@ -24,6 +24,7 @@ def initialize(db):
         snapshot_key TEXT NOT NULL, details TEXT NOT NULL,
         amount_fen INTEGER NOT NULL CHECK(amount_fen>0),
         contact_type TEXT NOT NULL CHECK(contact_type IN ('wechat','phone')), contact TEXT NOT NULL,
+        notification_kind TEXT NOT NULL DEFAULT 'new' CHECK(notification_kind IN ('new','contact_update')),
         created REAL NOT NULL, queued_at REAL NOT NULL,
         notification_email TEXT NOT NULL, message_id TEXT NOT NULL UNIQUE,
         mail_status TEXT NOT NULL DEFAULT 'pending'
@@ -32,6 +33,9 @@ def initialize(db):
         mail_sent_at REAL, lease_until REAL NOT NULL DEFAULT 0, lease_token TEXT,
         UNIQUE(user_id,referred_user_id,snapshot_key))''')
     db.execute('CREATE INDEX IF NOT EXISTS rebate_request_mail ON rebate_requests(mail_status,lease_until)')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(rebate_requests)')}
+    if 'notification_kind' not in columns:
+        db.execute("ALTER TABLE rebate_requests ADD COLUMN notification_kind TEXT NOT NULL DEFAULT 'new'")
 
 
 def _snapshot(db, uid, referred_uid):
@@ -51,7 +55,7 @@ def _snapshot(db, uid, referred_uid):
 
 def _receipt(row):
     return {key: row[key] for key in ('id', 'amount_fen', 'contact_type', 'contact', 'created',
-                                     'mail_status', 'mail_error')}
+                                     'mail_status', 'mail_error', 'notification_kind')}
 
 
 def preview(db, uid, referred_uid):
@@ -109,7 +113,20 @@ def create(db, uid, referred_uid, contact_type, contact):
     now = time.time()
     if previous:
         if previous['contact_type'] != contact_type or previous['contact'] != contact:
-            raise HTTPException(409, '本笔返利已提交申请，联系方式如需更正请联系管理员')
+            now = time.time()
+            if previous['mail_status'] == 'processing' and previous['lease_until'] > now:
+                raise HTTPException(409, '申请通知正在发送，请稍后再更新联系方式')
+            count = db.execute('SELECT COUNT(*) FROM rebate_requests WHERE user_id=? AND created>?',
+                               (uid, now - 3600)).fetchone()[0]
+            if count >= settings['max_per_hour']:
+                raise HTTPException(429, '更新过于频繁，请稍后重试', headers={'Retry-After': '3600'})
+            db.execute('''UPDATE rebate_requests SET contact_type=?,contact=?,created=?,queued_at=?,
+                notification_email=?,message_id=?,notification_kind='contact_update',mail_status='pending',
+                mail_error='',mail_attempts=0,mail_sent_at=NULL,lease_until=0,lease_token=NULL WHERE id=?''',
+                (contact_type, contact, now, now, settings['notification_email'],
+                 f'<rebate-request-{secrets.token_hex(24)}@scu.local>', previous['id']))
+            updated = db.execute('SELECT * FROM rebate_requests WHERE id=?', (previous['id'],)).fetchone()
+            return _receipt(updated), False, True
         if previous['mail_status'] != 'failed':
             return _receipt(previous), False, False
         if previous['queued_at'] + settings['retry_seconds'] > now:
@@ -171,8 +188,12 @@ def _deliver_notification(iid):
             mail_attempts=mail_attempts+1 WHERE id=?""", (lease, time.time() + duration, iid))
     status, error = 'sent', ''
     try:
-        email_auth.send_notification(recipient=row['notification_email'], subject='知序 · 用户申请返利兑换',
-                                     message_id=row['message_id'], body=_message(row))
+        subject = '知序 · 返利申请联系方式已更新' if row['notification_kind'] == 'contact_update' else '知序 · 用户申请返利兑换'
+        message = _message(row)
+        if row['notification_kind'] == 'contact_update':
+            message = f"申请人更新了返利申请联系方式。\n\n{message}"
+        email_auth.send_notification(recipient=row['notification_email'], subject=subject,
+                                     message_id=row['message_id'], body=message)
     except Exception as failure:
         status = 'failed'
         error = '邮件发送未确认成功，申请已保存。请稍后点击重试通知，或联系管理员核对。'

@@ -293,18 +293,16 @@ async function openRebateRequest(item) {
   }
   body.append(total, breakdown);
   const previous = preview.request;
-  if (previous && previous.mail_status !== 'failed') {
+  if (previous) {
     const receipt = el('div', '', 'rebate-request-receipt');
-    const status = previous.mail_status === 'sent' ? '申请通知已发送' : '申请已保存，通知正在发送';
+    const status = previous.mail_status === 'failed' ? '申请已保存，通知发送失败，可更新联系方式或重试' : previous.mail_status === 'sent' ? '返利申请已提交' : '申请已保存，通知正在发送';
     receipt.append(el('strong', status), el('span', `${previous.contact_type === 'phone' ? '微信绑定手机号' : '微信号'}：${previous.contact}`));
     if (previous.mail_error) receipt.append(el('small', previous.mail_error));
-    body.append(receipt, button('知道了', () => dialog.close(), 'button primary'));
-    return;
+    body.append(receipt);
   }
-  if (previous?.mail_error) body.append(el('p', `上次通知未发送成功：${previous.mail_error}。可以核对联系方式后重试。`, 'interest-mail-warning'));
   const form = el('form', '', 'interest-contact-form rebate-request-form');
   const fieldset = el('fieldset', '', 'interest-contact-types');
-  fieldset.append(el('legend', '选择联系方式'));
+  fieldset.append(el('legend', previous ? '更新返利申请联系方式' : '选择联系方式'));
   const radios = [];
   for (const [kind, label] of [['wechat', '微信号'], ['phone', '微信绑定手机号']]) {
     const wrapper = el('label');
@@ -322,7 +320,7 @@ async function openRebateRequest(item) {
   feedback.setAttribute('role', 'alert');
   const actions = el('div', '', 'interest-form-actions');
   actions.append(button('取消', () => dialog.close()), (() => {
-    const submit = el('button', previous ? '重试发送申请' : '提交兑换申请', 'button primary');
+    const submit = el('button', previous ? (previous.mail_status === 'failed' ? '更新联系方式或重试通知' : '更新联系方式') : '提交兑换申请', 'button primary');
     submit.type = 'submit'; return submit;
   })());
   form.append(fieldset, field, el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
@@ -346,12 +344,18 @@ async function openRebateRequest(item) {
       feedback.textContent = kind === 'phone' ? '请输入有效的微信绑定手机号。' : '请输入完整微信号，不要包含空格。';
       feedback.hidden = false; contact.focus(); return;
     }
+    const unchanged = previous && previous.contact_type === kind && previous.contact === value;
+    if (unchanged && previous.mail_status !== 'failed') {
+      notify('联系方式没有变化，无需重复更新。', 'info');
+      dialog.close();
+      return;
+    }
     const submit = form.querySelector('[type="submit"]');
     void run(async () => {
       try {
         const result = await api(path, { method: 'POST', body: JSON.stringify({ contact_type: kind, contact: value }) });
         if (dialog.open) dialog.close();
-        notify(result.mail_status === 'failed' ? '申请已保存，但邮件通知失败；请稍后重试。' : '返利兑换申请已提交，平台会核对后联系你。',
+        notify(result.mail_status === 'failed' ? '申请已保存，但邮件通知失败；请稍后重试。' : previous && !unchanged ? '返利申请中的联系方式已更新，相关通知已发送。' : '返利兑换申请已提交，平台会核对后联系你。',
           result.mail_status === 'failed' ? 'error' : 'success');
       } catch (error) {
         if (!dialog.open) return;

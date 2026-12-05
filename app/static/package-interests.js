@@ -77,6 +77,12 @@ function openInterest(item) {
     if (!/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(feishuValue)) {
       feishuMobile.setCustomValidity('请输入有效的飞书手机号'); feishuMobile.reportValidity(); return;
     }
+    const isUpdate = Boolean(item.interest);
+    if (isUpdate && value === item.interest.contact && kind === item.interest.contact_type && feishuValue === (item.feishu_mobile || '')) {
+      notify('联系方式没有变化，无需重复更新。', 'info');
+      dialog.close();
+      return;
+    }
     void run(async () => {
       submit.textContent = '正在提交…'; feedback.hidden = true;
       try {
@@ -85,7 +91,7 @@ function openInterest(item) {
         }) });
         if (token !== state.token) return;
         if (dialog.open) dialog.close();
-        notify('购买意向已提交，微信联系方式和飞书手机号已保存到账号资料。');
+        notify(isUpdate ? '购买意向中的联系方式已更新，相关通知已发送。' : '购买意向已提交，微信联系方式和飞书手机号已保存到账号资料。');
         await refreshPackageStore();
       } catch (error) {
         if (token !== state.token || !dialog.open) return;

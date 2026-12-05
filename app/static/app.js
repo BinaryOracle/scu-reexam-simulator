@@ -19,7 +19,7 @@ import {
   requestJudgeSubmit,
 } from "./contest.js?v=20261205-roster-search-toggle-v3";
 import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-filter-select-v3";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261204-package-delete-rules-v2";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261205-rebate-contact-update-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-workbook-pinch-v2";
@@ -34,7 +34,7 @@ import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261205-centralized-rewards-v1";
 import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-wechat-contact-v1';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-interest-contact-update-v1';
 
 configureCodingBridge(requestJudgeSubmit);
 
