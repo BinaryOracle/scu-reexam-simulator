@@ -1,6 +1,6 @@
 /** LiveKit classroom lifecycle: stable media panes, moderated controls and recoverable interaction. */
 import {api,state} from './api.js?v=20261122-session-guard-v1';
-import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=20261205-live-material-preview-v1';
+import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=20261205-copy-preview-v1';
 import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-classroom-playback-v1';
 import {positionWithinBounds,presenceActivities} from './live-activity.mjs?v=20261205-host-activity-v5';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';

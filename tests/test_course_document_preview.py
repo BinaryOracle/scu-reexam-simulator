@@ -50,3 +50,26 @@ def test_pdf_zoom_renders_more_pixels_without_changing_document_dimensions(clien
     assert enlarged.headers['x-page-count'] == '2'
     for scale in ('0', '-1', '5', 'nan', 'inf'):
         assert client.get(f'{path}?scale={scale}', headers=admin).status_code == 422
+
+
+def test_document_preview_exposes_selectable_text_only_to_authorized_viewers(client):
+    admin, outsider = login(client, 'manager'), login(client, 'bob')
+    with fitz.open() as document:
+        page = document.new_page(width=200, height=300)
+        page.insert_text((20, 40), 'Copy this text')
+        document.new_page(width=200, height=300)
+        data = document.tobytes()
+    asset = upload_document(client, admin, 'copy.pdf', data)
+    path = f'/api/courses/assets/{asset}/preview/pages/1?text=true'
+    result = client.get(path, headers=admin)
+    assert result.status_code == 200
+    assert result.headers['content-type'].startswith('application/json')
+    payload = result.json()
+    assert payload['width'] == 200
+    assert payload['height'] == 300
+    assert payload['spans'][0]['text'] == 'Copy this text'
+    assert len(payload['spans'][0]['bbox']) == 4
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=outsider).status_code == 404
+    assert client.get(path.replace('/1?', '/2?'), headers=admin).json()['spans'] == []
+    assert client.get(path.replace('/1?', '/3?'), headers=admin).status_code == 404

@@ -23,7 +23,7 @@ const windowSource=readFileSync(new URL('../app/static/preview-window.mjs',impor
 const gesturesSource=readFileSync(new URL('../app/static/preview-gestures-core.js',import.meta.url),'utf8').replaceAll('export function','function');
 const pagesSource=readFileSync(new URL('../app/static/course-document-pages.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replaceAll('export function','function');
 function fixture(){
-  const doc=new EventTarget();doc.body=el();doc.querySelector=()=>null;
+  const doc=new EventTarget();doc.body=el();doc.querySelector=()=>null;doc.createElement=()=>({getContext:()=>null});
   const win=new EventTarget();Object.assign(win,{innerWidth:1280,innerHeight:900,devicePixelRatio:1});
   const revoked=[],observers=[],resizeObservers=[];
   class Observer{constructor(callback){this.callback=callback;this.nodes=[];observers.push(this);}observe(node){this.nodes.push(node);}disconnect(){this.closed=true;}emit(){this.callback(this.nodes.map(target=>({target,isIntersecting:true})));}}
@@ -107,4 +107,26 @@ test('a moved preview remains entirely reachable when the viewport shrinks',()=>
   f.win.innerWidth=390;f.win.innerHeight=844;f.win.dispatchEvent(new Event('resize'));
   assert.equal(view.dialog.style.left,'24px');assert.equal(view.dialog.style.top,'100px');
   view.dialog.close();
+});
+
+test('page previews expose selectable text and preserve it when zooming',async()=>{
+  const f=fixture(),container=el();
+  const text={width:600,height:800,spans:[{text:'Copy this text',bbox:[20,25,110,43],origin:[20,40],size:14,dir:[1,0]}]};
+  const pages=f.context.mountDocumentPages(container,{name:'copy.pdf',fetchPage:async()=>response(1),fetchText:async()=>({ok:true,json:async()=>text})});
+  await pages.ready;await tick();
+  const paper=container.children[0].children[1];
+  const layer=paper.children.find(node=>node.classList.contains('course-preview-text-layer'));
+  assert.ok(layer,'a raster page needs a selectable text layer');
+  assert.equal(layer.children[0].textContent,'Copy this text');
+  key(f.doc,'=');assert.ok(layer.style.transform.includes('scale('));
+  pages.dispose();
+});
+
+test('closing a preview aborts text loading without delaying its first visible page',async()=>{
+  const f=fixture(),container=el();let signal,finish;
+  const pages=f.context.mountDocumentPages(container,{name:'copy.pdf',fetchPage:async()=>response(1),fetchText:async(_page,requestSignal)=>{signal=requestSignal;await new Promise(resolve=>finish=resolve);return {ok:true,json:async()=>({width:600,height:800,spans:[]})};}});
+  await pages.ready;
+  assert.ok(container.children[0].children[1].children[0].src);
+  pages.dispose();assert.equal(signal.aborted,true);finish();await tick();
+  assert.equal(container.children[0].children[1].children.length,1);
 });

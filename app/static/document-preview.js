@@ -2,7 +2,7 @@
 import {state} from './api.js?v=20261122-session-guard-v1';
 import {el,button} from './ui.js?v=20261114-ui-v17';
 import {previewWindow} from './preview-window.mjs?v=20261205-floating-replay-v1';
-import {mountDocumentPages} from './course-document-pages.mjs?v=20261205-floating-replay-v1';
+import {mountDocumentPages} from './course-document-pages.mjs?v=20261205-copy-preview-v1';
 import {mountWorkbookPreview} from './course-workbook.mjs?v=20261205-workbook-pinch-v2';
 
 export async function previewDocument({name,endpoint,liveOwned=false}){
@@ -25,6 +25,7 @@ export async function previewDocument({name,endpoint,liveOwned=false}){
       if(/\.(pdf|doc|docx|ppt|pptx)$/i.test(name)){
         frame.hidden=true;pageStack.hidden=false;
         const pages=mountDocumentPages(pageStack,{name,signal:controller.signal,
+          fetchText:(pageNumber,signal)=>fetch(`${endpoint}/pages/${pageNumber}?text=true`,{headers:{Authorization:`Bearer ${state.token}`},signal}),
           fetchPage:(pageNumber,scale,signal)=>fetch(`${endpoint}/pages/${pageNumber}?scale=${scale}`,{headers:{Authorization:`Bearer ${state.token}`},signal})});
         release=pages.dispose;await pages.ready;
       }else{

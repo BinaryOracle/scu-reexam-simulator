@@ -15,3 +15,9 @@
 @media(max-width:640px){.account-dialog.preview-window{width:calc(100vw - 24px);height:calc(100dvh - 80px)}.account-dialog.preview-window .dialog-header{gap:8px;padding:10px 12px}.account-dialog.preview-window h2{font-size:14px}.preview-image-viewport{padding:10px}}
 .preview-image-viewport,.course-document-preview-pages{touch-action:pan-x pan-y;overscroll-behavior:contain;overflow-anchor:none;outline:none}
 .preview-image-viewport:focus-visible,.course-document-preview-pages:focus-visible{outline:2px solid #7188a6;outline-offset:-2px}
+
+/* Transparent PDF text overlays retain the raster appearance while enabling native copy. */
+.course-document-preview-page{position:relative}
+.course-preview-text-layer{position:absolute;left:0;top:0;transform-origin:0 0;user-select:text;cursor:text;color:transparent}
+.course-preview-text-layer span{position:absolute;display:inline-block;white-space:pre;font-family:sans-serif;transform-origin:0 0;color:transparent;user-select:text}
+.course-preview-text-layer ::selection{background:#537cac55;color:transparent}

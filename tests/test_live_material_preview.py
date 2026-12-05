@@ -62,6 +62,9 @@ def test_live_office_preview_reuses_converter_and_cleans_cache(client, monkeypat
     url = f'/api/live/materials/{mid}/preview/pages/1'
     assert client.get(url, headers=host).status_code == 200
     assert client.get(url, headers=host).status_code == 200
+    text = client.get(url + '?text=true', headers=host)
+    assert text.status_code == 200
+    assert text.json()['spans'] == []
     assert len(calls) == 1
     from app.config import load_config
     cache = Path(load_config()['course_media']['directory']) / 'preview-cache'
@@ -81,3 +84,16 @@ def test_live_markdown_is_safe_and_archives_offer_download(client):
     mid, _, host, _ = upload_material(client, 'notes.zip', b'PK-archive')
     assert client.get(f'/api/live/materials/{mid}/preview', headers=host).status_code == 415
     assert client.get(f'/api/live/materials/{mid}/file', headers=host).content == b'PK-archive'
+
+
+def test_live_preview_text_uses_same_authorization_as_page_images(client):
+    with fitz.open() as pdf:
+        pdf.new_page().insert_text((20, 40), 'Copy classroom notes')
+        data = pdf.tobytes()
+    mid, _, host, outsider = upload_material(client, 'copy.pdf', data)
+    url = f'/api/live/materials/{mid}/preview/pages/1?text=true'
+    result = client.get(url, headers=host)
+    assert result.status_code == 200
+    assert result.json()['spans'][0]['text'] == 'Copy classroom notes'
+    assert client.get(url, headers=outsider).status_code == 404
+    assert client.get(url).status_code == 401

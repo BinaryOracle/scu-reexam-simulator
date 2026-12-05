@@ -8,7 +8,7 @@ from pathlib import Path
 
 import fitz
 from fastapi import HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, JSONResponse
 from app.config import load_config
 
 
@@ -86,13 +86,23 @@ def document_preview(path, name, cache_id):
         shutil.rmtree(directory, ignore_errors=True)
 
 
-def document_page(pdf_path, page_number, scale):
-    """Rasterize one authorized page with a 4096-pixel limit per side."""
+def document_page(pdf_path, page_number, scale, text=False):
+    """Return selectable text geometry or a raster of an already authorized page."""
     try:
         with fitz.open(pdf_path) as document:
             if page_number < 1 or page_number > document.page_count:
                 raise HTTPException(404, '课程资料页码不存在')
             page = document.load_page(page_number - 1)
+            if text:
+                spans = []
+                for block in page.get_text('dict', flags=fitz.TEXTFLAGS_TEXT, sort=True)['blocks']:
+                    for line in block.get('lines', []):
+                        for span in line['spans']:
+                            spans.append({key: span[key] for key in ('text', 'bbox', 'origin', 'size')} | {
+                                'dir': line['dir'], 'line_end': span is line['spans'][-1]})
+                return JSONResponse({'width': page.rect.width, 'height': page.rect.height, 'spans': spans},
+                                    headers={'Cache-Control': 'private, no-store',
+                                             'X-Content-Type-Options': 'nosniff'})
             raster_scale = min(scale, 4096 / max(page.rect.width, page.rect.height))
             image = page.get_pixmap(matrix=fitz.Matrix(raster_scale, raster_scale), alpha=False).tobytes('png')
             return Response(image, media_type='image/png', headers={

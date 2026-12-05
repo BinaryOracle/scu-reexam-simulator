@@ -522,13 +522,13 @@ def preview_material(mid: int, user=Depends(current_user)):
 @router.get('/materials/{mid}/preview/pages/{page_number}')
 def preview_material_page(mid: int, page_number: int,
                           scale: float = Query(default=1.35, ge=0.5, le=4, allow_inf_nan=False),
-                          user=Depends(current_user)):
+                          text: bool = Query(default=False), user=Depends(current_user)):
     path, name = preview_material_source(mid, user)
     suffix = Path(name).suffix.lower()
     if suffix not in {'.pdf', '.doc', '.docx', '.ppt', '.pptx'}:
         raise HTTPException(415, '该文件暂不支持分页预览')
     pdf_path = path if suffix == '.pdf' else documents.document_preview(path, name, f'live-{mid}').path
-    return documents.document_page(pdf_path, page_number, scale)
+    return documents.document_page(pdf_path, page_number, scale, text=text)
 
 
 @router.delete('/materials/{mid}')

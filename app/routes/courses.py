@@ -973,8 +973,8 @@ def preview_asset(asset_id: int, user=Depends(current_user)):
 @router.get('/assets/{asset_id}/preview/pages/{page_number}')
 def preview_asset_page(asset_id: int, page_number: int,
                        scale: float = Query(default=1.35, ge=0.5, le=4, allow_inf_nan=False),
-                       user=Depends(current_user)):
-    """Render a PDF/Office page at the requested resolution, capped at 4096 pixels per side."""
+                       text: bool = Query(default=False), user=Depends(current_user)):
+    """Serve authorized page text or raster images capped at 4096 pixels per side."""
     with connect() as db:
         asset = db.execute('SELECT * FROM course_assets WHERE id=?', (asset_id,)).fetchone()
         if not asset:
@@ -987,7 +987,7 @@ def preview_asset_page(asset_id: int, page_number: int,
         if not source_path.is_file():
             raise HTTPException(404, '课程资料不可用，请联系管理员')
     pdf_path = source_path if suffix == '.pdf' else preview_asset(asset_id, user).path
-    return documents.document_page(pdf_path, page_number, scale)
+    return documents.document_page(pdf_path, page_number, scale, text=text)
 
 
 @router.get('/assets/{asset_id}/markdown', response_class=HTMLResponse)
