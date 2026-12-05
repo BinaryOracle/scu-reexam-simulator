@@ -1,6 +1,7 @@
 /** Shared homepage renderer and structured administration of ordered sections. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify, confirmAction } from "./ui.js?v=20261114-ui-v17";
+import { bindLayoutSort } from "./layout-sort.mjs?v=20261205-drag-sort-v1";
 
 export function renderHomeBlocks(root, blocks, navigate) {
   for (const block of blocks.filter(item => item.enabled)) {
@@ -37,19 +38,32 @@ let owner = null;
 let baseline = "";
 let loading = 0;
 let saving = false;
+let sortCleanups = [];
 function dirty() { return draft && JSON.stringify(draft) !== baseline; }
 const id = () => crypto.randomUUID();
 function icon(label, symbol, action) {
   const control = button(symbol, action, "icon-button"); control.title = label; control.setAttribute("aria-label", label); return control;
 }
-function move(items, index, direction) {
-  [items[index], items[index + direction]] = [items[index + direction], items[index]]; renderEditor();
+function dragHandle(item) {
+  const handle = el("button", "⠿", "layout-drag-handle");
+  handle.type = "button"; handle.dataset.sortId = item.id;
+  handle.title = `拖拽排序：${item.title}`;
+  handle.setAttribute("aria-label", handle.title);
+  handle.setAttribute("aria-pressed", "false");
+  handle.setAttribute("aria-describedby", "layoutSortHelp");
+  return handle;
 }
-function orderControls(items, index, name) {
-  const actions = el("div", "", "layout-order");
-  const up = icon(`上移${name}`, "↑", () => move(items, index, -1)); up.disabled = index === 0;
-  const down = icon(`下移${name}`, "↓", () => move(items, index, 1)); down.disabled = index === items.length - 1;
-  actions.append(up, down); return actions;
+function sortable(list, items) {
+  if (saving) return;
+  const announce = message => { $("layoutSortStatus").textContent = message; };
+  sortCleanups.push(bindLayoutSort(list, (from, to) => {
+    const [item] = items.splice(from, 1); items.splice(to, 0, item);
+    renderEditor();
+    const handle = Array.from($("homeLayoutAdmin").querySelectorAll(".layout-drag-handle"))
+      .find(control => control.dataset.sortId === item.id);
+    handle?.focus({ preventScroll: true });
+    announce(`「${item.title}」已移动到第 ${to + 1} 项，发布修改后生效。`);
+  }, announce));
 }
 function toggle(item) {
   const label = el("label", "", "permission-switch");
@@ -127,6 +141,8 @@ function preview() {
   renderHomeBlocks(body, draft.blocks, () => notify("预览中不跳转站内页面")); dialog.showModal();
 }
 function renderEditor() {
+  for (const cleanup of sortCleanups) cleanup();
+  sortCleanups = [];
   const root = $("homeLayoutAdmin"); root.replaceChildren();
   const head = el("div", "", "page-heading"); const text = el("div");
   text.append(el("span", "PREPARATION HOME", "eyebrow"), el("h1", "首页编排"), el("p", "管理备考路线及下方资源，按展示顺序发布到首页。", "muted"));
@@ -143,28 +159,36 @@ function renderEditor() {
     } finally { saving = false; if (state.token === token) renderEditor(); }
   }, "button primary"); publish.disabled = saving || !dirty(); actions.append(publish); head.append(text, actions); root.append(head);
   root.append(el("p", `${dirty() ? "有未发布的修改" : "已与线上同步"} · 版本 ${draft.revision}`, "layout-save-state"));
+  const help = el("p", "拖动左侧手柄调整顺序，点击「发布修改」后生效。键盘操作：选中手柄后按空格，上下键移动，再按空格确认，Esc 取消。", "layout-sort-help");
+  help.id = "layoutSortHelp";
+  const status = el("span", "", "layout-sort-status"); status.id = "layoutSortStatus";
+  status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+  root.append(help, status);
   const content = el("div", "", "layout-blocks");
   for (const [index, block] of draft.blocks.entries()) {
     const row = el("section", "", `layout-block${block.enabled ? "" : " layout-hidden"}`);
     const bar = el("div", "", "layout-block-header");
     const label = el("div", "", "layout-block-label"); label.append(el("span", block.type === "roadmap" ? "备考路线" : "资源分组", "eyebrow"), el("h2", block.title));
     const controls = el("div", "", "layout-controls");
-    controls.append(toggle(block), orderControls(draft.blocks, index, "区块"), button("编辑", () => editBlock(block), "text-button"), icon("删除区块", "×", async () => {
+    controls.append(toggle(block), button("编辑", () => editBlock(block), "text-button"), icon("删除区块", "×", async () => {
       if (await confirmAction(`删除「${block.title}」及其中 ${block.items.length} 项内容？发布后生效。`, { title: "删除区块？", danger: true })) { draft.blocks.splice(index, 1); renderEditor(); }
-    })); bar.append(label, controls); row.append(bar);
+    })); bar.append(dragHandle(block), label, controls); row.append(bar);
     if (block.summary) row.append(el("p", block.summary, "muted"));
+    const itemList = el("div", "", "layout-items");
     for (const [n, item] of block.items.entries()) {
       const line = el("div", "", `layout-item${item.enabled ? "" : " layout-hidden"}`);
       const copy = el("div", "", "layout-item-copy"); copy.append(el("strong", item.title));
       if (item.summary) copy.append(el("span", item.summary));
       if (block.type === "resources") copy.append(el("small", `${"★".repeat(item.stars)} · ${item.kind === "external" ? item.url : "站内页面"}`, "muted"));
-      const actions = el("div", "", "layout-controls"); actions.append(toggle(item), orderControls(block.items, n, "内容"), button("编辑", () => editItem(block, item), "text-button"), icon("删除内容", "×", async () => {
+      const actions = el("div", "", "layout-controls"); actions.append(toggle(item), button("编辑", () => editItem(block, item), "text-button"), icon("删除内容", "×", async () => {
         if (await confirmAction(`删除「${item.title}」？发布后生效。`, { title: "删除内容？", danger: true })) { block.items.splice(n, 1); renderEditor(); }
-      })); line.append(copy, actions); row.append(line);
+      })); line.append(dragHandle(item), copy, actions); itemList.append(line);
     }
+    row.append(itemList); sortable(itemList, block.items);
     row.append(button(block.type === "roadmap" ? "＋ 添加路线步骤" : "＋ 添加资源卡片", () => editItem(block), "button secondary")); content.append(row);
   }
   root.append(content);
+  sortable(content, draft.blocks);
   const add = el("div", "", "layout-add-block"); add.append(button("＋ 新增备考路线", () => editBlock(null, "roadmap"), "button secondary"), button("＋ 新增资源分组", () => editBlock(), "button secondary")); root.append(add);
   if (saving) for (const control of root.querySelectorAll("button, input")) control.disabled = true;
 }

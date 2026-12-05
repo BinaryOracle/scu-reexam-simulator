@@ -26,8 +26,8 @@ import { refreshTraining, clearTraining, selectTrainingSection } from "./trainin
 import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261205-floating-replay-v1";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
-import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261205-feishu-package-mobile-v1";
-import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261115-layout-v1";
+import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261205-feishu-package-mobile-drag-sort-v1";
+import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261205-drag-sort-v1";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
 import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261204-feedback-v1";
