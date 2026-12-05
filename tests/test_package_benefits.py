@@ -3,6 +3,14 @@ from test_system import client, login
 from test_service_packages import setup_accounts, create_package
 from test_course_access import paid_course
 from test_course_learning import create_ready_course
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def manual_feishu_worker(monkeypatch):
+    """Drive scheduled checks explicitly so lifecycle threads cannot race assertions."""
+    from app.services import package_benefits
+    monkeypatch.setattr(package_benefits, 'start', lambda: None)
 
 
 def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
@@ -175,6 +183,7 @@ def test_package_purchase_adds_member_to_selected_feishu_chat(client, monkeypatc
     })
     monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
     monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: added.append((chat_id, user_id)))
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: (chat, user) in added)
     response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
         'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
     })
@@ -200,6 +209,7 @@ def test_package_chat_invitation_waits_for_org_acceptance_then_adds_user(client,
     monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: (_ for _ in ()).throw(
         feishu_permissions.PendingAcceptance(user_id)))
     monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: additions.append((chat_id, user_id)))
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: (chat, user) in additions)
     response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
         'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
     })
@@ -210,6 +220,7 @@ def test_package_chat_invitation_waits_for_org_acceptance_then_adds_user(client,
     assert '等待用户接受' in grant['error']
     with connect() as db:
         db.execute('UPDATE package_benefit_grants SET updated=? WHERE purchase_id=?', (time.time() - 61, purchase_id))
+        db.execute('UPDATE package_feishu_checks SET checked=0,lease_until=0')
     monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
     assert package_benefits.process_pending_invitations() == 1
     final = client.get(f'/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits', headers=manager).json()['grants'][0]
@@ -325,6 +336,7 @@ def test_transient_feishu_failure_retries_automatically_with_backoff(client, mon
     assert waiting['attempts'] == 1 and len(calls) == 1
     with connect() as db:
         db.execute('UPDATE package_benefit_grants SET updated=? WHERE purchase_id=?', (time.time() - 61, purchase_id))
+        db.execute('UPDATE package_feishu_checks SET checked=0,lease_until=0')
 
     package_benefits.process_pending_invitations()
     still_waiting = next(grant for grant in client.get(endpoint, headers=manager).json()['grants'] if grant['kind'] == 'feishu')
@@ -456,3 +468,83 @@ def test_one_invitation_is_reused_for_every_feishu_resource_in_a_package(client,
             "SELECT payload FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu' ORDER BY id", (purchase_id,))]
     assert statuses == ['invited', 'invited']
     assert len(calls) == 1
+
+
+def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions as feishu, package_benefits
+    manager, _, bob, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={
+        'gift_points': 7, 'feishu_resources': [{'url': 'https://my.feishu.cn/docx/Legacy123'}],
+    })
+    additions, members = [], set()
+    monkeypatch.setattr(feishu, 'invite_user', lambda recipient: {'status': 'already_member', 'user_id': 'ou_student'})
+    monkeypatch.setattr(feishu, '_require_active_member', lambda user: None)
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: (chat, user) in members, raising=False)
+    def add(chat, user):
+        additions.append((chat, user))
+        members.add((chat, user))
+    monkeypatch.setattr(feishu, 'add_chat_member', add)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    client.delete(f'{base}/{purchase}', headers=manager)
+    current = client.post(base, headers=manager, json={'package_id': package['id']}).json()['items'][0]['id']
+    endpoint = f'{base}/{current}/benefits'
+    assert package_benefits.process_pending_invitations() == 1
+    assert client.get(endpoint, headers=manager).json()['feishu']['configuration_required']
+    client.patch(f"/api/admin/service-packages/{package['id']}", headers=manager,
+                 json={'benefits': {'gift_points': 99, 'feishu_chat_ids': ['oc_classroom']}})
+    def tick():
+        with connect() as db:
+            db.execute('UPDATE package_feishu_checks SET checked=?,lease_until=0', (time.time()-61,))
+        return package_benefits.process_pending_invitations()
+    assert tick() == 1
+    final = client.get(endpoint, headers=manager).json()
+    assert final['source_purchase_id'] == purchase
+    assert final['benefits']['gift_points'] == 7
+    assert final['feishu']['missing_chat_ids'] == []
+    grants = [g for g in final['grants'] if g['kind'] == 'feishu' and g['payload'].get('chat_id')]
+    assert len(grants) == 1 and grants[0]['status'] == 'granted'
+    assert tick() == 1
+    assert additions == [('oc_classroom', 'ou_student')]
+    members.clear()  # A previously granted member has left the required chat.
+    assert tick() == 1
+    assert additions == [('oc_classroom', 'ou_student')] * 2
+    assert client.get('/api/me', headers=bob).json()['points'] == 7
+    client.delete(f'{base}/{current}', headers=manager)
+    assert tick() == 0
+
+
+def test_worker_retries_failed_group_jobs_but_does_not_confirm_unverified_membership(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions as feishu, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    monkeypatch.setattr(feishu, 'invite_user', lambda recipient: {'status': 'already_member', 'user_id': 'ou_student'})
+    monkeypatch.setattr(feishu, '_require_active_member', lambda user: None)
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: False, raising=False)
+    def fail(chat, user):
+        raise feishu.GrantError('机器人缺少群成员管理权限')
+    monkeypatch.setattr(feishu, 'add_chat_member', fail)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    endpoint = f'{base}/{purchase}/benefits'
+    assert client.get(endpoint, headers=manager).json()['grants'][0]['status'] == 'failed'
+    monkeypatch.setattr(feishu, 'add_chat_member', lambda chat, user: None)
+    with connect() as db:
+        db.execute('UPDATE package_benefit_grants SET updated=?', (time.time()-61,))
+    package_benefits.process_pending_invitations()
+    grant = client.get(endpoint, headers=manager).json()['grants'][0]
+    assert grant['status'] == 'pending'
+    assert '核实' in grant['error']
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: True)
+    with connect() as db:
+        db.execute('UPDATE package_feishu_checks SET checked=?,lease_until=0', (time.time()-61,))
+    package_benefits.process_pending_invitations()
+    assert client.get(endpoint, headers=manager).json()['grants'][0]['status'] == 'granted'

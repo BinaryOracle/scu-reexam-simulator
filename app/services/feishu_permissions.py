@@ -276,6 +276,41 @@ def _require_active_member(user_id):
         raise PendingAcceptance(user_id)
 
 
+def is_chat_member(chat_id, user_id):
+    """Read actual chat membership; unavailable or malformed results raise GrantError."""
+    token_value = _application_token()
+    page_token, seen = '', set()
+    while True:
+        params = {'member_id_type': 'open_id', 'page_size': 100}
+        if page_token:
+            params['page_token'] = page_token
+        try:
+            with _client() as client:
+                response = client.get(CHAT_MEMBERS_URL.format(chat_id=chat_id), params=params,
+                                      headers={'Authorization': f'Bearer {token_value}'})
+                body = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise TransientGrantError('核实飞书群成员时遇到临时网络错误，将自动重试') from None
+        if not response.is_success or not isinstance(body, dict) or body.get('code') != 0:
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TransientGrantError('飞书群成员查询暂时不可用，将自动重试')
+            raise GrantError(f'无法核实群成员，请检查应用的群成员读取权限及机器人是否在群内（错误码 {_safe_code(response)}）')
+        data = body.get('data')
+        if not isinstance(data, dict) or not isinstance(data.get('items'), list) or type(data.get('has_more')) is not bool:
+            raise GrantError('飞书群成员响应格式异常，无法核实入群状态')
+        for item in data['items']:
+            if not isinstance(item, dict) or not isinstance(item.get('member_id'), str):
+                raise GrantError('飞书群成员响应格式异常，无法核实入群状态')
+            if item['member_id'] == user_id:
+                return True
+        if not data['has_more']:
+            return False
+        page_token = data.get('page_token')
+        if not isinstance(page_token, str) or not page_token or page_token in seen:
+            raise GrantError('飞书群成员分页响应异常，无法核实入群状态')
+        seen.add(page_token)
+
+
 def add_chat_member(chat_id, user_id):
     """Add an activated organization member to a chat using the bot identity."""
     if (not isinstance(chat_id, str) or not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', chat_id)
@@ -302,6 +337,10 @@ def add_chat_member(chat_id, user_id):
         if code == '99991672':
             raise GrantError('飞书应用缺少添加群成员权限，请开通应用身份权限并发布应用版本')
         raise GrantError(f'添加飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
+    result = data.get('data', {})
+    if not isinstance(result, dict) or any(result.get(key) for key in (
+            'invalid_id_list', 'not_existed_id_list', 'pending_approval_id_list')):
+        raise GrantError('飞书未确认成员添加成功，请检查成员身份、群管理策略或入群审批设置')
 
 
 def invite_user(recipient):

@@ -136,26 +136,37 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
         }, 'text-button');
         retry.hidden = true;
         authorization.append(status, refresh, retry);
-        let loaded = false;
+        let refreshTimer;
+        dialog.addEventListener('close', () => clearTimeout(refreshTimer), { once: true });
         async function loadAuthorization() {
+          clearTimeout(refreshTimer);
           const result = await api(`${base}/${item.id}/benefits`);
           if (!authorization.isConnected || !dialog.open || token !== state.token) return;
           status.replaceChildren();
           const grants = result.grants.filter(grant => grant.kind === 'feishu');
-          if (!grants.length) status.append(el('p', '此套餐没有飞书群聊加入记录。'));
+          if (result.feishu?.configuration_required) status.append(el('p',
+            '待配置目标群聊：此套餐仍是旧版文档配置。请在套餐管理中选择飞书群聊并保存，系统将自动核查已有用户并继续入群。', 'package-benefit-error'));
+          if (result.feishu?.missing_chat_ids?.length) status.append(el('p', '已配置目标群聊，后台将在下一轮自动创建并处理入群任务。'));
+          if (result.feishu?.check_error) status.append(el('p', result.feishu.check_error, 'package-benefit-error'));
+          if (!grants.length && !result.feishu?.configured_chat_ids?.length) status.append(el('p', '此套餐暂无飞书群聊加入记录。'));
           const labels = { pending: '等待处理', processing: '处理中', granted: '已加入', failed: '处理失败' };
           for (const grant of grants) {
             const inviteStatus = grant.payload?.invitation_status;
-            const label = grant.payload?.chat_status === 'added' ? '已加入群聊' :
-              inviteStatus === 'invited' ? '组织邀请已发送' : inviteStatus === 'already_member' ? '用户已在组织内' : labels[grant.status] || grant.status;
+            const isChat = Boolean(grant.payload?.chat_id);
+            const label = isChat ? (grant.status === 'granted' && grant.payload?.chat_status === 'added' ? '已核实加入群聊' :
+              grant.status === 'failed' ? '核查失败，将自动重试' : grant.status === 'processing' ? '正在核查组织与群聊状态' :
+                grant.payload?.organization_active ? '已在组织内，正在处理入群' : '等待加入组织并自动入群') :
+              inviteStatus === 'invited' ? '组织邀请已发送（不代表已加入群聊）' :
+                inviteStatus === 'already_member' ? '用户已在组织内（不代表已加入群聊）' : labels[grant.status] || grant.status;
             const group = grant.payload?.chat_id ? `群聊 ${grant.payload.chat_id}` : '飞书组织邀请';
             status.append(el('p', `${group} · ${label}${grant.error ? `：${grant.error}` : ''}`));
           }
           retry.hidden = !grants.some(grant => ['pending', 'failed'].includes(grant.status));
-          loaded = true;
+          if (authorization.open) refreshTimer = setTimeout(() => { void run(loadAuthorization, refresh); }, 15000);
         }
         authorization.addEventListener('toggle', () => {
-          if (authorization.open && !loaded) void run(loadAuthorization, refresh);
+          if (authorization.open) void run(loadAuthorization, refresh);
+          else clearTimeout(refreshTimer);
         });
         row.append(authorization);
       }
@@ -307,7 +318,7 @@ function openPackageEditor(item = null) {
     void hydratePackageImages(preview, dialog);
   }, 'button quiet');
   toolbar.append(label, previewControl);
-  const help = el('p', item ? '支持 Markdown；可直接粘贴截图或图片，图片会自动上传。修改后的价格和比例仅用于之后登记的新购买记录。' : '支持 Markdown；可直接粘贴截图或图片，图片会自动上传。购买记录由管理员登记。', 'package-help');
+  const help = el('p', item ? '支持 Markdown，可直接粘贴图片。价格和比例仅影响新购买；飞书群聊选择保存后，会自动核查现有有效套餐用户并完成入群，不重复发放积分。' : '支持 Markdown；可直接粘贴图片。购买记录由管理员登记，系统自动完成组织邀请与所选群聊入群。', 'package-help');
   const footer = el('div', '', 'package-editor-footer');
   const save = el('button', '保存套餐', 'button primary'); save.type = 'submit';
   footer.append(button('取消', () => dialog.close()), save);

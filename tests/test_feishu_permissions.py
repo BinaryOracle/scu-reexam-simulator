@@ -674,3 +674,47 @@ def test_missing_credentials_are_reported_without_network(monkeypatch):
     with pytest.raises(feishu.GrantError, match='凭据'):
         feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
                      {'member_type': 'openid', 'member_id': 'ou_test'})
+
+
+def test_chat_membership_checks_all_pages_and_member_ids(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+    def handler(request):
+        calls.append(request)
+        assert request.method == 'GET'
+        assert request.url.params['member_id_type'] == 'open_id'
+        if request.url.params.get('page_token'):
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'items': [{'member_id': 'ou_student'}], 'has_more': False}})
+        return httpx.Response(200, json={'code': 0, 'data': {
+            'items': [{'member_id': 'ou_other'}], 'has_more': True, 'page_token': 'page2'}})
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handler)))
+    assert feishu.is_chat_member('oc_classroom', 'ou_student') is True
+    assert len(calls) == 2
+    assert feishu.is_chat_member('oc_classroom', 'ou_missing') is False
+
+
+@pytest.mark.parametrize('body', [
+    {'code': 99991672}, {'code': 0, 'data': {}},
+    {'code': 0, 'data': {'items': [{'unexpected': 'ou_student'}], 'has_more': False}},
+])
+def test_chat_membership_unknown_state_is_not_treated_as_absent(monkeypatch, body):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=body))))
+    with pytest.raises(feishu.GrantError):
+        feishu.is_chat_member('oc_classroom', 'ou_student')
+
+
+def test_chat_add_does_not_ignore_rejected_member_ids(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={'code': 0, 'data': {'invalid_id_list': ['ou_student']}}))))
+    with pytest.raises(feishu.GrantError):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
