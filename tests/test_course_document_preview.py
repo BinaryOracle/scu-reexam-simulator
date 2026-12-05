@@ -16,11 +16,11 @@ def upload_document(client, headers, name, content):
 
 
 def test_excel_preview_serves_the_workbook_without_pdf_conversion(client, monkeypatch):
-    from app.routes import courses
+    from app.services import document_preview as previews
     admin, learner = login(client, 'manager'), login(client, 'alice')
     def converter_forbidden(*args, **kwargs):
         raise AssertionError('Excel must not enter the Office/PDF converter')
-    monkeypatch.setattr(courses.shutil, 'which', converter_forbidden)
+    monkeypatch.setattr(previews.shutil, 'which', converter_forbidden)
     for suffix, mime in [('xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
                          ('xls', 'application/vnd.ms-excel')]:
         data = b'original-private-workbook-' + suffix.encode()

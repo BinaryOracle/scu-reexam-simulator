@@ -82,3 +82,9 @@ html.live-activity-pip,html.live-activity-pip body{width:100%;height:100%;margin
  .live-recording-delete{grid-column:2;justify-self:end}
 }
 @media(max-height:450px){.live-playback-dialog .dialog-header{min-height:44px;padding:6px 14px}.live-playback-dialog .dialog-footer{min-height:46px;padding:6px 14px}}
+
+/* Material rows share the course attachment preview affordance. */
+.live-material-previewable{cursor:pointer;border-radius:8px;transition:background .15s}
+.live-material-previewable:hover,.live-material-previewable:focus-within{background:#f7f4ee}
+.live-material-open{display:block;width:100%;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:500;line-height:1.7;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.live-material-open:focus-visible{outline:2px solid #a75c44;outline-offset:4px;border-radius:3px}

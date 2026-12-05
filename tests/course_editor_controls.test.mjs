@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {closeCourseMenusOutsideClick} from '../app/static/course-menu.mjs';
 
+const documentPreviewSource=readFileSync(new URL('../app/static/document-preview.js',import.meta.url),'utf8');
 const source=readFileSync(new URL('../app/static/course-learning.js',import.meta.url),'utf8');
 const previewSource=readFileSync(new URL('../app/static/preview-window.mjs',import.meta.url),'utf8');
 const previewStyles=readFileSync(new URL('../app/static/preview-window.css',import.meta.url),'utf8');
@@ -100,22 +101,22 @@ test('opens document previews from the material row while keeping download separ
 });
 
 test('opens the preview dialog before waiting for the document response',()=>{
-  const preview=source.slice(source.indexOf('async function previewAsset('),source.indexOf('async function videoUrl('));
+  const preview=documentPreviewSource;
   assert.ok(preview.indexOf("previewWindow('课程资料预览'")<preview.indexOf('await fetch('));
   assert.match(preview,/course-preview-loading/);
   assert.match(preview,/loading\.classList\.add\('is-error'\)/);
 });
 
 test('shows Office pages as they render and lazy-loads later pages',()=>{
-  assert.match(source,/preview\/pages\/\$\{pageNumber\}/);
+  assert.match(documentPreviewSource,/endpoint\}\/pages\/\$\{pageNumber\}/);
   assert.match(pageSource,/new IntersectionObserver/);
-  assert.match(source,/course-document-preview-pages/);
+  assert.match(documentPreviewSource,/course-document-preview-pages/);
   assert.match(styles,/\.course-document-preview-pages\s*\{[^}]*overflow:auto/s);
 });
 
 test('shares the movable nonmodal window between course and training previews',()=>{
   const training=readFileSync(new URL('../app/static/training-ui.js',import.meta.url),'utf8');
-  assert.match(source,/previewWindow\('课程资料预览'/);
+  assert.match(documentPreviewSource,/previewWindow\('课程资料预览'/);
   assert.match(training,/previewSourceImage\(url,img.alt\)/);
   assert.match(previewSource,/dialog.show\(\)/);
   assert.doesNotMatch(previewSource,/showModal/);

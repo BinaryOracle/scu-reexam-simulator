@@ -1,10 +1,8 @@
 import {mountReplayPlayback} from './replay-player.js?v=20261204-replay-v2';
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,run,confirmAction} from './ui.js?v=20261114-ui-v17';
-import {previewWindow} from './preview-window.mjs?v=20261205-floating-replay-v1';
-import {mountDocumentPages} from './course-document-pages.mjs?v=20261205-floating-replay-v1';
-import {mountWorkbookPreview} from './course-workbook.mjs?v=20261205-workbook-pinch-v2';
-import {modal,field,input,textArea,uploadFile} from './live-ui.js?v=2';
+import {previewDocument} from './document-preview.js?v=20261205-live-material-preview-v1';
+import {modal,field,input,textArea,uploadFile} from './live-ui.js?v=20261205-live-material-preview-v1';
 import {renderProblemMath} from './problem-content.js?v=20261121-question-images-v1';
 import {mountMarkdownOutline} from './course-outline.mjs?v=20261205-outline-folding-v1';
 import {runBoundedCourseLoads,mountDeferredCourseMedia,mountLazyCourseImages} from './course-media-queue.mjs?v=20261205-gesture-preview-v1';
@@ -672,46 +670,8 @@ async function privateAsset(asset){
   if(!response.ok)throw new Error('资料读取失败，请刷新课程后重试');
   return URL.createObjectURL(await response.blob());
 }
-async function previewAsset(asset){
-  const {dialog,body}=previewWindow('课程资料预览',asset.original_name);
-  dialog.classList.add('course-document-preview-dialog');
-  const frame=el('iframe','','course-document-preview');frame.title=`预览：${asset.original_name}`;
-  frame.setAttribute('referrerpolicy','no-referrer');
-  const pageStack=el('div','','course-document-preview-pages');pageStack.hidden=true;
-  const loading=el('div','','course-preview-loading');loading.setAttribute('role','status');loading.setAttribute('aria-live','polite');
-  body.append(frame,pageStack,loading);
-  const controller=new AbortController();let release=()=>{};const urls=new Set();
-  dialog.addEventListener('close',()=>{controller.abort();release();for(const url of urls)URL.revokeObjectURL(url);},{once:true});
-  const load=async()=>{
-    release();release=()=>{};pageStack.replaceChildren();frame.removeAttribute('src');
-    for(const url of urls)URL.revokeObjectURL(url);urls.clear();
-    pageStack.hidden=true;frame.hidden=false;loading.hidden=false;
-    loading.classList.remove('is-error');loading.replaceChildren(el('span','','course-preview-spinner'),el('span','正在加载预览…'));
-    try{
-      if(/\.(pdf|doc|docx|ppt|pptx)$/i.test(asset.original_name)){
-        frame.hidden=true;pageStack.hidden=false;
-        const pages=mountDocumentPages(pageStack,{name:asset.original_name,signal:controller.signal,
-          fetchPage:(pageNumber,scale,signal)=>fetch(`/api/courses/assets/${asset.id}/preview/pages/${pageNumber}?scale=${scale}`,{headers:{Authorization:`Bearer ${state.token}`},signal})});
-        release=pages.dispose;await pages.ready;
-      }else{
-        const response=await fetch(`/api/courses/assets/${asset.id}/preview`,{headers:{Authorization:`Bearer ${state.token}`},signal:controller.signal});
-        if(!response.ok){let message='课程资料预览暂不可用，请重试或下载原文件';try{const result=await response.json();if(typeof result.detail==='string')message=result.detail;}catch(error){/* Keep the actionable message for non-JSON failures. */}throw new Error(message);}
-        if(/\.xlsx?$/i.test(asset.original_name)){
-          const bytes=await response.arrayBuffer();if(!dialog.open)return;
-          const workbook=mountWorkbookPreview(frame,{bytes,name:asset.original_name,signal:controller.signal});release=workbook.dispose;await workbook.ready;
-        }else{
-          const blob=await response.blob();if(!dialog.open)return;
-          const url=URL.createObjectURL(blob);urls.add(url);frame.src=url;
-        }
-      }
-      if(dialog.open)loading.hidden=true;
-    }catch(error){
-      if(error.name==='AbortError'||!dialog.open)return;
-      loading.classList.add('is-error');loading.replaceChildren(el('span',error.message||'预览加载失败，请重试'));loading.append(button('重试',load,'button secondary course-preview-retry'));
-    }
-  };
-  void load();
-}
+function previewAsset(asset){return previewDocument({name:asset.original_name,endpoint:`/api/courses/assets/${asset.id}/preview`});}
+
 async function videoUrl(asset,signal){const result=await api(`/courses/assets/${asset.id}/playback`,{method:'POST',signal});return result.url;}
 function markdownAsset(asset,signal){return fetch(`/api/courses/assets/${asset.id}/markdown`,{headers:{Authorization:`Bearer ${state.token}`},signal});}
 function isMarkdown(asset){return asset.original_name?.toLocaleLowerCase().endsWith('.md')||asset.mime_type==='text/markdown';}

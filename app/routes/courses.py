@@ -3,11 +3,7 @@ import secrets
 import time
 import os
 import io
-import hashlib
 import re
-import shutil
-import subprocess
-import tempfile
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
@@ -18,7 +14,7 @@ from app.db import connect
 from app.config import load_config
 from app.services.auth import current_user, administrator
 from app.services import course_learning as courses
-from app.services import live, points
+from app.services import live, points, document_preview as documents
 
 router = APIRouter(prefix='/api/courses', tags=['courses'])
 DOCUMENT_TYPES = {'.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/markdown',
@@ -103,16 +99,6 @@ def asset_path(name):
     if path.parent != base or not name:
         raise HTTPException(404, '课程文件不存在')
     return path
-
-
-def _office_preview_cache(asset_id, source):
-    """Return the private cached PDF path keyed by the current source version."""
-    stat = source.stat()
-    key = hashlib.sha256(
-        f'{asset_id}:{source.name}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()
-    directory = Path(load_config()['course_media']['directory']).resolve() / 'preview-cache'
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return directory, directory / f'{asset_id}-{key}.pdf'
 
 
 def validate_markdown_images(db, course_id, lesson_id, markdown):
@@ -981,62 +967,7 @@ def preview_asset(asset_id: int, user=Depends(current_user)):
         path = asset_path(asset['storage_name'])
         if not path.is_file():
             raise HTTPException(404, '课程资料不可用，请联系管理员')
-        suffix = Path(asset['original_name']).suffix.lower()
-        inline_types = {'.pdf': 'application/pdf', '.txt': 'text/plain', '.png': 'image/png',
-                        '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-                        '.xls': DOCUMENT_TYPES['.xls'], '.xlsx': DOCUMENT_TYPES['.xlsx']}
-        if suffix in inline_types:
-            return FileResponse(path, media_type=inline_types[suffix], filename=asset['original_name'],
-                                content_disposition_type='inline', headers={
-                                    'Cache-Control': 'private, no-store',
-                                    'X-Content-Type-Options': 'nosniff',
-                                    'Content-Security-Policy': "default-src 'none'; sandbox"})
-        if suffix not in {'.doc', '.docx', '.ppt', '.pptx'}:
-            raise HTTPException(415, '该文件格式暂不支持在线预览，请下载后查看')
-        config = load_config()['presentation']
-        converter = shutil.which(config['converter'])
-        if converter is None:
-            raise HTTPException(503, 'Office 文档预览服务未安装，请联系管理员配置 LibreOffice')
-        cache_directory, cached_pdf = _office_preview_cache(asset_id, path)
-        if cached_pdf.is_file():
-            return FileResponse(cached_pdf, media_type='application/pdf', filename='课程资料预览.pdf',
-                                content_disposition_type='inline', headers={
-                                    'Cache-Control': 'private, no-store',
-                                    'X-Content-Type-Options': 'nosniff'})
-        directory = Path(tempfile.mkdtemp(prefix='.course-preview-', dir=cache_directory))
-        profile = None
-        try:
-            profile = tempfile.TemporaryDirectory(prefix='course-office-profile-')
-            environment = os.environ.copy()
-            if config['fontconfig_file']:
-                environment['FONTCONFIG_FILE'] = config['fontconfig_file']
-            try:
-                result = subprocess.run([converter, f'-env:UserInstallation={Path(profile.name).as_uri()}',
-                    '--headless', '--convert-to', 'pdf', '--outdir', str(directory), str(path)],
-                    capture_output=True, timeout=config['timeout_seconds'], check=False, env=environment)
-            except subprocess.TimeoutExpired as error:
-                raise HTTPException(504, '文档转换预览超时，请下载文件后查看') from error
-            except OSError as error:
-                raise HTTPException(503, '无法启动文档预览服务，请联系管理员') from error
-            converted = directory / f'{path.stem}.pdf'
-            if result.returncode or not converted.is_file():
-                raise HTTPException(422, '该 Office 文档无法转换预览，请下载文件后查看')
-            os.replace(converted, cached_pdf)
-            profile.cleanup()
-            profile = None
-            for stale in cache_directory.glob(f'{asset_id}-*.pdf'):
-                if stale != cached_pdf:
-                    stale.unlink(missing_ok=True)
-            return FileResponse(cached_pdf, media_type='application/pdf', filename='课程资料预览.pdf',
-                                content_disposition_type='inline', headers={
-                                    'Cache-Control': 'private, no-store',
-                                    'X-Content-Type-Options': 'nosniff'})
-        except BaseException:
-            if profile is not None:
-                profile.cleanup()
-            raise
-        finally:
-            shutil.rmtree(directory, ignore_errors=True)
+        return documents.document_preview(path, asset['original_name'], asset_id)
 
 
 @router.get('/assets/{asset_id}/preview/pages/{page_number}')
@@ -1044,8 +975,6 @@ def preview_asset_page(asset_id: int, page_number: int,
                        scale: float = Query(default=1.35, ge=0.5, le=4, allow_inf_nan=False),
                        user=Depends(current_user)):
     """Render a PDF/Office page at the requested resolution, capped at 4096 pixels per side."""
-    import fitz
-
     with connect() as db:
         asset = db.execute('SELECT * FROM course_assets WHERE id=?', (asset_id,)).fetchone()
         if not asset:
@@ -1058,21 +987,7 @@ def preview_asset_page(asset_id: int, page_number: int,
         if not source_path.is_file():
             raise HTTPException(404, '课程资料不可用，请联系管理员')
     pdf_path = source_path if suffix == '.pdf' else preview_asset(asset_id, user).path
-    try:
-        with fitz.open(pdf_path) as document:
-            if page_number < 1 or page_number > document.page_count:
-                raise HTTPException(404, '课程资料页码不存在')
-            page = document.load_page(page_number - 1)
-            raster_scale = min(scale, 4096 / max(page.rect.width, page.rect.height))
-            image = page.get_pixmap(matrix=fitz.Matrix(raster_scale, raster_scale), alpha=False).tobytes('png')
-            return Response(image, media_type='image/png', headers={
-                'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-                'X-Page-Count': str(document.page_count),
-                'X-Page-Width': str(page.rect.width), 'X-Page-Height': str(page.rect.height)})
-    except HTTPException:
-        raise
-    except (OSError, ValueError, RuntimeError) as error:
-        raise HTTPException(422, '该文档页面暂时无法渲染，请下载文件后查看') from error
+    return documents.document_page(pdf_path, page_number, scale)
 
 
 @router.get('/assets/{asset_id}/markdown', response_class=HTMLResponse)

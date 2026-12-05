@@ -1,4 +1,5 @@
 /** Shared classroom form, file and dialog primitives. */
+import {previewDocument} from './document-preview.js?v=20261205-live-material-preview-v1';
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,run,confirmAction} from './ui.js?v=20261114-ui-v17';
 export {el,button,notify,confirmAction};
@@ -40,11 +41,11 @@ export function materialList(target,lesson,{canManage=false,refresh=()=>{}}={}) 
   target.replaceChildren();
   if(!lesson.materials?.length)target.append(el('p','本节课暂无资料，上传后会保存在这里。','live-helper live-empty-note'));
   for(const material of lesson.materials||[]){
-    const row=el('div','','live-material');const icon=el('span',/\.pdf$/i.test(material.name)?'PDF':'FILE','live-file-icon');
-    const info=el('div');info.append(el('strong',material.name),el('small',`${(material.size/1024/1024).toFixed(1)} MB`));
+    const row=el('div','','live-material live-material-previewable');row.setAttribute('role','group');row.setAttribute('aria-label',`课程资料：${material.name}`);row.addEventListener('click',()=>run(()=>previewDocument({name:material.name,endpoint:`/api/live/materials/${material.id}/preview`,liveOwned:true})));const icon=el('span',/\.pdf$/i.test(material.name)?'PDF':'FILE','live-file-icon');
+    const info=el('div');const open=el('button',material.name,'live-material-open');open.type='button';open.setAttribute('aria-label',`预览课程资料：${material.name}`);info.append(open,el('small',`${(material.size/1024/1024).toFixed(1)} MB`));
     const download=button('下载',()=>privateDownload(`/materials/${material.id}/file`,material.name),'button secondary live-small');
-    row.append(icon,info,download);
-    if(canManage)row.append(button('删除',async()=>{if(await confirmAction(`删除资料“${material.name}”？`,{danger:true,confirmText:'删除资料'})){await api(`/live/materials/${material.id}`,{method:'DELETE'});await refresh();}},'text-button live-small'));
+    download.addEventListener('click',event=>event.stopPropagation());row.append(icon,info,download);
+    if(canManage){const remove=button('删除',async()=>{if(await confirmAction(`删除资料“${material.name}”？`,{danger:true,confirmText:'删除资料'})){await api(`/live/materials/${material.id}`,{method:'DELETE'});await refresh();}},'text-button live-small');remove.addEventListener('click',event=>event.stopPropagation());row.append(remove);}
     target.append(row);
   }
   if(canManage){

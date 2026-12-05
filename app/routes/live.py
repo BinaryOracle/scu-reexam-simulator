@@ -7,14 +7,15 @@ import time
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field, ConfigDict, StrictBool, StrictInt
 from livekit import api
 from app.db import connect
+from app.config import load_config
 from app.services.auth import current_user, administrator
 from app.services import live as store, live_media as media
 from app.services import course_learning as learning
-from app.services import replay_optimizer
+from app.services import replay_optimizer, document_preview as documents
 
 router = APIRouter(prefix='/api/live', tags=['live'])
 _grant_locks = {}
@@ -491,6 +492,45 @@ def material_file(mid: int, user=Depends(current_user)):
                             headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
+def preview_material_source(mid, user):
+    """Authorize a live material before exposing its source or cached document pages."""
+    with connect() as db:
+        row = db.execute('SELECT * FROM live_materials WHERE id=?', (mid,)).fetchone()
+        if not row:
+            raise HTTPException(404, '资料不存在')
+        store.lesson(db, row['lesson_id'], user)
+        path = private_path('materials', row['path'])
+        if not path.is_file():
+            raise HTTPException(404, '资料文件不可用，请联系主持人')
+        return path, row['name']
+
+
+@router.get('/materials/{mid}/preview')
+def preview_material(mid: int, user=Depends(current_user)):
+    path, name = preview_material_source(mid, user)
+    if Path(name).suffix.lower() == '.md':
+        try:
+            source = path.read_text(encoding='utf-8-sig')
+        except UnicodeDecodeError as error:
+            raise HTTPException(422, '文档编码无效，请下载后查看或重新上传 UTF-8 文件') from error
+        return HTMLResponse(learning.render_lesson_markdown(source), headers={
+            'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; sandbox"})
+    return documents.document_preview(path, name, f'live-{mid}')
+
+
+@router.get('/materials/{mid}/preview/pages/{page_number}')
+def preview_material_page(mid: int, page_number: int,
+                          scale: float = Query(default=1.35, ge=0.5, le=4, allow_inf_nan=False),
+                          user=Depends(current_user)):
+    path, name = preview_material_source(mid, user)
+    suffix = Path(name).suffix.lower()
+    if suffix not in {'.pdf', '.doc', '.docx', '.ppt', '.pptx'}:
+        raise HTTPException(415, '该文件暂不支持分页预览')
+    pdf_path = path if suffix == '.pdf' else documents.document_preview(path, name, f'live-{mid}').path
+    return documents.document_page(pdf_path, page_number, scale)
+
+
 @router.delete('/materials/{mid}')
 def delete_material(mid: int, user=Depends(current_user)):
     with connect() as db:
@@ -501,6 +541,9 @@ def delete_material(mid: int, user=Depends(current_user)):
         if parent['host_id'] != user['id'] and not store.manage(parent, user):
             raise HTTPException(403, '需要课程资料管理权限')
         private_path('materials', row['path']).unlink(missing_ok=True)
+        cache = Path(load_config()['course_media']['directory']).resolve() / 'preview-cache'
+        for cached in cache.glob(f'live-{mid}-*.pdf'):
+            cached.unlink(missing_ok=True)
         db.execute('DELETE FROM live_materials WHERE id=?', (mid,))
     return {}
 

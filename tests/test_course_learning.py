@@ -1253,7 +1253,7 @@ def test_course_document_pdf_preview_is_inline_and_authorized(client):
 def test_course_word_preview_converts_to_pdf(client, monkeypatch):
     import subprocess
     from pathlib import Path
-    from app.routes import courses as course_routes
+    from app.services import document_preview as preview_service
 
     admin = login(client, 'manager')
     course = client.post('/api/courses', headers=admin, json={
@@ -1263,7 +1263,7 @@ def test_course_word_preview_converts_to_pdf(client, monkeypatch):
                          json={'title': '文档课时', 'position': 0}).json()
     asset = client.post(f"/api/courses/lessons/{lesson['id']}/assets?kind=document", headers=admin,
                         files={'file': ('notes.docx', b'PK-word', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')}).json()
-    monkeypatch.setattr(course_routes.shutil, 'which', lambda _: '/usr/bin/soffice')
+    monkeypatch.setattr(preview_service.shutil, 'which', lambda _: '/usr/bin/soffice')
 
     conversions = []
 
@@ -1273,7 +1273,7 @@ def test_course_word_preview_converts_to_pdf(client, monkeypatch):
         output.write_bytes(b'%PDF-converted')
         return subprocess.CompletedProcess(command, 0, b'', b'')
 
-    monkeypatch.setattr(course_routes.subprocess, 'run', convert)
+    monkeypatch.setattr(preview_service.subprocess, 'run', convert)
     response = client.get(f"/api/courses/assets/{asset['id']}/preview", headers=admin)
     assert response.status_code == 200
     assert response.content == b'%PDF-converted'
@@ -1297,7 +1297,7 @@ def test_course_office_preview_renders_pages_individually(client, monkeypatch):
     import fitz
     import subprocess
     from pathlib import Path
-    from app.routes import courses as course_routes
+    from app.services import document_preview as preview_service
 
     admin = login(client, 'manager')
     course = client.post('/api/courses', headers=admin, json={
@@ -1312,14 +1312,14 @@ def test_course_office_preview_renders_pages_individually(client, monkeypatch):
     source_pdf.new_page()
     pdf_bytes = source_pdf.tobytes()
     source_pdf.close()
-    monkeypatch.setattr(course_routes.shutil, 'which', lambda _: '/usr/bin/soffice')
+    monkeypatch.setattr(preview_service.shutil, 'which', lambda _: '/usr/bin/soffice')
 
     def convert(command, **kwargs):
         output = Path(command[command.index('--outdir') + 1]) / f'{Path(command[-1]).stem}.pdf'
         output.write_bytes(pdf_bytes)
         return subprocess.CompletedProcess(command, 0, b'', b'')
 
-    monkeypatch.setattr(course_routes.subprocess, 'run', convert)
+    monkeypatch.setattr(preview_service.subprocess, 'run', convert)
     first = client.get(f"/api/courses/assets/{asset['id']}/preview/pages/1", headers=admin)
     assert first.status_code == 200
     assert first.content.startswith(b'\x89PNG\r\n\x1a\n')
