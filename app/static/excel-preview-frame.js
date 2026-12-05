@@ -1,14 +1,32 @@
 /** Isolated, read-only workbook analysis. Only authorized file bytes enter this frame. */
 (()=>{
   const channel=location.hash.slice(1),$=id=>document.getElementById(id);
-  const {columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats}=scuWorkbookTools;
+  const {columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats,selectionText}=scuWorkbookTools;
   const viewport=$('workbook-viewport'),workbook=$('workbook'),panel=$('workbook-tools');
   const format=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:6});
-  let renderer=null,loaded=false,disposed=false,sources=[],states=[],displayed=[],active=0,zoom=1,resizeFrame=0;
+  let renderer=null,loaded=false,disposed=false,sources=[],states=[],displayed=[],active=0,zoom=1,resizeFrame=0,selection=null;
   const send=type=>parent.postMessage({channel,type},'*');
   const report=message=>{$('workbook-error').textContent=message;$('workbook-error').hidden=!message;};
   const resize=()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(!disposed&&renderer?.xs)renderer.xs.sheet.reload();});};
-  const cleanStats=()=>{$('selection-label').textContent='拖选单元格查看统计';$('selection-stats').replaceChildren();};
+  const cleanStats=()=>{selection=null;$('copy-selection').disabled=true;$('copy-status').textContent='';$('selection-label').textContent='拖选单元格 · ⌘/Ctrl+C 复制';$('selection-stats').replaceChildren();};
+  const editable=target=>target instanceof Element&&!!target.closest('input,textarea,select,[contenteditable="true"]');
+  const copied=()=>{$('copy-status').textContent='已复制';};
+  // The renderer disables native copy in read mode. Supply text without enabling workbook edits.
+  document.addEventListener('copy',event=>{
+    if(!selection||!event.clipboardData||(editable(event.target)&&!event.target.classList.contains('clipboard-buffer')))return;
+    event.clipboardData.setData('text/plain',selectionText(displayed[active].sheet,selection));
+    event.preventDefault();event.stopImmediatePropagation();copied();
+  },true);
+  $('copy-selection').addEventListener('click',()=>{
+    if(!selection)return;
+    const field=document.createElement('textarea'),previous=document.activeElement;
+    field.className='clipboard-buffer';field.value=selectionText(displayed[active].sheet,selection);field.setAttribute('aria-label','复制选区内容');document.body.append(field);field.select();
+    // A user-initiated copy command also works in this opaque-origin sandbox, without clipboard permissions.
+    try{
+      if(document.execCommand('copy'))copied();else $('copy-status').textContent='复制未完成，请选中表格后按 ⌘/Ctrl+C';
+    }catch(error){$('copy-status').textContent='浏览器未允许复制，请选中表格后按 ⌘/Ctrl+C';}
+    finally{field.remove();previous?.focus({preventScroll:true});}
+  });
   function showStats(range,label){
     if(!displayed[active])return;
     const stats=selectionStats(displayed[active].sheet,range),fragment=document.createDocumentFragment();
@@ -19,6 +37,7 @@
     $('selection-label').textContent=label;$('selection-stats').replaceChildren(fragment);
   }
   function selected(range){
+    selection={...range};$('copy-selection').disabled=false;$('copy-status').textContent='';
     const {sri,sci,eri,eci}=range;
     const label=sri<0?`${columnName(sci)} 列`:sci<0?`${sri+1}–${eri+1} 行`:`${columnName(sci)}${sri+1}${sri===eri&&sci===eci?'':` : ${columnName(eci)}${eri+1}`}`;
     showStats(range,label);

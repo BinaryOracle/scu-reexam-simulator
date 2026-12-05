@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self'; connect-src blob:; form-action 'none'; base-uri 'none'">
 <link rel="stylesheet" href="/static/vendor/excel-preview/index.css?v=1.7.14">
-<link rel="stylesheet" href="/static/excel-preview.css?v=20261205-workbook-pinch-v2">
+<link rel="stylesheet" href="/static/excel-preview.css?v=20261205-workbook-copy-v1">
 <title>Excel 工作簿预览</title>
 </head>
 <body>
 <header class="workbook-toolbar">
   <button id="toggle-tools" aria-expanded="false" aria-controls="workbook-tools" disabled>筛选与排序 <svg class="control-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
   <span id="row-summary" class="row-summary" role="status">正在读取表格…</span>
+  <button id="copy-selection" title="选中单元格后可按 ⌘/Ctrl+C 复制" disabled>复制选区</button>
   <span id="zoom-level" class="zoom-level" title="⌘/Ctrl 加减号或双指捏合缩放；⌘/Ctrl 0 还原">100%</span>
 </header>
 <section id="workbook-tools" class="workbook-tools" aria-label="工作表筛选与排序" hidden>
@@ -32,12 +33,13 @@
 <p id="workbook-error" class="workbook-error" role="alert" hidden></p>
 <main id="workbook-viewport" aria-label="Excel 工作表，可使用快捷键和双指缩放"><div id="workbook"></div></main>
 <footer class="workbook-footer">
-  <span id="selection-label" class="selection-label">拖选单元格查看统计</span>
+  <span id="selection-label" class="selection-label">拖选单元格 · ⌘/Ctrl+C 复制</span>
   <div id="selection-stats" class="selection-stats" aria-live="polite"></div>
+  <span id="copy-status" class="copy-status" role="status"></span>
 </footer>
 <script src="/static/vendor/excel-preview/index.umd.js?v=1.7.14"></script>
 <script src="/static/preview-gestures-core.js?v=20261205-workbook-pinch-v2"></script>
-<script src="/static/workbook-tools.js?v=20261205-workbook-pinch-v2"></script>
-<script src="/static/excel-preview-frame.js?v=20261205-workbook-pinch-v2"></script>
+<script src="/static/workbook-tools.js?v=20261205-workbook-copy-v1"></script>
+<script src="/static/excel-preview-frame.js?v=20261205-workbook-copy-v1"></script>
 </body>
 </html>

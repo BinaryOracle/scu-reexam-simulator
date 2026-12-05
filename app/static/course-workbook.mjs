@@ -15,7 +15,7 @@ export function mountWorkbookPreview(frame,{bytes,name,signal}){
     frame.addEventListener('preview-cleanup',cleanup,{once:true});
     window.addEventListener('message',onMessage);
     timer=setTimeout(()=>{cleanup();reject(new Error('Excel 预览超时，可重试或下载原文件'));},45000);
-    frame.src=`/static/excel-preview.html?v=20261205-workbook-pinch-v2#${channel}`;
+    frame.src=`/static/excel-preview.html?v=20261205-workbook-copy-v1#${channel}`;
   });
   const dispose=()=>{frame.dispatchEvent(new Event('preview-cleanup'));frame.removeAttribute('src');settle(new DOMException('预览已关闭','AbortError'));signal?.removeEventListener('abort',dispose);};
   if(signal?.aborted)dispose();else signal?.addEventListener('abort',dispose,{once:true});

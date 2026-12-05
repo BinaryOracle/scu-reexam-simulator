@@ -3,7 +3,7 @@ import {state} from './api.js?v=20261122-session-guard-v1';
 import {el,button} from './ui.js?v=20261114-ui-v17';
 import {previewWindow} from './preview-window.mjs?v=20261205-floating-replay-v1';
 import {mountDocumentPages} from './course-document-pages.mjs?v=20261205-copy-preview-v1';
-import {mountWorkbookPreview} from './course-workbook.mjs?v=20261205-workbook-pinch-v2';
+import {mountWorkbookPreview} from './course-workbook.mjs?v=20261205-workbook-copy-v1';
 
 export async function previewDocument({name,endpoint,liveOwned=false}){
   const {dialog,body}=previewWindow('课程资料预览',name);

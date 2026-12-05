@@ -80,5 +80,26 @@ function selectionStats(sheet,range){
   let sum=0,min=null,max=null;for(const value of values){sum+=value;min=min===null?value:Math.min(min,value);max=max===null?value:Math.max(max,value);}
   return {count,numericCount:values.length,sum,average:values.length?sum/values.length:null,min,max};
 }
-globalThis.scuWorkbookTools={columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats};
+/** Tab-separated clipboard text from the displayed sheet, with spreadsheet-compatible cell quoting. */
+function selectionText(sheet,range){
+  if(!range)return '';
+  let lastRow=0,lastColumn=0;
+  for(const ri of cellRows(sheet)){
+    lastRow=Math.max(lastRow,ri);
+    for(const ci of Object.keys(sheet.rows[ri].cells||{}))lastColumn=Math.max(lastColumn,Number(ci));
+  }
+  const sri=range.sri<0?0:range.sri,sci=range.sci<0?0:range.sci;
+  const eri=range.sri<0||range.eri<0?lastRow:range.eri,eci=range.sci<0||range.eci<0?lastColumn:range.eci;
+  const lines=[];
+  for(let row=sri;row<=eri;row++){
+    const cells=[];
+    for(let col=sci;col<=eci;col++){
+      const value=String(sheet.rows?.[row]?.cells?.[col]?.text??'');
+      cells.push(/[\t\r\n"]/u.test(value)?'"'+value.replaceAll('"','""')+'"':value);
+    }
+    lines.push(cells.join('\t'));
+  }
+  return lines.join('\n');
+}
+globalThis.scuWorkbookTools={columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats,selectionText};
 })();

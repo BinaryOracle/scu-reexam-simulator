@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats} from '../app/static/workbook-tools.mjs';
+import {columnName,headerDepth,workbookColumns,transformWorksheet,selectionStats,selectionText} from '../app/static/workbook-tools.mjs';
 const sheet=()=>({name:'成绩',rows:{len:30,0:{cells:{0:{text:'姓名',merge:[1,0]},1:{text:'成绩',merge:[0,1]}}},1:{cells:{1:{text:'数学'},2:{text:'英语'}}},2:{cells:{0:{text:'张三'},1:{text:80},2:{text:90}}},3:{cells:{0:{text:'李四'},1:{text:60},2:{text:85}}},4:{cells:{0:{text:'王五'},1:{text:95},2:{text:80}}}},cols:{len:20},merges:['A1:A2','B1:C1'],styles:[]});
 test('recognizes merged headers and derives usable column names without including empty padding',()=>{
  assert.equal(headerDepth(sheet()),2);assert.equal(columnName(26),'AA');
@@ -37,4 +37,18 @@ test('numeric statistics distinguish grouped numbers, percentages and identifier
  const s={rows:{0:{cells:Object.fromEntries(['1,234.50','50%','0012','1234567890123456','1,2'].map((text,index)=>[index,{text}]))}}};
  const stats=selectionStats(s,{sri:0,sci:0,eri:0,eci:4});
  assert.equal(stats.count,5);assert.equal(stats.numericCount,2);assert.equal(stats.sum,1235);
+});
+
+test('copies a rectangle preserving zeros, blanks, whitespace and multiline cell boundaries',()=>{
+ const s={rows:{0:{cells:{0:{text:'  名称  '},1:{text:0},3:{text:'a\tb\n"c"'}}},1:{cells:{0:{text:false},1:{text:'=SUM(A1)'}}}}};
+ assert.equal(selectionText(s,{sri:0,sci:0,eri:1,eci:3}),'  名称  \t0\t\t"a\tb\n""c"""\nfalse\t=SUM(A1)\t\t');
+});
+test('copies current filtered and sorted values instead of hidden source rows',()=>{
+ const view=transformWorksheet(sheet(),{headerRows:2,filters:[{column:1,operator:'gte',value:'80'}],sort:{column:1,direction:'desc'}});
+ assert.equal(selectionText(view.sheet,{sri:2,sci:0,eri:3,eci:1}),'王五\t95\n张三\t80');
+});
+test('whole column and row copying ends at actual data rather than renderer padding',()=>{
+ assert.equal(selectionText(sheet(),{sri:-1,sci:0,eri:-1,eci:0}),'姓名\n\n张三\n李四\n王五');
+ assert.equal(selectionText(sheet(),{sri:2,sci:-1,eri:2,eci:-1}),'张三\t80\t90');
+ assert.equal(selectionText({rows:{}},{sri:-1,sci:-1,eri:-1,eci:-1}),'');
 });
