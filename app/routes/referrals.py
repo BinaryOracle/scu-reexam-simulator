@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from app.db import connect
 from app.services.auth import administrator, current_user, managed_user
 from app.services import referrals, rebate_requests, service_packages
+from app.services import feishu_permissions
 from app.contact_details import ContactDetails
 
 router = APIRouter()
@@ -105,6 +106,15 @@ def create_rebate_request(uid: int, payload: RebateRequestCreate, response: Resp
 def packages(user=Depends(administrator)):
     with connect() as db:
         return service_packages.catalog(db)
+
+
+@router.get('/api/admin/feishu/chats')
+def feishu_chats(response: Response, user=Depends(administrator)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return feishu_permissions.list_chats()
+    except feishu_permissions.GrantError as error:
+        raise HTTPException(503, str(error), headers={'Cache-Control': 'no-store'}) from error
 
 
 @router.get('/api/admin/rebate-requests')

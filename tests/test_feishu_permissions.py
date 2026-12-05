@@ -60,6 +60,51 @@ def test_application_token_cache_is_bound_to_the_configured_app(monkeypatch):
         feishu.clear_token_cache()
 
 
+def test_group_list_returns_chat_names_across_pages(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.params.get('page_token') == 'next':
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'items': [{'chat_id': 'oc_second', 'name': '答疑群'}], 'has_more': False,
+            }})
+        return httpx.Response(200, json={'code': 0, 'data': {
+            'items': [{'chat_id': 'oc_first', 'name': '课程群'}], 'has_more': True, 'page_token': 'next',
+        }})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    assert feishu.list_chats() == [
+        {'chat_id': 'oc_first', 'name': '课程群'}, {'chat_id': 'oc_second', 'name': '答疑群'},
+    ]
+    assert len(calls) == 2
+    assert all(call.headers['Authorization'] == 'Bearer tenant-test' for call in calls)
+
+
+def test_add_chat_member_uses_bot_identity_and_open_id(monkeypatch):
+    import json
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'code': 0})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    feishu.add_chat_member('oc_classroom', 'ou_student')
+    assert len(calls) == 1
+    assert calls[0].method == 'POST'
+    assert calls[0].url.path == '/open-apis/im/v1/chats/oc_classroom/members'
+    assert calls[0].url.params['member_id_type'] == 'open_id'
+    assert calls[0].headers['Authorization'] == 'Bearer tenant-test'
+    assert json.loads(calls[0].content) == {'id_list': ['ou_student']}
+
+
 def test_member_invitation_refreshes_token_once_after_40004(monkeypatch):
     import json
     from app.services import feishu_permissions as feishu

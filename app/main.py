@@ -60,11 +60,12 @@ initialize()
 async def lifespan(app):
     from app.services import replay_optimizer
     replay_optimizer.start()
-    from app.services import trend_scheduler, leaderboard_scheduler, feishu_oauth, package_interests
+    from app.services import trend_scheduler, leaderboard_scheduler, feishu_oauth, package_interests, package_benefits
     trend_scheduler.start()
     leaderboard_scheduler.start()
     feishu_oauth.start()
     package_interests.start()
+    package_benefits.start()
     try:
         yield
     finally:
@@ -73,6 +74,7 @@ async def lifespan(app):
         leaderboard_scheduler.stop()
         feishu_oauth.stop()
         package_interests.stop()
+        package_benefits.stop()
 
 
 app = FastAPI(title='复试模拟系统', lifespan=lifespan)

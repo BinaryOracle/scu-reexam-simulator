@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261205-contest-package-assignment-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261205-feishu-chat-selection-v1';
 
 let accounts = [];
 let servicePackages = [];

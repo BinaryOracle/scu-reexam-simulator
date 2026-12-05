@@ -163,9 +163,9 @@ def add_purchase(db, uid, pid, actor_id, *, recipient=None, actor=None):
     package = db.execute('SELECT * FROM service_packages WHERE id=?', (pid,)).fetchone()
     if not package or not package['enabled']:
         raise HTTPException(409, '套餐不存在或已下架，请刷新后重试')
-    benefits = json.loads(package['benefits'])
-    from app.services.package_benefits import FeishuRecipient, apply
-    if benefits['feishu_resources'] and recipient:
+    from app.services.package_benefits import Benefits, FeishuRecipient, apply
+    benefits = Benefits.model_validate_json(package['benefits']).model_dump(mode='json')
+    if (benefits['feishu_resources'] or benefits['feishu_chat_ids']) and recipient:
         try:
             recipient = FeishuRecipient.model_validate(recipient).model_dump(exclude_none=True)
         except ValueError:
