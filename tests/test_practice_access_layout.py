@@ -78,6 +78,38 @@ def test_selected_contest_roster_protects_details_and_guessed_apis(client):
     assert client.get(f'/api/admin/contests/{cid}/participants', headers=manager).json()['participant_ids'] == [4]
 
 
+def test_course_and_contest_selectors_expose_active_service_package_members(client):
+    from test_service_packages import create_package, setup_accounts
+    manager, alice, _, bob_id = setup_accounts(client)
+    from app.db import connect
+    with connect() as db:
+        db.execute('UPDATE users SET feishu_mobile=?,wechat_contact=? WHERE id=?',
+                   ('+8613800000042', 'wx-bob-42', bob_id))
+    package = create_package(client, manager, name='笔试专项')
+    purchase_path = f'/api/admin/users/{bob_id}/package-purchases'
+    bought = client.post(purchase_path, headers=manager, json={'package_id': package['id']})
+    assert bought.status_code == 201
+    participants = client.get('/api/admin/contest-participants', headers=manager)
+    bob = next(item for item in participants.json() if item['id'] == bob_id)
+    alice_id = client.get('/api/me', headers=alice).json()['id']
+    alice_row = next(item for item in participants.json() if item['id'] == alice_id)
+    assert bob['package_ids'] == [package['id']] and alice_row['package_ids'] == []
+    assert bob['feishu_mobile'] == '+8613800000042'
+    assert bob['wechat_contact'] == 'wx-bob-42'
+    course_people = client.get('/api/live/people', headers=manager).json()
+    course_bob = next(item for item in course_people if item['id'] == bob_id)
+    assert course_bob['package_ids'] == [package['id']]
+    assert course_bob['feishu_mobile'] == '+8613800000042'
+    assert course_bob['wechat_contact'] == 'wx-bob-42'
+
+    purchase_id = bought.json()['items'][0]['id']
+    assert client.delete(f'{purchase_path}/{purchase_id}', headers=manager).status_code == 204
+    participants = client.get('/api/admin/contest-participants', headers=manager).json()
+    assert next(item for item in participants if item['id'] == bob_id)['package_ids'] == []
+    with connect() as db:
+        assert db.execute('SELECT removed FROM service_package_purchases WHERE id=?', (purchase_id,)).fetchone()[0] is not None
+
+
 def test_new_empty_roster_denies_normal_users_and_ended_contests_require_membership(client):
     manager, alice = login(client, 'manager'), login(client, 'alice')
     now = time.time()

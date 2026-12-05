@@ -3,12 +3,13 @@ import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { el, button, notify, confirmAction } from './ui.js?v=20261114-ui-v17';
 import {questionMarkdownEditor} from './question-markdown-editor.js?v=20261121-v1';
 import {appendProblemStatement} from './problem-content.js?v=20261121-question-images-v1';
+import {previewSourceImage} from './preview-window.mjs?v=20261205-workbook-pinch-v2';
 export const chapterNames = { interview: '面试篇', written_c: '笔试-软件工程篇', written_ai: '笔试-人工智能篇' };
 const urls = new Set();
 export function clearLearningMedia() {
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
-  for (const dialog of document.querySelectorAll('dialog.learning-dialog')) dialog.close();
+  for (const dialog of document.querySelectorAll('dialog.learning-dialog,dialog.learning-image-dialog')) dialog.close();
 }
 export function selectField(label, options, selected = '') {
   const wrap = el('div', '', 'learning-field');
@@ -170,8 +171,7 @@ export function referenceAnswer(item) {
           const url = URL.createObjectURL(blob); urls.add(url);
           const img = el('img'); img.src = url; img.alt = '本题参考答案原文'; img.loading = 'lazy';
           const zoom = button('放大查看原文', () => {
-            const view = learningDialog('参考答案原文'); view.dialog.classList.add('learning-image-dialog');
-            const full = el('img'); full.src = url; full.alt = img.alt; view.body.append(full);
+            previewSourceImage(url,img.alt);
           }, 'button quiet');
           holder.replaceChildren(img, zoom);
         };

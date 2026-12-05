@@ -7,6 +7,9 @@ const source = (await readFile(new URL('../app/static/training.js', import.meta.
   .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 const styles = await readFile(new URL('../app/static/training.css', import.meta.url), 'utf8');
 const markup = await readFile(new URL('../app/static/index.html', import.meta.url), 'utf8');
+const uiSource = await readFile(new URL('../app/static/ui.js', import.meta.url), 'utf8');
+const sharedButtons = uiSource.slice(uiSource.indexOf('export async function run('))
+  .split('let dialogQueue')[0].replace(/^export /gm, '');
 
 function deferred() {
   let resolve;
@@ -26,11 +29,11 @@ function round(completed = 0) {
     cards: [{ id: 4, question_id: 8, question: '当前题目', collection_name: '数据结构', category: 'professional',
       available: true, completed: Boolean(completed), mastery: { status: 'unseen' } }] };
 }
-function fixture(api) {
+function fixture(api, useSharedButtons = false) {
   class Element {
     constructor(tag, text = '', className = '') {
       Object.assign(this, { tag, textContent: String(text), className, children: [], style: {}, dataset: {}, hidden: false, value: '', disabled: false });
-      this.classList = { add() {}, toggle() {}, contains(name) { return this.owner.className.split(' ').includes(name); }, owner: this };
+      this.classList = { add() {}, remove() {}, toggle() {}, contains(name) { return this.owner.className.split(' ').includes(name); }, owner: this };
     }
     get isConnected() { return this === training || Boolean(this.parent?.isConnected); }
     get firstChild() { return this.children[0]; }
@@ -39,7 +42,7 @@ function fixture(api) {
     insertBefore(node, before) { node.parent = this; this.children.splice(this.children.indexOf(before), 0, node); }
     remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
     setAttribute(name, value) { (this.attributes ||= {})[name] = String(value); }
-    addEventListener() {}
+    addEventListener(name, handler) { if (name === 'click') this.action = handler; }
     reportValidity() { return true; }
     scrollIntoView() {}
     focus() {}
@@ -53,10 +56,12 @@ function fixture(api) {
   const context = vm.createContext({ api, state: { token: 'same' }, URLSearchParams,
     $: id => id === 'training' ? training : id === 'trainingContent' ? content : null,
     el, button: (text, action, classes) => Object.assign(el('button', text, classes), { action }),
-    badge: text => el('span', text), clearLearningMedia() {}, notify() {},
+    badge: text => el('span', text), clearLearningMedia() {}, notify(message) { if (useSharedButtons) throw new Error(message); },
+    questionContent: card => el('h2', card.question, 'learning-question'),
     passageContext: () => el('div'), referenceAnswer: () => el('p', '参考答案'),
     selectField: (label, options, selected) => ({ wrap: el('label', label), input: Object.assign(el('select'), { value: selected }) }),
   });
+  if (useSharedButtons) vm.runInContext(sharedButtons, context);
   vm.runInContext(source, context);
   return {
     show(value, data = home()) { context.value = value; context.data = data; vm.runInContext('homeData=data; session=value; render();', context); },
@@ -68,6 +73,17 @@ function fixture(api) {
     async click(label) { const control = find(content, node => node.tag === 'button' && (node.textContent === label || node.children.some(child => child.textContent === label))); assert.ok(control, `Missing button ${label}`); return control.action(); },
   };
 }
+
+test('review reference answer stays disabled after the shared button action finishes', async () => {
+  const f = fixture(async () => home(), true);
+  f.show(round(1));
+  await f.click('回顾本轮题目');
+  await f.click('查看参考答案');
+  assert.equal(f.isDisabled('参考答案已展开'), true);
+  await f.click('参考答案已展开');
+  await f.click('参考答案已展开');
+  assert.equal(f.node('learning-study').children.filter(node => node.textContent === '参考答案').length, 1);
+});
 
 test('failed return leaves the current card available for rating', async () => {
   const f = fixture(async path => { if (path.startsWith('/training/home')) throw new Error('offline'); return round(1); });
@@ -204,7 +220,7 @@ test('question dock sits beside expanded or collapsed sidebar and clears mobile 
 });
 
 test('entry document invalidates the app module cache for the training navigation update', () => {
-  assert.match(markup, /app\.js\?v=20261118-review-layout-v1/);
+  assert.match(markup, /app\.js\?v=20261205-[a-z0-9-]+/);
 });
 
 test('a completed round can be reviewed from its full question list or ended', async () => {

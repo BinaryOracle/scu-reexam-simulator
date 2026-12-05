@@ -119,10 +119,10 @@ def require_lesson_asset(db, lesson_id, user, *, markdown=False):
 
 
 def can_preview_lesson(db, lesson_id):
-    """Preview requires a published course and both the chapter and lesson switches."""
+    """Preview requires a published course and either the chapter or lesson switch."""
     return bool(db.execute('''SELECT 1 FROM course_lessons l
         JOIN course_sections s ON s.id=l.section_id JOIN live_courses c ON c.id=l.course_id
-        WHERE l.id=? AND l.preview_enabled=1 AND s.preview_enabled=1
+        WHERE l.id=? AND (l.preview_enabled=1 OR s.preview_enabled=1)
         AND c.publication_status='published' ''', (lesson_id,)).fetchone())
 
 
@@ -137,25 +137,58 @@ def progress_summary(db, course_id, user_id):
 def lesson_view(db, row, user):
     progress = db.execute('SELECT position_seconds,completed FROM course_progress WHERE lesson_id=? AND user_id=?',
                           (row['id'], user['id'])).fetchone()
+    recordings = {}
+    for recording in db.execute('''SELECT r.id,r.status,r.lesson_id FROM live_recordings r
+            WHERE EXISTS (SELECT 1 FROM course_lesson_items i
+                WHERE i.lesson_id=? AND i.kind='live' AND i.live_lesson_id=r.lesson_id) ORDER BY r.id''', (row['id'],)):
+        recordings.setdefault(recording['lesson_id'], []).append({'id': recording['id'], 'status': recording['status']})
     items = []
-    for item in db.execute('SELECT * FROM course_lesson_items WHERE lesson_id=? ORDER BY position,id', (row['id'],)):
-        value = dict(item)
+    for item in db.execute('''SELECT i.*,a.id AS asset__id,a.kind AS asset__kind,
+            a.original_name AS asset__original_name,a.size AS asset__size,a.mime_type AS asset__mime_type,
+            l.id AS live__id,l.title AS live__title,l.description AS live__description,
+            l.starts_at AS live__starts_at,l.status AS live__status
+        FROM course_lesson_items i LEFT JOIN course_assets a ON a.id=i.asset_id
+        LEFT JOIN live_lessons l ON l.id=i.live_lesson_id
+        WHERE i.lesson_id=? ORDER BY i.position,i.id''', (row['id'],)):
+        value = {key: item[key] for key in item.keys() if '__' not in key}
         if item['kind'] == 'live' and item['live_lesson_id']:
-            live = db.execute('SELECT id,title,description,starts_at,status FROM live_lessons WHERE id=?',
-                              (item['live_lesson_id'],)).fetchone()
-            value['live'] = dict(live) if live else None
-            value['recordings'] = [dict(recording) for recording in db.execute(
-                'SELECT id,status FROM live_recordings WHERE lesson_id=? ORDER BY id',
-                (item['live_lesson_id'],))]
+            value['live'] = {key: item['live__' + key] for key in
+                             ('id', 'title', 'description', 'starts_at', 'status')} if item['live__id'] else None
+            value['recordings'] = recordings.get(item['live_lesson_id'], [])
         elif item['asset_id']:
-            asset = db.execute('SELECT id,kind,original_name,size,mime_type FROM course_assets WHERE id=?',
-                               (item['asset_id'],)).fetchone()
-            value['asset'] = dict(asset) if asset else None
+            value['asset'] = {key: item['asset__' + key] for key in
+                              ('id', 'kind', 'original_name', 'size', 'mime_type')} if item['asset__id'] else None
         items.append(value)
     return {**row, 'description_html': render_lesson_markdown(row.get('description', '')),
             'description_summary': markdown_summary(row.get('description', '')),
             'items': items, 'progress': dict(progress) if progress else {
         'position_seconds': 0, 'completed': 0}}
+
+
+def reading_outline(db, course_id, user):
+    """Return navigation and progress without loading other lessons' descriptions or assets."""
+    course = db.execute('SELECT * FROM live_courses WHERE id=?', (course_id,)).fetchone()
+    full_access = bool(course and can_access_course(db, course_id, user))
+    if not course or (not full_access and course['publication_status'] != 'published'):
+        raise HTTPException(404, '课程不存在或尚未发布')
+    sections = {row['id']: {**dict(row), 'lessons': []} for row in db.execute(
+        'SELECT id,title,position,preview_enabled FROM course_sections WHERE course_id=? ORDER BY position,id',
+        (course_id,))}
+    total = completed = 0
+    for row in db.execute('''SELECT l.id,l.section_id,l.title,l.position,l.preview_enabled,
+            COALESCE(p.completed,0) AS completed FROM course_lessons l
+        LEFT JOIN course_progress p ON p.lesson_id=l.id AND p.user_id=?
+        WHERE l.course_id=? ORDER BY l.position,l.id''', (user['id'], course_id)):
+        section = sections[row['section_id']]
+        total += 1
+        completed += bool(row['completed'])
+        section['lessons'].append({'id': row['id'], 'title': row['title'], 'position': row['position'],
+            'locked': not (full_access or section['preview_enabled'] or row['preview_enabled']),
+            'progress': {'completed': bool(row['completed'])}})
+    return {'id': course_id, 'title': course['title'], 'can_manage': manage(course, user),
+            'sections': list(sections.values()),
+            'progress_summary': {'total': total, 'completed': completed,
+                                 'percent': round(completed * 100 / total) if total else 0}}
 
 
 MARKDOWN_IMAGE_PATH = re.compile(r'/api/courses/markdown-images/([a-f0-9]{32})')
@@ -167,7 +200,7 @@ def _lesson_fold(renderer, tokens, idx, _options, _env):
     if token.nesting == -1:
         return '</details>\n'
     kind = token.info.strip()
-    title = {'code': '书中原代码', 'practice': '动手练习'}[kind]
+    title = {'code': '参考代码', 'practice': '动手练习'}[kind]
     return f'<details class="course-fold course-fold-{kind}"><summary>{title}</summary>\n'
 
 
@@ -208,13 +241,28 @@ def render_lesson_markdown(text):
     return renderer.renderer.render(tokens, renderer.options, {})
 
 
-def course_detail(db, course_id, user):
+def course_detail(db, course_id, user, *, include_content=True):
+    """Load full management data, or a directory without lesson bodies and files."""
     course = require_access(db, course_id, user)
     sections = []
-    for section in db.execute('SELECT * FROM course_sections WHERE course_id=? ORDER BY position,id', (course_id,)):
-        lessons = [lesson_view(db, dict(row), user) for row in db.execute(
-            'SELECT * FROM course_lessons WHERE section_id=? ORDER BY position,id', (section['id'],))]
-        sections.append({**dict(section), 'lessons': lessons})
+    if include_content:
+        for section in db.execute('SELECT * FROM course_sections WHERE course_id=? ORDER BY position,id', (course_id,)):
+            lessons = [lesson_view(db, dict(row), user) for row in db.execute(
+                'SELECT * FROM course_lessons WHERE section_id=? ORDER BY position,id', (section['id'],))]
+            sections.append({**dict(section), 'lessons': lessons})
+    else:
+        by_section = {row['id']: {**dict(row), 'lessons': []} for row in db.execute(
+            'SELECT * FROM course_sections WHERE course_id=? ORDER BY position,id', (course_id,))}
+        for row in db.execute('''SELECT l.id,l.title,l.description,l.position,l.section_id,l.preview_enabled,
+                COALESCE(p.completed,0) AS completed FROM course_lessons l
+            LEFT JOIN course_progress p ON p.lesson_id=l.id AND p.user_id=?
+            WHERE l.course_id=? ORDER BY l.position,l.id''', (user['id'], course_id)):
+            by_section[row['section_id']]['lessons'].append({
+                'id': row['id'], 'title': row['title'], 'position': row['position'],
+                'preview_enabled': row['preview_enabled'],
+                'description_summary': markdown_summary(row['description']),
+                'progress': {'completed': bool(row['completed'])}})
+        sections = list(by_section.values())
     host = db.execute('SELECT username FROM users WHERE id=?', (course['host_id'],)).fetchone()
     detail = {key: value for key, value in course.items() if key not in ('cover_asset_id', 'points_access_days')}
     detail.update({'host_name': host['username'],
@@ -228,7 +276,7 @@ def course_detail(db, course_id, user):
             'can_manage': manage(course, user),
             'is_self_enrolled': bool(db.execute('SELECT 1 FROM course_self_enrollments WHERE course_id=? AND user_id=?',
                                                 (course_id, user['id'])).fetchone())})
-    if detail['can_manage']:
+    if detail['can_manage'] and include_content:
         detail['member_ids'] = [row[0] for row in db.execute(
             'SELECT user_id FROM live_members WHERE course_id=?', (course_id,))]
         if course['access_mode'] == 'public':
@@ -259,35 +307,40 @@ def course_detail(db, course_id, user):
 
 
 def public_preview(db, course_id, user=None):
-    """Return published public course metadata without member or lesson resource data."""
+    """Return published course marketing metadata while locking unauthorized lessons."""
     course = db.execute('''SELECT c.id,c.title,c.description,c.access_mode,c.points_price,
         c.points_access_start_date,c.points_access_end_date,c.cover_kind,c.cover_value,c.cover_asset_id,u.username host_name
         FROM live_courses c JOIN users u ON u.id=c.host_id
-        WHERE c.id=? AND c.publication_status='published' AND (c.access_mode IN ('public','points') OR EXISTS (
-            SELECT 1 FROM course_lessons l JOIN course_sections s ON s.id=l.section_id
-            WHERE l.course_id=c.id AND l.preview_enabled=1 AND s.preview_enabled=1)) ''',
+        WHERE c.id=? AND c.publication_status='published' ''',
         (course_id,)).fetchone()
     if not course:
-        raise HTTPException(404, '公开课程不存在')
+        raise HTTPException(404, '课程不存在或尚未发布')
     sections = []
     lessons_total = 0
     content_kinds = set()
     full_access = user is not None and can_access_course(db, course_id, user)
+    lesson_rows = {}
+    for lesson in db.execute('''SELECT id,section_id,title,description,position,preview_enabled
+            FROM course_lessons WHERE course_id=? ORDER BY position,id''', (course_id,)):
+        lesson_rows.setdefault(lesson['section_id'], []).append(lesson)
+    kinds_by_lesson, live_by_lesson = {}, {}
+    for item in db.execute('''SELECT i.lesson_id,i.kind,l.starts_at,l.status FROM course_lesson_items i
+        JOIN course_lessons cl ON cl.id=i.lesson_id
+        LEFT JOIN course_assets a ON a.id=i.asset_id
+        LEFT JOIN live_lessons l ON l.id=i.live_lesson_id
+        WHERE cl.course_id=? AND ((i.kind='live' AND l.id IS NOT NULL) OR
+            (i.kind IN ('video','document') AND a.id IS NOT NULL))
+        ORDER BY i.lesson_id,i.position,i.id''', (course_id,)):
+        kinds_by_lesson.setdefault(item['lesson_id'], []).append(item['kind'])
+        if item['kind'] == 'live':
+            live_by_lesson.setdefault(item['lesson_id'], item)
     for section in db.execute('SELECT id,title,position,preview_enabled FROM course_sections WHERE course_id=? ORDER BY position,id',
                               (course_id,)):
         lessons = []
-        for lesson in db.execute('''SELECT id,title,description,position,preview_enabled FROM course_lessons
-            WHERE section_id=? ORDER BY position,id''', (section['id'],)):
-            kinds = [row['kind'] for row in db.execute('''SELECT i.kind FROM course_lesson_items i
-                LEFT JOIN course_assets a ON a.id=i.asset_id
-                LEFT JOIN live_lessons l ON l.id=i.live_lesson_id
-                WHERE i.lesson_id=? AND ((i.kind='live' AND l.id IS NOT NULL) OR
-                    (i.kind IN ('video','document') AND a.id IS NOT NULL)) ORDER BY i.position,i.id''',
-                (lesson['id'],))]
-            live_session = db.execute('''SELECT l.starts_at,l.status FROM course_lesson_items i
-                JOIN live_lessons l ON l.id=i.live_lesson_id WHERE i.lesson_id=? AND i.kind='live'
-                ORDER BY i.position LIMIT 1''', (lesson['id'],)).fetchone()
-            previewable = bool(section['preview_enabled'] and lesson['preview_enabled'])
+        for lesson in lesson_rows.get(section['id'], []):
+            kinds = kinds_by_lesson.get(lesson['id'], [])
+            live_session = live_by_lesson.get(lesson['id'])
+            previewable = bool(section['preview_enabled'] or lesson['preview_enabled'])
             readable = full_access or previewable
             description = lesson['description'] if readable else ''
             lessons.append({**dict(lesson), 'description': description,
@@ -379,6 +432,19 @@ def compact_positions(db, table, parent_column, parent_id):
     db.execute(f'UPDATE {table} SET position=position+? WHERE {parent_column}=?', (offset, parent_id))
     for position, item_id in enumerate(rows):
         db.execute(f'UPDATE {table} SET position=? WHERE id=?', (position, item_id))
+
+
+def detach_live_session(db, live_id):
+    """Unlink inactive live history in the caller's write transaction, preserving its files."""
+    session = db.execute('SELECT status FROM live_lessons WHERE id=?', (live_id,)).fetchone()
+    if not session:
+        return
+    if session['status'] == 'live':
+        raise HTTPException(409, '请先结束直播，再移除直播内容')
+    if db.execute("""SELECT 1 FROM live_recordings WHERE lesson_id=?
+        AND status NOT IN ('ready','failed','cancelled') LIMIT 1""", (live_id,)).fetchone():
+        raise HTTPException(409, '录制尚未结束或状态待确认，请确认录制完成后再移除直播内容')
+    db.execute('UPDATE live_lessons SET course_lesson_id=NULL,catalog_detached=1 WHERE id=?', (live_id,))
 
 
 def reorder_items(db, lesson_id, items):

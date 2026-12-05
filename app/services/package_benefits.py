@@ -10,10 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_v
 MODULES = {'training': 'can_training', 'coding': 'can_coding', 'interview': 'can_interview', 'exam': 'can_exam'}
 RESOURCE_PATHS = {'drive/folder': 'folder', 'docx': 'docx', 'docs': 'doc', 'doc': 'doc',
                   'sheets': 'sheet', 'base': 'bitable', 'wiki': 'wiki', 'file': 'file', 'slides': 'slides'}
-AUTO_RETRY_PREFIX = '系统自动重试中：'
-INVITATION_WAIT_SECONDS = 3600
-
-
 def resource_location(url):
     """Parse a supported Feishu resource without fetching a user-supplied URL."""
     parsed = urlsplit(url)
@@ -67,20 +63,18 @@ class Benefits(BaseModel):
 
 class FeishuRecipient(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    member_type: Literal['email', 'mobile', 'openid']
+    member_type: Literal['mobile']
     member_id: StrictStr = Field(min_length=1, max_length=254)
     name: StrictStr | None = Field(default=None, max_length=255)
-    email: StrictStr | None = Field(default=None, max_length=254)
 
     @field_validator('member_id')
     @classmethod
     def single_line(cls, value, info):
         value = value.strip()
-        patterns = {'email': r'[^\s@]+@[^\s@]+\.[^\s@]+', 'mobile': r'(?:1\d{10}|\+[1-9]\d{6,14})',
-                    'openid': r'ou_[A-Za-z0-9_-]+'}
+        patterns = {'mobile': r'(?:1\d{10}|\+[1-9]\d{6,14})'}
         pattern = patterns.get(info.data.get('member_type'), r'(?!)')
         if not re.fullmatch(pattern, value):
-            raise ValueError('请输入有效飞书邮箱或绑定手机号；非中国大陆手机号需包含 + 国际区号')
+            raise ValueError('请输入 11 位手机号或含国际区号的手机号')
         return value
 
     @field_validator('name')
@@ -92,17 +86,6 @@ class FeishuRecipient(BaseModel):
         if not value or any(ord(char) < 32 for char in value):
             raise ValueError('飞书姓名不能为空或包含控制字符')
         return value
-
-    @field_validator('email')
-    @classmethod
-    def valid_invitation_email(cls, value):
-        if value is None or not value.strip():
-            return None
-        value = value.strip()
-        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', value):
-            raise ValueError('请输入有效的飞书邮箱')
-        return value
-
 
 def initialize(db):
     for table, column, definition in (
@@ -129,6 +112,11 @@ def initialize(db):
         access_start_date TEXT, access_end_date TEXT,
         PRIMARY KEY(purchase_id,course_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS package_course_user ON package_course_grants(user_id,course_id)')
+    db.execute('''UPDATE package_benefit_grants SET status='granted',error='飞书组织邀请已发送，无需等待用户接受',
+        lease_until=0,updated=? WHERE kind='feishu' AND status='pending' AND payload LIKE '%"invited_user_id"%' ''',
+        (time.time(),))
+    db.execute('''UPDATE package_benefit_grants SET status='failed',error='旧版文档授权流程已停用；如需邀请，请在套餐明细中使用手机号重新发送组织邀请',
+        lease_until=0,updated=? WHERE kind='feishu' AND status IN ('pending','processing')''', (time.time(),))
 
 
 def validate_courses(db, benefits, actor):
@@ -154,7 +142,7 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
         return
     validate_courses(db, benefits, actor)
     if benefits['feishu_resources'] and recipient is None:
-        raise HTTPException(422, '该套餐包含飞书授权，请确认接收人的飞书邮箱或绑定手机号')
+        raise HTTPException(422, '该套餐需要发送飞书组织邀请，请填写用户的飞书手机号')
     snapshot = {**benefits, 'feishu_recipient': recipient}
     db.execute('UPDATE service_package_purchases SET benefits_snapshot=?,benefit_source_id=? WHERE id=?',
                (json.dumps(snapshot, ensure_ascii=False), purchase_id, purchase_id))
@@ -199,7 +187,7 @@ def details(db, uid, purchase_id):
 
 
 def process_purchase(purchase_id):
-    """Claim external jobs outside the network call; preserve failed jobs for explicit retry."""
+    """Send one organization invitation for all Feishu resources in a package."""
     from app.db import connect
     from app.services import feishu_permissions
     from app.config import load_config
@@ -209,115 +197,48 @@ def process_purchase(purchase_id):
         if not row:
             return
         source_id = row['benefit_source_id']
-        ids = [row['id'] for row in db.execute("SELECT id FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu'", (source_id,))]
-    for gid in ids:
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             now = time.time()
-            changed = db.execute('''UPDATE package_benefit_grants SET status='processing',attempts=attempts+1,
-                lease_until=?,updated=? WHERE id=? AND
-                (status IN ('pending','failed') OR (status='processing' AND lease_until<?))''', (now + lease, now, gid, now))
-            if not changed.rowcount:
-                continue
-            job = db.execute('SELECT payload,attempts,status FROM package_benefit_grants WHERE id=?', (gid,)).fetchone()
-            payload, attempt = json.loads(job['payload']), job['attempts']
-            if job['status'] == 'failed':
-                recipient = payload.get('recipient', {})
-                if recipient.get('invited_user_id'):
-                    recipient['invitation_sent_at'] = now
+            jobs = db.execute("SELECT id,payload,status,attempts FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu'", (source_id,)).fetchall()
+            eligible = [job for job in jobs if job['status'] in ('pending', 'failed')]
+            if not eligible:
+                return
+            for job in eligible:
+                db.execute("UPDATE package_benefit_grants SET status='processing',attempts=attempts+1,lease_until=?,updated=? WHERE id=?",
+                           (now + lease, now, job['id']))
+            payload = json.loads(eligible[0]['payload'])
+            ids = [job['id'] for job in eligible]
         error = ''
-        pending_acceptance = False
-        retry_automatically = False
-        invited_user_id = ''
         try:
-            feishu_permissions.grant(payload['resource'], payload['recipient'])
-        except feishu_permissions.PendingAcceptance as failure:
-            pending_acceptance = True
-            error = str(failure)
-            invited_user_id = failure.user_id
-            payload['recipient']['invited_user_id'] = invited_user_id
-            payload['recipient'].setdefault('invitation_sent_at', time.time())
+            invitation = feishu_permissions.invite_user(payload['recipient'])
         except feishu_permissions.TransientGrantError as failure:
-            retry_automatically = True
-            error = AUTO_RETRY_PREFIX + str(failure)
+            error = str(failure)
+            invitation = None
         except feishu_permissions.GrantError as failure:
             error = str(failure)
+            invitation = None
         except Exception:
-            # Unexpected provider failures must leave a visible, retryable job without leaking payloads.
-            error = '飞书授权处理异常，结果待核实，请检查服务端配置后重试'
+            error = '飞书组织邀请处理异常，请检查服务端配置后重试'
+            invitation = None
         with connect() as db:
-            db.execute('''UPDATE package_benefit_grants SET status=?,error=?,payload=?,lease_until=0,updated=?
-                WHERE id=? AND status='processing' AND attempts=?''',
-                ('pending' if pending_acceptance or retry_automatically else 'failed' if error else 'granted', error,
-                 json.dumps(payload, ensure_ascii=False), time.time(), gid, attempt))
-            if pending_acceptance:
-                recipient = payload.get('recipient', {})
-                for sibling in db.execute('''SELECT id,payload FROM package_benefit_grants
-                    WHERE purchase_id=? AND kind='feishu' AND status='pending' AND id<>?''',
-                    (source_id, gid)):
-                        sibling_payload = json.loads(sibling['payload'])
-                        sibling_recipient = sibling_payload.get('recipient', {})
-                        if (sibling_recipient.get('member_type') == 'mobile' and
-                            sibling_recipient.get('member_id') == recipient.get('member_id')):
-                            sibling_recipient['invited_user_id'] = invited_user_id
-                            sibling_recipient['invitation_sent_at'] = recipient.get('invitation_sent_at')
-                        db.execute('UPDATE package_benefit_grants SET payload=? WHERE id=?',
-                                   (json.dumps(sibling_payload, ensure_ascii=False), sibling['id']))
+            now = time.time()
+            for gid in ids:
+                job = db.execute('SELECT payload FROM package_benefit_grants WHERE id=?', (gid,)).fetchone()
+                job_payload = json.loads(job['payload'])
+                if invitation:
+                    job_payload['invitation_status'] = invitation['status']
+                db.execute('''UPDATE package_benefit_grants SET status=?,error=?,payload=?,lease_until=0,updated=?
+                    WHERE id=? AND status='processing' ''',
+                    ('failed' if error else 'granted', error,
+                     json.dumps(job_payload, ensure_ascii=False), now, gid))
 
 
 def process_pending_invitations(limit=50):
-    """Resume invited members, transient provider failures, and expired worker leases."""
-    from app.db import connect
-    now = time.time()
-    with connect() as db:
-        rows = db.execute('''SELECT id,purchase_id,payload,status,attempts,updated,error,lease_until
-            FROM package_benefit_grants WHERE kind='feishu' AND
-            (status='pending' OR (status='processing' AND lease_until<?)) ORDER BY updated LIMIT ?''',
-            (now, limit)).fetchall()
-        purchase_ids = []
-        for row in rows:
-            recipient = json.loads(row['payload']).get('recipient', {})
-            if recipient.get('invited_user_id'):
-                invitation_sent_at = recipient.get('invitation_sent_at', row['updated'])
-                if invitation_sent_at + INVITATION_WAIT_SECONDS <= now:
-                    db.execute('''UPDATE package_benefit_grants SET status='failed',error=?,lease_until=0,updated=?
-                        WHERE id=? AND status IN ('pending','processing') ''',
-                        ('等待用户接受飞书组织邀请已超过一小时；用户接受后可手动重试授权', now, row['id']))
-                    continue
-                if row['status'] == 'processing':
-                    purchase_ids.append(row['purchase_id'])
-                    continue
-                purchase_ids.append(row['purchase_id'])
-                continue
-            if row['status'] == 'processing':
-                purchase_ids.append(row['purchase_id'])
-                continue
-            if not row['error'].startswith(AUTO_RETRY_PREFIX):
-                purchase_ids.append(row['purchase_id'])
-                continue
-            delay = min(60 * (2 ** min(max(row['attempts'] - 1, 0), 6)), 3600)
-            if row['updated'] + delay <= now:
-                purchase_ids.append(row['purchase_id'])
-        purchase_ids = list(dict.fromkeys(purchase_ids))
-    for purchase_id in purchase_ids:
-        process_purchase(purchase_id)
+    """Keep the old maintenance hook inert; invitations are never polled after sending."""
+    return 0
 
 
 def requeue_oauth_failed_grants():
-    """Resume grants blocked by the prior authorization identity after OAuth reconnects."""
-    from app.db import connect
-    prefixes = (
-        '飞书资料管理账号授权已失效', '飞书未接受授权或续期请求',
-        '飞书授权未包含文档协作者和离线访问权限', '飞书授权设置已变化',
-        '授权期间配置或登录状态已变化', '调用身份无权管理该资源', '调用身份缺少分享权限',
-    )
-    with connect() as db:
-        db.execute('BEGIN IMMEDIATE')
-        rows = db.execute("SELECT id,error FROM package_benefit_grants WHERE kind='feishu' AND status='failed'").fetchall()
-        ids = [row['id'] for row in rows if row['error'].startswith(prefixes)]
-        if ids:
-            marks = ','.join('?' for _ in ids)
-            db.execute(f'''UPDATE package_benefit_grants SET status='pending',
-                error='系统检测到飞书授权身份已更新，正在自动重试',lease_until=0,updated=?
-                WHERE id IN ({marks})''', (time.time(), *ids))
-    return len(ids)
+    """Keep the OAuth callback compatible; organization invitations do not use user tokens."""
+    return 0

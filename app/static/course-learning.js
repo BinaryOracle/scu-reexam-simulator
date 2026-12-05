@@ -1,14 +1,25 @@
+import {mountReplayPlayback} from './replay-player.js?v=20261204-replay-v2';
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,run,confirmAction} from './ui.js?v=20261114-ui-v17';
-import {modal,field,input,textArea,uploadFile} from './live-ui.js?v=1';
+import {previewWindow} from './preview-window.mjs?v=20261205-workbook-pinch-v2';
+import {mountDocumentPages} from './course-document-pages.mjs?v=20261205-workbook-pinch-v2';
+import {mountWorkbookPreview} from './course-workbook.mjs?v=20261205-workbook-pinch-v2';
+import {modal,field,input,textArea,uploadFile} from './live-ui.js?v=2';
 import {renderProblemMath} from './problem-content.js?v=20261121-question-images-v1';
-import {mountCourseReader,exitCourseReaderFullscreen} from './course-reader.mjs?v=20261121-reader-v3';
+import {mountMarkdownOutline} from './course-outline.mjs?v=20261205-outline-folding-v1';
+import {runBoundedCourseLoads,mountDeferredCourseMedia,mountLazyCourseImages} from './course-media-queue.mjs?v=20261205-gesture-preview-v1';
+import {mountCourseReader,exitCourseReaderFullscreen} from './course-reader.mjs?v=20261202-inline-edit-v1';
 import {courseCatalogScope} from './live-model.mjs?v=20261121-markdown-v1';
 import {mountMarkdownWorkspace} from './course-markdown-workspace.js?v=20261121-v1';
 import {closeCourseMenusOutsideClick} from './course-menu.mjs?v=20261122-course-controls-v1';
+import {filterRosterUsers,toggleFilteredRosterSelection} from './roster-selection.mjs?v=20261205-roster-search-toggle-v2';
 
 let goTo=()=>{},generation=0,courseCompletionCleanup=()=>{},courseReaderCleanup=()=>{},markdownCleanup=()=>{};
 const courseProgressFlushers=new Set();
+const replayCleanups=new Set();
+function clearReplayPlayers(){for(const dispose of replayCleanups)dispose();replayCleanups.clear();}
+const courseImageCleanups=new Set();
+function clearCourseImages(){for(const dispose of courseImageCleanups)dispose();courseImageCleanups.clear();}
 const orderSaves=new WeakMap();
 const root=()=>document.getElementById('liveContent');
 document.addEventListener('click',event=>closeCourseMenusOutsideClick(event,[...root().querySelectorAll('details.course-menu-popover[open]')]));
@@ -34,22 +45,25 @@ function pageTitle(title,description=''){
 function renderMarkdownInto(node,html){
   const template=el('template');template.innerHTML=html||'';
   const images=[...template.content.querySelectorAll('img')].map(image=>{
-    const path=image.getAttribute('src');image.removeAttribute('src');
+    const path=image.getAttribute('src');image.removeAttribute('src');image.classList.add('course-image-pending');
     return {image,path};
   });
   node.replaceChildren(template.content);
-  for(const {image,path} of images){
+  const paths=new Map(images.map(({image,path})=>[image,path]));
+  const disposeImages=mountLazyCourseImages(images.map(({image})=>image),async(image,signal)=>{
+    const path=paths.get(image);
     const unavailable=()=>image.replaceWith(el('span',image.alt?'图片无法加载：'+image.alt: '图片无法加载','course-image-unavailable'));
-    if(!/^\/api\/courses\/markdown-images\/[a-f0-9]{32}$/.test(path||'')){unavailable();continue;}
+    if(!/^\/api\/courses\/markdown-images\/[a-f0-9]{32}$/.test(path||'')){unavailable();return;}
     image.decoding='async';
-    fetch(path,{headers:{Authorization:`Bearer ${state.token}`}}).then(response=>{
-      if(!response.ok)throw new Error('图片暂时不可用');return response.blob();
-    }).then(blob=>{
-      if(!node.contains(image))return;
+    try{
+      const response=await fetch(path,{headers:{Authorization:`Bearer ${state.token}`},signal});
+      if(!response.ok)throw new Error('图片暂时不可用');const blob=await response.blob();
+      if(signal.aborted||!node.contains(image))return;
       const url=URL.createObjectURL(blob);image.src=url;
-      return image.decode().catch(unavailable).finally(()=>URL.revokeObjectURL(url));
-    }).catch(unavailable);
-  }
+      try{await image.decode();image.classList.remove('course-image-pending');}finally{URL.revokeObjectURL(url);}
+    }catch(error){if(!signal.aborted)unavailable();}
+  });
+  courseImageCleanups.add(disposeImages);
   void renderProblemMath(node);
 }
 function wireDragReorder(container,selector,endpoint,courseId,editor=true){
@@ -131,6 +145,34 @@ function courseModal(title,description='',wide=false){
   const context=modal(title,description);context.dialog.classList.add('course-admin-dialog');
   if(wide)context.dialog.classList.add('course-admin-dialog-wide');
   return context;
+}
+function formatUploadSize(bytes){
+  if(bytes<1024*1024)return `${Math.max(1,Math.round(bytes/1024))} KB`;
+  return `${(bytes/1024/1024).toFixed(1)} MB`;
+}
+function videoUploadProgress(file){
+  const {dialog,body,footer}=courseModal('上传录播视频','视频文件较大，上传期间请保持页面打开。');
+  dialog.classList.add('course-video-upload-dialog');
+  const filename=el('strong',file.name,'course-video-upload-filename');
+  const progress=el('progress','','course-video-upload-progress');progress.max=100;progress.value=0;
+  progress.setAttribute('aria-label','课程视频上传进度');
+  const status=el('p',`正在准备上传 · 0% · 0 KB / ${formatUploadSize(file.size)}`,'course-video-upload-status');
+  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  body.append(filename,progress,status);
+  const dismissals=[...dialog.querySelectorAll('.dialog-header .icon-button'),...footer.querySelectorAll('button')];
+  const setDismissDisabled=disabled=>dismissals.forEach(control=>{control.disabled=disabled;});
+  const preventDismiss=event=>event.preventDefault();
+  dialog.addEventListener('cancel',preventDismiss);
+  return {
+    dialog,progress,status,
+    update(percent){
+      progress.value=percent;
+      status.textContent=`正在上传 ${percent}% · ${formatUploadSize(Math.round(file.size*percent/100))} / ${formatUploadSize(file.size)}`;
+    },
+    complete(){progress.value=100;status.textContent='上传完成，正在保存课时内容…';setDismissDisabled(false);dialog.close();},
+    fail(){status.textContent='上传失败，可关闭此窗口后重试。';status.classList.add('is-error');setDismissDisabled(false);dialog.removeEventListener('cancel',preventDismiss);},
+    lock(){setDismissDisabled(true);},
+  };
 }
 function markdownEditor(label,value,{imagePath,rows=10,maxLength,hint='',empty='没有可预览的内容。'}={}){
   const container=el('section','','course-editor-markdown');const editor=textArea(value);
@@ -216,9 +258,13 @@ function statusText(course){
 function allLessons(course){return (course.sections||[]).flatMap(section=>section.lessons||[]);}
 function setBusy(node,value){node.setAttribute('aria-busy',String(value));}
 export function configureCourseLearning(navigate){goTo=navigate;}
-export function clearCourseLearning(){generation++;markdownCleanup();markdownCleanup=()=>{};exitCourseReaderFullscreen();courseReaderCleanup();courseReaderCleanup=()=>{};courseCompletionCleanup();courseCompletionCleanup=()=>{};document.body.classList.remove('course-center-active');void flushCourseProgress();}
+function closeCoursePreviews(){document.querySelectorAll('dialog.course-document-preview-dialog[open]').forEach(dialog=>dialog.close());}
+export function clearCourseLearning(){closeCoursePreviews();clearReplayPlayers();clearCourseImages();generation++;markdownCleanup();markdownCleanup=()=>{};exitCourseReaderFullscreen();courseReaderCleanup();courseReaderCleanup=()=>{};courseCompletionCleanup();courseCompletionCleanup=()=>{};document.body.classList.remove('course-center-active');void flushCourseProgress();}
 
 export async function renderCoursePage(view){
+  closeCoursePreviews();
+  clearReplayPlayers();
+  clearCourseImages();
   markdownCleanup();markdownCleanup=()=>{};
   const turn=++generation;courseReaderCleanup({preserveFullscreen:view.kind==='study'});courseReaderCleanup=()=>{};if(view.kind!=='study')exitCourseReaderFullscreen();courseCompletionCleanup();courseCompletionCleanup=()=>{};if(view.kind==='study')window.scrollTo(0,0);document.body.classList.add('course-center-active');const target=root();target.querySelectorAll('video').forEach(player=>player.pause());setBusy(target,true);target.replaceChildren(el('p','正在准备课程…','live-loading'));
   try{
@@ -271,7 +317,7 @@ async function renderCatalog(turn,initialScope){
   const grid=el('div','','course-card-grid');const pagination=el('nav','','course-pagination');pagination.setAttribute('aria-label','课程分页');
   const paint=()=>{
     if(turn!==generation)return;grid.replaceChildren();pagination.replaceChildren();const query=search.value.trim().toLocaleLowerCase();const filtered=data.filter(course=>[course.title,course.description,course.host_name].some(value=>(value||'').toLocaleLowerCase().includes(query))&&(initialScope!=='managed'||statusFilter.value==='all'||course.publication_status===statusFilter.value));const pageCount=Math.ceil(filtered.length/pageSize);pageIndex=Math.min(pageIndex,Math.max(0,pageCount-1));const start=pageIndex*pageSize;count.textContent=filtered.length?`${start+1}–${Math.min(start+pageSize,filtered.length)} / ${filtered.length} 门课程`:'0 门课程';
-    if(!filtered.length){const empty=el('section','','course-empty');const noMatches=Boolean(data.length);const removed=libraryFilter?.value==='removed';empty.append(el('h2',noMatches?'没有符合条件的课程':initialScope==='public'?'暂时没有公开课程':initialScope==='managed'?'还没有课程':removed?'没有已移除的课程':'还没有加入课程'),el('p',noMatches?'可以更换关键词，或清除筛选条件查看全部课程。':initialScope==='public'?'公开课程可直接阅读，加入后会显示在“我的课程”。':initialScope==='managed'?'先创建课程，再逐步添加课时。':removed?'从我的课程移除后，会显示在这里，学习进度始终保留。':'去课程广场挑选一门课程，加入后就能开始学习。'));
+    if(!filtered.length){const empty=el('section','','course-empty');const noMatches=Boolean(data.length);const removed=libraryFilter?.value==='removed';empty.append(el('h2',noMatches?'没有符合条件的课程':initialScope==='public'?'暂时没有已发布课程':initialScope==='managed'?'还没有课程':removed?'没有已移除的课程':'还没有加入课程'),el('p',noMatches?'可以更换关键词，或清除筛选条件查看全部课程。':initialScope==='public'?'课程发布后会展示在这里，可查看介绍、目录和开放的试听内容。':initialScope==='managed'?'先创建课程，再逐步添加课时。':removed?'从我的课程移除后，会显示在这里，学习进度始终保留。':'去课程广场挑选一门课程，加入后就能开始学习。'));
       if(noMatches)empty.append(button('清除搜索',()=>{search.value='';if(statusFilter)statusFilter.value='all';pageIndex=0;paint();},'button secondary'));
       else if(initialScope==='mine'&&!removed)empty.append(button('前往课程广场',()=>route('/plaza'),'button primary'));
       else if(initialScope==='managed')empty.append(button('创建课程',()=>route('/editor/new/info'),'button primary'));
@@ -355,7 +401,7 @@ async function renderPreview(id,turn){
   const back=button('← 返回课程广场',()=>route('/plaza'),'text-button course-back');const header=el('header','','course-preview-header');const media=el('aside','','course-preview-sidebar');media.append(courseCover(course,'course-cover course-preview-cover'));if(course.is_enrolled&&course.progress_summary?.total)media.append(courseProgressPanel(course.progress_summary));header.append(media);const copy=pageTitle(course.title);copy.append(markdownContent(course.description_html,'course-markdown-content course-description-rendered'));header.append(copy);
   const today=localDateString();const dateRange=accessDateRange(course);const windowOpen=!!course.points_access_start_date&&!!course.points_access_end_date&&today>=course.points_access_start_date&&today<=course.points_access_end_date;
   const facts=el('div','','course-preview-facts');if(hostName(course))facts.append(el('span',`主讲 · ${hostName(course)}`));facts.append(el('span',`${course.sections.length} 章 · ${course.lesson_count} 课时`));if(course.access_mode==='points')facts.append(el('span',`课程价格 · ${course.points_price} 积分`),el('span',`访问期限 · ${dateRange}`),el('span',`我的积分 · ${course.points_balance}`));
-  const actions=el('div','','course-preview-actions');if(!course.is_enrolled&&course.can_manage)actions.append(button('管理课程',()=>route(`/editor/${course.id}/content`),'button secondary'));else if(!course.is_enrolled&&course.access_mode==='public'){actions.append(el('span','公开课程可直接阅读，加入后会显示在“我的课程”。','course-muted'),button('加入我的课程',async()=>{await api(`/courses/${course.id}/enroll`,{method:'POST'});notify('课程已加入我的课程');await renderCoursePage({kind:'preview',id:course.id});},'button primary'));}else if(!course.is_enrolled&&course.access_mode==='points'){const buy=button(windowOpen?`使用 ${course.points_price} 积分购买`:`${dateRange} 开放购买`,async()=>{if(course.points_balance<course.points_price){notify('积分不足，无法购买该课程','error');return;}if(!await confirmAction(`购买“${course.title}”将扣除 ${course.points_price} 积分。可访问期限：${dateRange}（含首尾日期）。`,{title:'确认购买课程',confirmText:'确认购买'}))return;await api(`/courses/${course.id}/purchase`,{method:'POST',body:json({expected_points_price:course.points_price})});notify(`课程购买成功，可访问期限：${dateRange}`);await renderCoursePage({kind:'preview',id:course.id});},'button primary');buy.disabled=!windowOpen;actions.append(buy);}else if(!course.is_enrolled&&course.access_mode==='roster')actions.append(el('span','部分小节可预览，其余内容由课程管理员指定开放。','course-muted'));
+  const actions=el('div','','course-preview-actions');if(!course.is_enrolled&&course.can_manage)actions.append(button('管理课程',()=>route(`/editor/${course.id}/content`),'button secondary'));else if(!course.is_enrolled&&course.access_mode==='public'){actions.append(el('span','公开课程可直接阅读，加入后会显示在“我的课程”。','course-muted'),button('加入我的课程',async()=>{await api(`/courses/${course.id}/enroll`,{method:'POST'});notify('课程已加入我的课程');await renderCoursePage({kind:'preview',id:course.id});},'button primary'));}else if(!course.is_enrolled&&course.access_mode==='points'){const buy=button(windowOpen?`使用 ${course.points_price} 积分购买`:`${dateRange} 开放购买`,async()=>{if(course.points_balance<course.points_price){notify('积分不足，无法购买该课程','error');return;}if(!await confirmAction(`购买“${course.title}”将扣除 ${course.points_price} 积分。可访问期限：${dateRange}（含首尾日期）。`,{title:'确认购买课程',confirmText:'确认购买'}))return;await api(`/courses/${course.id}/purchase`,{method:'POST',body:json({expected_points_price:course.points_price})});notify(`课程购买成功，可访问期限：${dateRange}`);await renderCoursePage({kind:'preview',id:course.id});},'button primary');buy.disabled=!windowOpen;actions.append(buy);}else if(!course.is_enrolled&&course.access_mode==='roster')actions.append(el('span',course.sections.some(section=>section.lessons.some(lesson=>lesson.can_preview))?'开放的小节可试听，完整课程需管理员授权。':'本课程仅对指定学员开放，请联系管理员获取学习权限。','course-muted'));
   if(course.is_enrolled&&course.is_removed_from_library)actions.append(libraryAction(course,()=>renderCoursePage({kind:'preview',id:course.id}),'button secondary'));
   header.append(facts);if(actions.childElementCount)media.append(actions);
   const outline=learnerCourseOutline(course,async lesson=>{
@@ -374,8 +420,8 @@ function deleteCourseAction(course){
 
 async function renderEditor(courseId,step,turn){
   if(!courseId){renderEditorInfo(null,null);return;}
-  const course=await api(`/courses/${courseId}`);if(turn!==generation)return;
   if(step==='content'){await renderCourse(courseId,turn,true);return;}
+  const course=await api(`/courses/${courseId}`);if(turn!==generation)return;
   const target=root();if(step==='info'){renderEditorInfo(courseId,course,target);return;}target.replaceChildren();const shell=el('div','','course-editor-shell');const back=button('← 返回课程管理',()=>route('/manage'),'text-button course-back');const header=el('header','','course-editor-header');header.append(pageTitle(course.title,'设置学员和发布状态。'),editorStepNavigation(courseId,'publish'));
   shell.append(back,header);await renderEditorPublish(course,turn,shell);if(turn===generation)target.append(shell);
 }
@@ -447,10 +493,26 @@ function renderEditorInfo(courseId,course,target=root()){
 async function renderEditorPublish(course,turn,target){
   const issues=course.publish_issues||[];const hasLive=allLessons(course).some(lesson=>lesson.items.some(item=>item.kind==='live'));const accessHelp={public:'公开课程可直接阅读。',roster:'仅分配的成员可学习，预览范围由章节和小节设置决定。',points:`用户可在 ${accessDateRange(course)} 期间访问，预览范围由章节和小节设置决定。`};const accessLabel={public:'公开阅读',roster:'指定成员加入',points:`积分购买 · ${course.points_price} 积分 · ${accessDateRange(course)}`};const panel=el('section','','course-editor-panel');panel.append(el('h2','学员与发布'),el('p',`${accessHelp[course.access_mode]}${hasLive?' 如果包含直播课时，需要指定主持人。':''}`,'course-muted'));
   const access=el('div','','course-editor-setting');access.append(el('span','访问方式','course-editor-setting-label'),el('strong',accessLabel[course.access_mode]));panel.append(access);
-  let people=[];if(hasLive||course.access_mode==='roster'){try{const result=await api('/live/people');people=Array.isArray(result)?result:result.items||[];}catch(error){if(turn!==generation)return;const actions=el('div','','course-editor-actions');actions.append(button('重试加载',()=>renderCoursePage({kind:'editor',id:course.id,step:'publish'}),'button secondary'),deleteCourseAction(course));target.append(panel,el('p',`暂时无法读取学员和主持人列表：${error.message}`,'course-error-text'),actions);return;}}
+  let people=[],packages=[];if(hasLive||course.access_mode==='roster'){try{const [result,catalog]=await Promise.all([api('/live/people'),course.access_mode==='roster'?api('/admin/service-packages'):Promise.resolve([])]);people=Array.isArray(result)?result:result.items||[];packages=catalog;}catch(error){if(turn!==generation)return;const actions=el('div','','course-editor-actions');actions.append(button('重试加载',()=>renderCoursePage({kind:'editor',id:course.id,step:'publish'}),'button secondary'),deleteCourseAction(course));target.append(panel,el('p',`暂时无法读取学员和主持人列表：${error.message}`,'course-error-text'),actions);return;}}
   if(turn!==generation)return;
   if(hasLive){const host=el('select');for(const person of people){const option=el('option',person.username);option.value=person.id;host.append(option);}if(!people.some(person=>person.id===course.host_id)){const current=el('option',course.host_name||'当前主持人');current.value=course.host_id;host.append(current);}host.value=String(course.host_id);panel.append(field('课程主持人',host,'主持人可在直播课时中管理课堂。'));}
-  const chosen=new Set(course.member_ids||[]);if(course.access_mode==='roster'){const roster=el('div','','course-roster');roster.append(el('strong','分配学员'));const list=el('div','','course-roster-list');people.filter(person=>person.id!==state.user.id).forEach(person=>{const label=el('label','','course-roster-person');const check=el('input');check.type='checkbox';check.checked=chosen.has(person.id);check.addEventListener('change',()=>check.checked?chosen.add(person.id):chosen.delete(person.id));label.append(check,el('span',person.username));list.append(label);});roster.append(list);panel.append(roster);}
+  const chosen=new Set(course.member_ids||[]);if(course.access_mode==='roster'){
+    const roster=el('div','','course-roster');roster.append(el('strong','分配学员'));
+    const packageTools=el('div','','course-roster-package-tools');
+    const packageSelect=el('select','','course-roster-package-select');packageSelect.setAttribute('aria-label','按套餐服务筛选课程学员');
+    const allOption=el('option','所有学员');allOption.value='';packageSelect.append(allOption);
+    for(const item of packages){const count=people.filter(person=>person.package_ids?.includes(item.id)&&person.id!==state.user.id).length;const option=el('option',`${item.name}${item.enabled?'':'（已下架）'} · ${count} 人`);option.value=String(item.id);packageSelect.append(option);}
+    const packageSearch=el('input','','course-roster-search');packageSearch.type='search';packageSearch.placeholder='搜索用户名、邮箱、飞书或微信手机号';packageSearch.setAttribute('aria-label','按用户名、邮箱、飞书手机号或微信手机号搜索课程学员');
+    const filteredPeople=()=>filterRosterUsers(people.filter(person=>person.id!==state.user.id&&(!packageSelect.value||person.package_ids?.includes(Number(packageSelect.value)))),packageSearch.value);
+    const choosePackage=button('选择筛选结果',()=>{toggleFilteredRosterSelection(chosen,filteredPeople());drawRoster();},'button secondary');
+    packageSelect.addEventListener('change',drawRoster);
+    packageSearch.addEventListener('input',drawRoster);
+    packageTools.append(packageSelect,packageSearch,choosePackage);
+    const rosterSummary=el('p','按套餐或用户名筛选，再批量分配；也可以继续逐个勾选。','course-muted');
+    const list=el('div','','course-roster-list');
+    function drawRoster(){const matches=filteredPeople();choosePackage.textContent=matches.length&&matches.every(person=>chosen.has(person.id))?'取消选择筛选结果':'选择筛选结果';list.replaceChildren();for(const person of matches){const label=el('label','','course-roster-person');const check=el('input');check.type='checkbox';check.checked=chosen.has(person.id);check.addEventListener('change',()=>{if(check.checked)chosen.add(person.id);else chosen.delete(person.id);drawRoster();});const details=[person.email,person.feishu_mobile?`飞书 ${person.feishu_mobile}`:'',person.wechat_contact?`微信 ${person.wechat_contact}`:''].filter(Boolean);const identity=el('span','','course-roster-person-copy');identity.append(el('strong',person.username));if(details.length)identity.append(el('small',details.join(' · ')));label.append(check,identity);list.append(label);}if(!list.childElementCount)list.append(el('span',packageSelect.value?'该套餐暂无匹配用户':'暂无匹配用户','course-muted'));}
+    drawRoster();roster.append(packageTools,rosterSummary,list);panel.append(roster);
+  }
   const summary=course.enrollment_summary||{students:[]};const participation=el('section','','course-enrollment-summary');const participationHeading=el('div','','course-enrollment-summary-heading');participationHeading.append(el('strong','课程参与情况'));let countText='';if(course.access_mode==='public')countText=`已加入 ${summary.joined_count||0} 人`;else if(course.access_mode==='roster')countText=`已加入学习 ${summary.joined_count||0} / ${summary.assigned_count||0} 人`;else countText=`已购买 ${summary.purchased_count||0} 人`;participationHeading.append(el('span',countText,'course-chip'));participation.append(participationHeading);const studentList=el('div','','course-enrollment-students');if(summary.students?.length){summary.students.forEach(student=>{let detail='';if(course.access_mode==='roster')detail=student.started?'已开始学习':'尚未开始';else if(course.access_mode==='points')detail=`${student.source||'积分购买'} · `+(student.access_start_date?`访问 ${displayDate(student.access_start_date)} 至 ${student.access_end_date==='9999-12-31'?'长期有效':displayDate(student.access_end_date)}`:student.access_expires_at?`历史权限至 ${new Date(student.access_expires_at*1000).toLocaleDateString()}`:'长期权限');studentList.append(el('span',detail?`${student.username} · ${detail}`:student.username,'course-enrollment-student'));});}else studentList.append(el('span','暂无学员记录','course-muted'));participation.append(studentList);panel.append(participation);
   const readiness=el('aside','','course-publish-readiness');const heading=el('div','','course-readiness-heading');heading.append(el('span',issues.length?'发布准备':'发布条件','eyebrow'),el('strong',issues.length?`${issues.length} 项待完成`:'已满足发布条件'));readiness.append(heading);if(issues.length){const items=el('ul','','course-readiness-list');issues.forEach(issue=>items.append(el('li',issue)));readiness.append(items);}else readiness.append(el('p','每个课时都已有可访问内容，可以发布课程。','course-muted'));panel.append(readiness);
   const host=panel.querySelector('select');
@@ -462,7 +524,7 @@ async function renderEditorPublish(course,turn,target){
 }
 
 async function renderCourse(id,turn,editor=false){
-  const course=await api(`/courses/${id}`);if(turn!==generation)return;const target=root();target.replaceChildren();
+  const course=await api(`/courses/${id}${editor?'':'?include_content=false'}`);if(turn!==generation)return;const target=root();target.replaceChildren();
   const back=button(editor?'← 返回课程管理':'← 返回课程',()=>route(editor?'/manage':''),'text-button course-back');const header=el('header','','course-detail-header');if(editor)header.classList.add('course-management-header');const cover=courseCover(course,'course-cover course-detail-cover');if(editor)header.append(cover);else{const media=el('aside','','course-detail-sidebar');media.append(cover);if(!course.can_manage&&course.progress_summary?.total)media.append(courseProgressPanel(course.progress_summary));header.append(media);}const courseCopy=pageTitle(course.title);if(editor)courseCopy.append(el('p','整理课程章节、课时和教学内容。'));else courseCopy.append(markdownContent(course.description_html,'course-markdown-content course-description-rendered'));header.append(courseCopy);
   const actions=el('div','','course-header-actions');if(course.can_manage){if(editor)actions.append(editorStepNavigation(course.id,'content'));else actions.append(button('编辑课程',()=>route(`/editor/${course.id}/info`),'button secondary'));}
   if(!editor&&course.is_enrolled)actions.append(libraryAction(course,()=>course.is_removed_from_library?renderCoursePage({kind:'course',id}):route('')));
@@ -511,8 +573,10 @@ async function renderCourse(id,turn,editor=false){
 }
 
 function scheduleLive(lesson,editor=false){
-  const {dialog,body,footer}=modal('安排直播','这场直播会加入当前课时。');const starts=input('','datetime-local');body.append(field('开课时间',starts));
-  footer.append(button('安排直播',async()=>{if(!starts.value)throw new Error('请选择开课时间');await api(`/courses/lessons/${lesson.id}/live`,{method:'POST',body:json({starts_at:new Date(starts.value).getTime()/1000})});dialog.close();notify('直播已加入课时');await refreshManagedCourse(lesson.course_id,editor);},'button primary'));
+  const {dialog,body,footer}=modal('安排直播','同一课时可以安排多场直播，每场直播的时间、互动与回放独立管理。');
+  const title=input(lesson.title);title.required=true;title.maxLength=100;
+  const starts=input('','datetime-local');starts.required=true;body.append(field('直播名称',title),field('开课时间',starts));
+  footer.append(button('安排直播',async()=>{if(!title.value.trim())throw new Error('请填写直播名称');if(!starts.value)throw new Error('请选择开课时间');await api(`/courses/lessons/${lesson.id}/live`,{method:'POST',body:json({title:title.value.trim(),starts_at:new Date(starts.value).getTime()/1000})});dialog.close();notify('直播已加入课时');await refreshManagedCourse(lesson.course_id,editor);},'button primary'));
 }
 
 function addSection(course,editor=false){
@@ -521,7 +585,7 @@ function addSection(course,editor=false){
 }
 
 function editSection(course,section,editor=false){
-  const {dialog,body,footer}=modal('编辑章节');dialog.classList.add('course-settings-dialog');const title=input(section.title);title.required=true;const preview=input('','checkbox');preview.checked=Boolean(section.preview_enabled);const previewField=field('允许本章预览',preview,'关闭后，本章内所有小节都不能在购买或加入前预览。');previewField.classList.add('course-preview-toggle');body.append(field('章节名称',title),previewField);
+  const {dialog,body,footer}=modal('编辑章节');dialog.classList.add('course-settings-dialog');const title=input(section.title);title.required=true;const preview=input('','checkbox');preview.checked=Boolean(section.preview_enabled);const previewField=field('允许本章预览',preview,'开启后，本章所有小节均可预览；关闭后，仍可单独开放小节预览。');previewField.classList.add('course-preview-toggle');body.append(field('章节名称',title),previewField);
   footer.append(button('保存章节',async()=>{if(!title.value.trim())throw new Error('请填写章节名称');await api(`/courses/sections/${section.id}`,{method:'PATCH',body:json({title:title.value.trim(),position:section.position,preview_enabled:preview.checked})});dialog.close();await refreshManagedCourse(course.id,editor);},'button primary'));
 }
 
@@ -537,7 +601,7 @@ function addLesson(course,section,editor=false){
 }
 
 function addLessonContent(course,lesson,editor=false){
-  const {dialog,body}=courseModal('添加课时内容',`为“${lesson.title}”选择一种内容。可以重复添加，让一节课包含视频和资料，也可以安排直播。`);
+  const {dialog,body}=courseModal('添加课时内容',`为“${lesson.title}”添加内容。视频、资料、Markdown 正文和直播均可多次添加，每场直播独立安排。`);
   dialog.classList.add('course-content-dialog');
   const choices=el('div','','course-content-choices');
   const choose=(label,action)=>{const control=button(label,()=>{dialog.close();return action();},'button secondary');choices.append(control);};
@@ -582,9 +646,9 @@ async function renderMarkdownWorkspace(lessonId,assetId,turn){
   });
 }
 
-function editLesson(course,lesson,editor=false){
-  const {dialog,body,footer}=modal('编辑课时');dialog.classList.add('course-settings-dialog');const title=input(lesson.title);title.required=true;const preview=input('','checkbox');preview.checked=Boolean(lesson.preview_enabled);const previewField=field('允许预览本小节',preview,'还需要同时开启所属章节的预览开关。');previewField.classList.add('course-preview-toggle');const description=markdownEditor('课时说明 · Markdown',lesson.description||'',{imagePath:`/courses/lessons/${lesson.id}/markdown-images`,rows:10,hint:'可写简短说明，也支持直接粘贴图片。'});body.append(field('课时名称',title),previewField,description.container);
-  const save=button('保存课时',async()=>{if(!title.value.trim())throw new Error('请填写课时名称');await api(`/courses/lessons/${lesson.id}`,{method:'PATCH',body:json({title:title.value.trim(),description:description.editor.value.trim(),position:lesson.position,preview_enabled:preview.checked})});dialog.close();await refreshManagedCourse(course.id,editor);},'button primary');description.bindSave(save);footer.append(save);
+function editLesson(course,lesson,editor=false,onSaved=null){
+  const {dialog,body,footer}=modal('编辑课时');dialog.classList.add('course-settings-dialog');const title=input(lesson.title);title.required=true;const preview=input('','checkbox');preview.checked=Boolean(lesson.preview_enabled);const previewField=field('允许预览本小节',preview,'开启后本小节可独立预览，无需开启整章预览；整章已开放时，本小节也可预览。');previewField.classList.add('course-preview-toggle');const description=markdownEditor('课时说明 · Markdown',lesson.description||'',{imagePath:`/courses/lessons/${lesson.id}/markdown-images`,rows:10,hint:'可写简短说明，也支持直接粘贴图片。'});body.append(field('课时名称',title),previewField,description.container);
+  const save=button('保存课时',async()=>{if(!title.value.trim())throw new Error('请填写课时名称');await api(`/courses/lessons/${lesson.id}`,{method:'PATCH',body:json({title:title.value.trim(),description:description.editor.value.trim(),position:lesson.position,preview_enabled:preview.checked})});dialog.close();if(onSaved)await onSaved();else await refreshManagedCourse(course.id,editor);},'button primary');description.bindSave(save);footer.append(save);
 }
 
 async function moveItem(course,lesson,index,direction,editor=false){
@@ -599,8 +663,8 @@ async function removeAsset(course,asset,editor=false){
 }
 
 function pickAsset(lessonId,kind,courseId,editor=false){
-  const picker=el('input');picker.type='file';picker.accept=kind==='video'?'.mp4,.webm':kind==='markdown'?'.md':'.pdf,.txt,.md,.docx,.pptx,.xlsx,.png,.jpg,.jpeg';picker.hidden=true;document.body.append(picker);
-  picker.addEventListener('change',()=>{const file=picker.files?.[0];if(!file){picker.remove();return;}void run(async()=>{try{await uploadFile(`/courses/lessons/${lessonId}/assets?kind=${kind==='markdown'?'document':kind}`,file);notify(kind==='video'?'视频已加入课时':'资料已加入课时');await refreshManagedCourse(courseId,editor);}finally{picker.remove();}});});picker.click();
+  const picker=el('input');picker.type='file';picker.accept=kind==='video'?'.mp4,.webm':kind==='markdown'?'.md':'.pdf,.txt,.md,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg';picker.hidden=true;document.body.append(picker);
+  picker.addEventListener('change',()=>{const file=picker.files?.[0];if(!file){picker.remove();return;}const progress=kind==='video'?videoUploadProgress(file):null;progress?.lock();void run(async()=>{try{try{await uploadFile(`/courses/lessons/${lessonId}/assets?kind=${kind==='markdown'?'document':kind}`,file,percent=>progress?.update(percent));}catch(error){progress?.fail();throw error;}if(progress)progress.complete();notify(kind==='video'?'视频已加入课时':'资料已加入课时');await refreshManagedCourse(courseId,editor);}finally{picker.remove();}});});picker.click();
 }
 
 async function privateAsset(asset){
@@ -608,8 +672,48 @@ async function privateAsset(asset){
   if(!response.ok)throw new Error('资料读取失败，请刷新课程后重试');
   return URL.createObjectURL(await response.blob());
 }
-async function videoUrl(asset){const result=await api(`/courses/assets/${asset.id}/playback`,{method:'POST'});return result.url;}
-function markdownAsset(asset){return fetch(`/api/courses/assets/${asset.id}/markdown`,{headers:{Authorization:`Bearer ${state.token}`}});}
+async function previewAsset(asset){
+  const {dialog,body}=previewWindow('课程资料预览',asset.original_name);
+  dialog.classList.add('course-document-preview-dialog');
+  const frame=el('iframe','','course-document-preview');frame.title=`预览：${asset.original_name}`;
+  frame.setAttribute('referrerpolicy','no-referrer');
+  const pageStack=el('div','','course-document-preview-pages');pageStack.hidden=true;
+  const loading=el('div','','course-preview-loading');loading.setAttribute('role','status');loading.setAttribute('aria-live','polite');
+  body.append(frame,pageStack,loading);
+  const controller=new AbortController();let release=()=>{};const urls=new Set();
+  dialog.addEventListener('close',()=>{controller.abort();release();for(const url of urls)URL.revokeObjectURL(url);},{once:true});
+  const load=async()=>{
+    release();release=()=>{};pageStack.replaceChildren();frame.removeAttribute('src');
+    for(const url of urls)URL.revokeObjectURL(url);urls.clear();
+    pageStack.hidden=true;frame.hidden=false;loading.hidden=false;
+    loading.classList.remove('is-error');loading.replaceChildren(el('span','','course-preview-spinner'),el('span','正在加载预览…'));
+    try{
+      if(/\.(pdf|doc|docx|ppt|pptx)$/i.test(asset.original_name)){
+        frame.hidden=true;pageStack.hidden=false;
+        const pages=mountDocumentPages(pageStack,{name:asset.original_name,signal:controller.signal,
+          fetchPage:(pageNumber,scale,signal)=>fetch(`/api/courses/assets/${asset.id}/preview/pages/${pageNumber}?scale=${scale}`,{headers:{Authorization:`Bearer ${state.token}`},signal})});
+        release=pages.dispose;await pages.ready;
+      }else{
+        const response=await fetch(`/api/courses/assets/${asset.id}/preview`,{headers:{Authorization:`Bearer ${state.token}`},signal:controller.signal});
+        if(!response.ok){let message='课程资料预览暂不可用，请重试或下载原文件';try{const result=await response.json();if(typeof result.detail==='string')message=result.detail;}catch(error){/* Keep the actionable message for non-JSON failures. */}throw new Error(message);}
+        if(/\.xlsx?$/i.test(asset.original_name)){
+          const bytes=await response.arrayBuffer();if(!dialog.open)return;
+          const workbook=mountWorkbookPreview(frame,{bytes,name:asset.original_name,signal:controller.signal});release=workbook.dispose;await workbook.ready;
+        }else{
+          const blob=await response.blob();if(!dialog.open)return;
+          const url=URL.createObjectURL(blob);urls.add(url);frame.src=url;
+        }
+      }
+      if(dialog.open)loading.hidden=true;
+    }catch(error){
+      if(error.name==='AbortError'||!dialog.open)return;
+      loading.classList.add('is-error');loading.replaceChildren(el('span',error.message||'预览加载失败，请重试'));loading.append(button('重试',load,'button secondary course-preview-retry'));
+    }
+  };
+  void load();
+}
+async function videoUrl(asset,signal){const result=await api(`/courses/assets/${asset.id}/playback`,{method:'POST',signal});return result.url;}
+function markdownAsset(asset,signal){return fetch(`/api/courses/assets/${asset.id}/markdown`,{headers:{Authorization:`Bearer ${state.token}`},signal});}
 function isMarkdown(asset){return asset.original_name?.toLocaleLowerCase().endsWith('.md')||asset.mime_type==='text/markdown';}
 function resumeLessonVideo(player,lesson){
   if(lesson.progress.position_seconds>0)player.addEventListener('loadedmetadata',()=>{
@@ -626,10 +730,28 @@ function trackLessonVideo(player,lesson,onEnded=()=>{}){
 }
 async function replayPlayer(recording,lesson,onPlayer=()=>{}){
   const replay=el('div','','course-replay');replay.append(el('h3','直播回放'));
-  try{const ticket=await api(`/live/recordings/${recording.id}/playback`,{method:'POST'});const player=el('video');player.controls=true;player.playsInline=true;player.preload='metadata';player.src=ticket.url;resumeLessonVideo(player,lesson);trackLessonVideo(player,lesson,()=>{});onPlayer(player);replay.append(player);}
-  catch(error){replay.append(el('p',error.message,'course-error-text'));}
+  deferredCoursePlayer(replay,lesson,onPlayer,async player=>
+    mountReplayPlayback(player,replay,recording.id,{initialPosition:lesson.progress.position_seconds||0}));
   return replay;
 }
+
+function deferredCoursePlayer(target,lesson,onPlayer,load){
+  const player=el('video');player.controls=true;player.playsInline=true;player.preload='none';player.hidden=true;
+  const prompt=el('div','','course-media-start');const activate=el('button','▶ 播放视频','button secondary');activate.type='button';
+  const status=el('span','点击播放时加载视频，阅读正文无需等待。','course-muted');status.setAttribute('role','status');
+  prompt.append(activate,status);target.append(prompt,player);onPlayer(player);
+  player.addEventListener('play',()=>root()?.querySelectorAll('video').forEach(other=>{if(other!==player)other.pause();}));
+  const dispose=mountDeferredCourseMedia(player,activate,status,async signal=>{
+    const release=await load(player,signal);
+    if(signal.aborted){release?.();return;}
+    trackLessonVideo(player,lesson);
+    const play=()=>void player.play().catch(()=>{status.textContent='点击视频中的播放按钮继续。';});
+    player.addEventListener('canplay',play,{once:true});
+    return ()=>{player.removeEventListener('canplay',play);release?.();player.pause();player.removeAttribute('src');player.load();};
+  });
+  replayCleanups.add(dispose);
+}
+
 function watchRecordings(entries,lesson,turn,onPlayer=()=>{}){
   if(!entries.length)return;
   const poll=async()=>{
@@ -655,15 +777,18 @@ function watchRecordings(entries,lesson,turn,onPlayer=()=>{}){
 
 async function renderStudy(lessonId,turn){
   courseCompletionCleanup();courseCompletionCleanup=()=>{};
-  const lesson=await api(`/courses/lessons/${lessonId}`);if(turn!==generation)return;const coursePath=lesson.preview_only?`/courses/public/${lesson.course_id}`:`/courses/${lesson.course_id}`;const course=await api(coursePath);if(turn!==generation)return;
+  const resources=new AbortController();courseReaderCleanup=()=>resources.abort();
+  const lesson=await api(`/courses/lessons/${lessonId}`,{signal:resources.signal});if(turn!==generation)return;const course=await api(`/courses/${lesson.course_id}/outline`,{signal:resources.signal});if(turn!==generation)return;
   const lessons=allLessons(course);const index=lessons.findIndex(item=>item.id===lesson.id);const target=root();target.replaceChildren();
-  const back=button('← 课程目录',()=>route(`/course/${course.id}`),'text-button course-back');const top=el('header','','course-study-heading');const lessonHeading=pageTitle(lesson.title);lessonHeading.prepend(el('span',course.title,'course-study-kicker'));if(lesson.description_html)lessonHeading.append(markdownContent(lesson.description_html,'course-markdown-content course-description-rendered'));top.append(lessonHeading);const status=el('div','','course-study-status');const progressStatus=el('span',`${course.progress_summary.completed} / ${course.progress_summary.total} 已完成`,'course-study-status-item');progressStatus.dataset.courseProgress='true';status.append(el('span',`第 ${index+1} / ${lessons.length} 课时`,'course-study-status-item'),progressStatus);top.append(status);
+  const directoryRoute=lesson.preview_only?`/preview/${course.id}`:`/course/${course.id}`;const back=button('← 课程目录',()=>route(directoryRoute),'text-button course-back');const top=el('header','','course-study-heading');const lessonHeading=pageTitle(lesson.title);lessonHeading.prepend(el('span',course.title,'course-study-kicker'));if(lesson.description_html)lessonHeading.append(markdownContent(lesson.description_html,'course-markdown-content course-description-rendered'));top.append(lessonHeading);const status=el('div','','course-study-status');const progressStatus=el('span',`${course.progress_summary.completed} / ${course.progress_summary.total} 已完成`,'course-study-status-item');progressStatus.dataset.courseProgress='true';status.append(el('span',`第 ${index+1} / ${lessons.length} 课时`,'course-study-status-item'),progressStatus);top.append(status);
+  if(state.adminMode&&course.can_manage)status.append(button('编辑课时',()=>editLesson(course,lesson,true,()=>renderCoursePage({kind:'study',id:lesson.id})),'button secondary'));
   const shell=el('div','','course-page-shell course-study-shell');const layout=el('div','','course-study-layout');const nav=el('aside','','course-study-nav');const navHeading=sectionTitle('本课程',`${course.progress_summary.completed}/${course.progress_summary.total} 已完成`);const navContent=el('div','','course-study-nav-content');
   for(const section of course.sections){const group=el('section','','course-study-group');group.append(el('h3',section.title));for(const item of section.lessons){const link=button('',()=>!item.locked&&route(`/study/${item.id}`),'course-study-link');link.disabled=Boolean(item.locked);link.title=item.locked?'本小节暂不可预览':item.title;link.classList.toggle('current',item.id===lesson.id);link.append(el('span',item.progress.completed?'✓':String(item.position+1).padStart(2,'0'),'course-study-link-number'),el('span',item.title));group.append(link);}navContent.append(group);}nav.append(navHeading,navContent);
-  const content=el('main','','course-study-content');const completion={readingEndReached:false,videoCount:0,videosEnded:0,saving:false,saved:!!lesson.progress.completed};
+  const loads=[];
+  const content=el('main','','course-study-content');const completion={contentReady:false,contentFailed:false,readingEndReached:false,videoCount:0,videosEnded:0,saving:false,saved:!!lesson.progress.completed};
   const completionNote=el('p','本小节已完成','course-completed-note');completionNote.hidden=!completion.saved;
   const maybeComplete=async()=>{
-    if(completion.saved||completion.saving||!lesson.items.length||!completion.readingEndReached||completion.videosEnded<completion.videoCount)return;
+    if(!completion.contentReady||completion.contentFailed||completion.saved||completion.saving||!lesson.items.length||!completion.readingEndReached||completion.videosEnded<completion.videoCount)return;
     completion.saving=true;
     try{
       const result=await api(`/courses/lessons/${lesson.id}/progress`,{method:'PUT',body:json({position_seconds:lesson.progress.position_seconds||0,completed:true})});
@@ -681,12 +806,15 @@ async function renderStudy(lessonId,turn){
     completion.videoCount++;
     player.addEventListener('ended',()=>{completion.videosEnded++;void maybeComplete();},{once:true});
   };
-  const media=el('div','','course-study-media');const markdown=el('div','','course-reading-list');const attachments=el('section','','course-materials');const pendingRecordings=[];let mediaCount=0,markdownCount=0,attachmentCount=0;
+  const media=el('div','','course-study-media');const markdown=el('div','','course-reading-list');const attachments=el('section','','course-materials');const pendingRecordings=[];const markdownEdits=[];let mediaCount=0,markdownCount=0,attachmentCount=0;
   if(!lesson.items.length)content.append(el('p','本小节内容正在准备中。','course-empty'));
   for(const item of lesson.items){
     if(item.kind==='video'&&item.asset){
       mediaCount++;const entry=el('section','','course-media-entry');entry.append(el('h2',item.asset.original_name,'course-media-title'));
-      try{const url=await videoUrl(item.asset);if(turn!==generation)return;const player=el('video');player.controls=true;player.playsInline=true;player.preload='metadata';player.src=url;resumeLessonVideo(player,lesson);trackLessonVideo(player,lesson);registerVideo(player);entry.append(player);}catch(error){if(turn!==generation)return;entry.append(el('p',error.message,'course-error-text'));}media.append(entry);
+      deferredCoursePlayer(entry,lesson,registerVideo,async(player,signal)=>{
+        const url=await videoUrl(item.asset,signal);if(signal.aborted)return;
+        resumeLessonVideo(player,lesson);player.preload='auto';player.src=url;
+      });media.append(entry);
     }else if(item.kind==='live'){
       mediaCount++;const entry=el('section','','course-media-entry course-live-entry');
       if(!item.live){entry.append(el('p','该直播课次已删除。','course-muted'));media.append(entry);continue;}
@@ -702,16 +830,24 @@ async function renderStudy(lessonId,turn){
       media.append(entry);
     }else if(item.kind==='document'&&item.asset){
       if(isMarkdown(item.asset)){
+        if(state.adminMode&&course.can_manage)markdownEdits.push(item.asset);
         markdownCount++;const body=el('article','','course-reading-body');
-        try{const response=await markdownAsset(item.asset);if(turn!==generation)return;if(!response.ok)throw new Error('课程正文暂时无法加载，请刷新后重试');const html=await response.text();if(turn!==generation)return;renderMarkdownInto(body,html);}catch(error){if(turn!==generation)return;body.replaceChildren(el('p',error.message,'course-error-text'));}markdown.append(body);
+        body.append(el('p','正在加载正文…','course-muted'));body.setAttribute('aria-busy','true');markdown.append(body);
+        loads.push(async()=>{
+          try{const response=await markdownAsset(item.asset,resources.signal);if(turn!==generation)return;if(!response.ok)throw new Error('课程正文暂时无法加载，请刷新后重试');const html=await response.text();if(turn!==generation)return;renderMarkdownInto(body,html);}
+          catch(error){if(turn!==generation)return;completion.contentFailed=true;body.replaceChildren(el('p',error.message,'course-error-text'));}
+          finally{body.removeAttribute('aria-busy');}
+        });
       }else{
-        attachmentCount++;const row=el('div','','course-material-row');row.append(el('span',item.asset.original_name,'course-material-name'),el('span',`${(item.asset.size/1024/1024).toFixed(1)} MB`,'course-muted'));
-        row.append(button('下载',async()=>{const url=await privateAsset(item.asset);const link=el('a');link.href=url;link.download=item.asset.original_name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);},'button secondary'));attachments.append(row);
+        attachmentCount++;const row=el('div','','course-material-row course-material-row-previewable');row.setAttribute('role','group');row.setAttribute('aria-label',`课程资料：${item.asset.original_name}`);const name=el('button',item.asset.original_name,'course-material-name course-material-open');name.type='button';name.setAttribute('aria-label',`预览课程资料：${item.asset.original_name}`);row.append(name,el('span',`${(item.asset.size/1024/1024).toFixed(1)} MB`,'course-muted'));
+        row.addEventListener('click',()=>run(()=>previewAsset(item.asset)));
+        const download=button('下载',async()=>{const url=await privateAsset(item.asset);const link=el('a');link.href=url;link.download=item.asset.original_name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);},'button secondary');download.addEventListener('click',event=>event.stopPropagation());row.append(download);attachments.append(row);
       }
     }
   }
   if(mediaCount)content.append(media);
-  if(markdownCount){const reading=el('section','','course-study-reading');reading.append(el('h2','课程正文'));reading.append(markdown);content.append(reading);}
+  let outlineCleanup=()=>{};
+  if(markdownCount){const reading=el('section','','course-study-reading');reading.append(el('h2','课程正文'));if(markdownEdits.length){const tools=el('div','','course-reading-edit-actions');for(const asset of markdownEdits){const label=markdownEdits.length===1?'编辑正文':`编辑 ${asset.original_name}`;tools.append(button(label,()=>editMarkdown(course,lesson,asset),'course-reading-edit'));}reading.append(tools);}reading.append(markdown);content.append(reading);}
   if(attachmentCount){attachments.prepend(el('h2','课程资料'));content.append(attachments);}
   content.append(completionNote);
   const navigation=el('footer','','course-study-navigation');navigation.setAttribute('aria-label','课时导航');
@@ -729,10 +865,21 @@ async function renderStudy(lessonId,turn){
   navigation.append(lessonLink(lessons[index-1],'previous'),lessonLink(lessons[index+1],'next'));content.append(navigation);
   const endMarker=el('div','','course-study-end-marker');endMarker.setAttribute('aria-hidden','true');content.append(endMarker);
   layout.append(nav,content);shell.append(back,top,layout);target.append(shell);
-  courseReaderCleanup=mountCourseReader({host:target,layout,nav,content,title:lesson.title});
+  const readerCleanup=mountCourseReader({host:target,layout,nav,content,title:lesson.title});
+  const reading=content.querySelector('.course-study-reading');
+  courseReaderCleanup=options=>{resources.abort();outlineCleanup();readerCleanup(options);};
   let observer=null;const onEndVisible=entries=>{if(entries.some(entry=>entry.isIntersecting)){completion.readingEndReached=true;void maybeComplete();}};
   if('IntersectionObserver'in window){observer=new IntersectionObserver(onEndVisible,{threshold:0.8});observer.observe(endMarker);}
   else{const check=()=>{if(endMarker.getBoundingClientRect().top<=window.innerHeight){completion.readingEndReached=true;void maybeComplete();}};window.addEventListener('scroll',check,{passive:true});check();courseCompletionCleanup=()=>window.removeEventListener('scroll',check,{passive:true});}
   if(observer)courseCompletionCleanup=()=>observer.disconnect();
+  void runBoundedCourseLoads(loads,3,()=>turn===generation).then(()=>{
+    if(turn!==generation)return;
+    completion.contentReady=true;
+    if(reading)outlineCleanup=mountMarkdownOutline(reading,markdown,content);
+    // Loading expands the article; recheck the end marker before recording completion.
+    completion.readingEndReached=false;
+    if(observer){observer.unobserve(endMarker);observer.observe(endMarker);}
+    else if(endMarker.getBoundingClientRect().top<=window.innerHeight){completion.readingEndReached=true;void maybeComplete();}
+  });
   watchRecordings(pendingRecordings,lesson,turn,registerVideo);
 }

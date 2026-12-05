@@ -1,9 +1,10 @@
 """Authenticated account settings and verified account deletion."""
 import sqlite3
+import re
 import time
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from app.db import connect
 from app.services.auth import current_user, public_user
 from app.services.security import hash_password, verify_password
@@ -16,6 +17,19 @@ router = APIRouter(prefix='/api/profile', tags=['账号设置'])
 class UsernameChange(BaseModel):
     model_config = ConfigDict(extra='forbid')
     username: str = Field(min_length=1)
+
+
+class FeishuMobileChange(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    feishu_mobile: StrictStr = Field(max_length=16)
+
+    @field_validator('feishu_mobile')
+    @classmethod
+    def validate_mobile(cls, value):
+        value = value.strip()
+        if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
+            raise ValueError('请输入 11 位手机号或含国际区号的手机号')
+        return value
 
 
 class AccountVerification(BaseModel):
@@ -73,6 +87,16 @@ def change_username(payload: UsernameChange, authorization: str = Header(), user
             db.execute('UPDATE users SET username=? WHERE id=?', (payload.username, account['id']))
         except sqlite3.IntegrityError as error:
             raise HTTPException(409, '用户名已存在，请使用其他用户名') from error
+        return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone())
+
+
+@router.put('/feishu-mobile')
+def change_feishu_mobile(payload: FeishuMobileChange, authorization: str = Header(), user=Depends(current_user)):
+    """Save the user's Feishu organization-invitation phone number."""
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        account = _current_account(db, user, authorization)
+        db.execute('UPDATE users SET feishu_mobile=? WHERE id=?', (payload.feishu_mobile, account['id']))
         return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone())
 
 

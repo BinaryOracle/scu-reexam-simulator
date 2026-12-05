@@ -102,14 +102,23 @@ def home(db, user):
         counts = db.execute("""SELECT COUNT(*) AS total,COALESCE(SUM(EXISTS(SELECT 1 FROM coding_submissions a
             WHERE a.question_id=q.id AND a.user_id=? AND a.question_content_version=q.content_version
             AND a.status='Accepted')),0) AS solved
-            FROM coding_questions q WHERE q.stage_id=? AND q.active=1 AND q.deleted=0
-            AND (q.visibility='public' OR q.owner_user_id=?)""", (user['id'], stage['id'], user['id'])).fetchone()
+            FROM coding_questions q JOIN coding_stages primary_stage ON primary_stage.id=q.stage_id
+            WHERE (q.stage_id=? OR EXISTS (SELECT 1 FROM coding_stage_questions membership
+                WHERE membership.stage_id=? AND membership.question_id=q.id))
+            AND primary_stage.active=1 AND q.active=1 AND q.deleted=0
+            AND (q.visibility='public' OR q.owner_user_id=?)""", (user['id'], stage['id'], stage['id'], user['id'])).fetchone()
         stages.append(stage | dict(counts))
     daily_info = daily(db, user)
     can_coding = user.get('can_coding', user.get('can_practice', user['is_admin']))
     if not can_coding:
         daily_info = {**daily_info, 'question_id': None, 'question_title': ''}
-    return {'stages': stages, 'progress': {key: sum(stage[key] for stage in stages) for key in ('total', 'solved')},
+    progress = db.execute("""SELECT COUNT(*) AS total,COALESCE(SUM(EXISTS(SELECT 1 FROM coding_submissions a
+        WHERE a.question_id=q.id AND a.user_id=? AND a.question_content_version=q.content_version
+        AND a.status='Accepted')),0) AS solved
+        FROM coding_questions q JOIN coding_stages s ON s.id=q.stage_id
+        WHERE s.active=1 AND q.active=1 AND q.deleted=0 AND (q.visibility='public' OR q.owner_user_id=?)""",
+        (user['id'], user['id'])).fetchone()
+    return {'stages': stages, 'progress': dict(progress),
             'daily': daily_info, 'can_coding': can_coding,
             'can_practice': user.get('can_practice', user['is_admin']),
             'contribution': contribution(db, user), 'judge': coding_judge.availability()}

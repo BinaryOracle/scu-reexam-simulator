@@ -1,0 +1,5 @@
+@js-preview/excel 1.7.14 is distributed under the MIT License.
+The bundled UMD build includes ExcelJS (MIT), x-data-spreadsheet (MIT), SheetJS (Apache-2.0) and other dependencies with preserved license comments.
+Original package: https://www.npmjs.com/package/@js-preview/excel
+Source repository: https://github.com/501351981/vue-office
+Component license texts are included in licenses/. Consult bundled source comments for additional component notices.

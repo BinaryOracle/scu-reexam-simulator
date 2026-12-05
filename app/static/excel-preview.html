@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self'; connect-src blob:; form-action 'none'; base-uri 'none'">
+<link rel="stylesheet" href="/static/vendor/excel-preview/index.css?v=1.7.14">
+<link rel="stylesheet" href="/static/excel-preview.css?v=20261205-workbook-pinch-v2">
+<title>Excel 工作簿预览</title>
+</head>
+<body>
+<header class="workbook-toolbar">
+  <button id="toggle-tools" aria-expanded="false" aria-controls="workbook-tools" disabled>筛选与排序 <svg class="control-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+  <span id="row-summary" class="row-summary" role="status">正在读取表格…</span>
+  <span id="zoom-level" class="zoom-level" title="⌘/Ctrl 加减号或双指捏合缩放；⌘/Ctrl 0 还原">100%</span>
+</header>
+<section id="workbook-tools" class="workbook-tools" aria-label="工作表筛选与排序" hidden>
+  <div class="filter-fields">
+    <label class="header-field">表头行数<input id="header-rows" type="number" min="1" max="100" value="1"></label>
+    <label class="column-field">选择列<select id="filter-column"></select></label>
+    <label>筛选条件<select id="filter-operator"><option value="contains">包含</option><option value="eq">等于</option><option value="gt">大于</option><option value="gte">大于等于</option><option value="lt">小于</option><option value="lte">小于等于</option><option value="empty">为空</option><option value="notEmpty">不为空</option></select></label>
+    <label class="value-field">条件值<input id="filter-value" placeholder="输入关键词或数字" autocomplete="off"></label>
+    <button id="apply-filter" class="primary">应用筛选</button>
+  </div>
+  <div class="filter-actions">
+    <div class="action-group"><button id="sort-asc">升序 ↑</button><button id="sort-desc">降序 ↓</button><button id="stats-column">统计当前列</button></div>
+    <button id="reset-view" class="text-button">清除筛选与排序</button>
+  </div>
+  <div id="filter-tags" class="filter-tags" aria-label="已应用条件"></div>
+  <p class="tools-note">多列条件同时生效 · 仅调整当前预览，不修改原文件</p>
+</section>
+<p id="workbook-error" class="workbook-error" role="alert" hidden></p>
+<main id="workbook-viewport" aria-label="Excel 工作表，可使用快捷键和双指缩放"><div id="workbook"></div></main>
+<footer class="workbook-footer">
+  <span id="selection-label" class="selection-label">拖选单元格查看统计</span>
+  <div id="selection-stats" class="selection-stats" aria-live="polite"></div>
+</footer>
+<script src="/static/vendor/excel-preview/index.umd.js?v=1.7.14"></script>
+<script src="/static/preview-gestures-core.js?v=20261205-workbook-pinch-v2"></script>
+<script src="/static/workbook-tools.js?v=20261205-workbook-pinch-v2"></script>
+<script src="/static/excel-preview-frame.js?v=20261205-workbook-pinch-v2"></script>
+</body>
+</html>

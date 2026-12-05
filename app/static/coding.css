@@ -16,7 +16,7 @@
 .coding-mode-tabs .button { min-height: 40px; padding: 8px 15px; border-radius: 7px; font-size: 13px; }
 .coding-mode-tabs .button[aria-pressed="true"] { box-shadow: inset 0 -2px currentColor; }
 .coding-roadmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 13px; margin-bottom: 27px; }
-.coding-stage { appearance: none; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.coding-stage { appearance: none; display: flex; flex-direction: column; min-width: 0; min-height: 220px; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .coding-stage:hover { background: #fcf4e8; border-color: #c49e81; }
 .coding-stage.selected { background: #f7eadd; border-color: #b17a5b; box-shadow: inset 0 3px #a35d42; }
 .coding-stage:focus-visible, .coding-question-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -24,7 +24,7 @@
 .coding-stage-number { color: #a77754; font: 500 26px/1 ui-monospace, monospace; }
 .coding-stage h3 { margin: 0 0 8px; font-size: 15px; }
 .coding-stage p { margin: 0 0 16px; color: #887569; font-size: 12px; line-height: 1.75; min-height: 42px; }
-.coding-stage progress { display: block; width: 100%; height: 5px; border: 0; border-radius: 10px; overflow: hidden; accent-color: #a05c42; background: #eaded0; }
+.coding-stage progress { display: block; width: 100%; height: 5px; margin-top: auto; border: 0; border-radius: 10px; overflow: hidden; accent-color: #a05c42; background: #eaded0; }
 .coding-stage progress::-webkit-progress-bar { background: #eaded0; }
 .coding-stage progress::-webkit-progress-value { background: #a05c42; }
 .coding-stage progress::-moz-progress-bar { background: #a05c42; }

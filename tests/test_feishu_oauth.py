@@ -96,7 +96,7 @@ def test_callback_is_bound_to_browser_and_session_and_is_single_use(client, monk
     response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'}, follow_redirects=False)
     assert response.status_code == 303
     assert response.headers['location'] == '/admin#view=systemSettings'
-    assert requeued == [True]
+    assert requeued == []
     assert len(calls) == 1
     payload = json.loads(calls[0].content)
     assert payload['grant_type'] == 'authorization_code' and payload['code'] == 'test-code'
@@ -272,7 +272,7 @@ def test_maintenance_refreshes_a_connected_account(client, monkeypatch):
     assert len(calls) == 2
 
 
-def test_maintenance_processes_accepted_invites_when_oauth_refresh_fails(monkeypatch):
+def test_maintenance_does_not_poll_invitation_acceptance(monkeypatch):
     from app.services import feishu_oauth, package_benefits
     processed = []
     monkeypatch.setattr(feishu_oauth, 'status', lambda db: {'connected': True})
@@ -281,7 +281,7 @@ def test_maintenance_processes_accepted_invites_when_oauth_refresh_fails(monkeyp
     monkeypatch.setattr(feishu_oauth, 'access_token', failed_refresh)
     monkeypatch.setattr(package_benefits, 'process_pending_invitations', lambda: processed.append(True))
     feishu_oauth.maintain()
-    assert processed == [True]
+    assert processed == []
 
 
 def test_connected_user_identity_is_used_for_document_grants(client, monkeypatch):

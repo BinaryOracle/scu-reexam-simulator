@@ -351,7 +351,7 @@ def test_recording_signed_webhook_ticket_and_membership_recheck(client, monkeypa
     assert request.advanced.width == 1920
     assert request.advanced.height == 1080
     assert request.advanced.framerate == 30
-    assert request.advanced.video_bitrate == 4500
+    assert request.advanced.video_bitrate == 3500
     assert request.advanced.audio_bitrate == 128
     with connect() as db:
         row = dict(db.execute('SELECT * FROM live_recordings').fetchone())
@@ -458,14 +458,14 @@ def test_screen_sharing_defaults_are_bounded_and_overridable():
     from app.config import _live_config
     config = {'live': {}}
     _live_config(config)
-    assert config['live']['screen_share_frame_rate'] == 15
+    assert config['live']['screen_share_frame_rate'] == 20
     assert config['live']['screen_share_width'] == 1920
     assert config['live']['screen_share_height'] == 1080
     assert config['live']['screen_share_max_bitrate'] == 3000000
     assert config['live']['recording_width'] == 1920
     assert config['live']['recording_height'] == 1080
     assert config['live']['recording_frame_rate'] == 30
-    assert config['live']['recording_video_bitrate'] == 4500
+    assert config['live']['recording_video_bitrate'] == 3500
     assert config['live']['recording_audio_bitrate'] == 128
     for value in ({'screen_share_width': 4000}, {'screen_share_height': 2160},
                   {'screen_share_frame_rate': 60}, {'screen_share_max_bitrate': 0},
@@ -474,6 +474,9 @@ def test_screen_sharing_defaults_are_bounded_and_overridable():
                   {'recording_audio_bitrate': 1000}):
         with pytest.raises(ValueError):
             _live_config({'live': value})
+    for replay in ({'crf': 17}, {'crf': 30}, {'preset': 'ultrafast'}, {'preset': []}):
+        with pytest.raises(ValueError):
+            _live_config({'live': {'replay': replay}})
 
 
 def test_presence_expiry_evicts_before_readmission(client, monkeypatch):
@@ -781,3 +784,86 @@ def test_cancel_intent_survives_ending_progress_before_aborted_result(client, mo
     assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'stopping'
     status = api.EgressStatus.EGRESS_ABORTED
     assert client.post(url, headers=alice, json={'action': 'reconcile'}).json()['status'] == 'cancelled'
+
+
+@pytest.mark.parametrize(('quality', 'width', 'height', 'bitrate'), [
+    ('480p', 854, 480, 1000), ('720p', 1280, 720, 2000), ('1080p', 1920, 1080, 3500),
+])
+def test_host_selects_recording_quality(client, monkeypatch, quality, width, height, bitrate):
+    from app.db import connect
+    admin, host, cid, lid, calls = active_lesson(client, monkeypatch)
+    response = client.post(f'/api/live/lessons/{lid}/recording', headers=host,
+                           json={'action': 'start', 'quality': quality})
+    assert response.status_code == 200, response.text
+    request = next(call[2] for call in calls if call[1] == 'start_room_composite_egress')
+    assert (request.advanced.width, request.advanced.height, request.advanced.video_bitrate) == (width, height, bitrate)
+    with connect() as db:
+        assert db.execute('SELECT quality FROM live_recordings').fetchone()[0] == quality
+    record = client.get(f'/api/live/lessons/{lid}', headers=host).json()['recordings'][0]
+    assert record['quality'] == quality
+
+
+def test_recording_rejects_unknown_quality_before_starting(client, monkeypatch):
+    admin, host, cid, lid, calls = active_lesson(client, monkeypatch)
+    response = client.post(f'/api/live/lessons/{lid}/recording', headers=host,
+                           json={'action': 'start', 'quality': '4k'})
+    assert response.status_code == 422
+    assert not any(call[1] == 'start_room_composite_egress' for call in calls)
+
+
+def test_manager_deletes_completed_recording_and_revokes_playback(client, monkeypatch):
+    from app.db import connect
+    from app.routes.live import private_path
+    admin, host, cid, lid, calls = active_lesson(client, monkeypatch)
+    with connect() as db:
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'ready','delete-me.mp4')", (lid,)).lastrowid
+    path = private_path('recordings', 'delete-me.mp4')
+    path.write_bytes(b'recorded video')
+    ticket = client.post(f'/api/live/recordings/{rid}/playback', headers=host).json()['url']
+    assert client.delete(f'/api/live/recordings/{rid}', headers=host).status_code == 403
+    assert client.delete(f'/api/live/recordings/{rid}', headers=admin).status_code == 200
+    assert not path.exists()
+    assert client.get(ticket).status_code == 401
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM live_playback WHERE recording_id=?', (rid,)).fetchone()[0] == 0
+    assert client.get(f'/api/live/lessons/{lid}', headers=host).json()['recordings'] == []
+
+
+def test_recording_delete_requires_course_management_and_terminal_state(client, monkeypatch):
+    from app.db import connect
+    from app.services.security import hash_password
+    admin, host, cid, lid, calls = active_lesson(client, monkeypatch)
+    with connect() as db:
+        db.execute("INSERT INTO users(username,password,is_admin) VALUES (?,?,1)", ('other-manager', hash_password('password123')))
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'recording','active.mp4')", (lid,)).lastrowid
+    other = login(client, 'other-manager')
+    assert client.delete(f'/api/live/recordings/{rid}', headers=other).status_code == 409
+    assert client.delete(f'/api/live/recordings/{rid}', headers=admin).status_code == 409
+
+
+def test_live_recording_quality_migration_preserves_existing_records():
+    import sqlite3
+    from app.services.live_schema import initialize_live
+    db = sqlite3.connect(':memory:')
+    try:
+        db.execute("CREATE TABLE live_recordings(id INTEGER PRIMARY KEY,lesson_id INTEGER,egress_id TEXT UNIQUE,status TEXT,path TEXT,error TEXT DEFAULT '')")
+        db.execute("INSERT INTO live_recordings VALUES (1,7,'EG_old','ready','old.mp4','')")
+        initialize_live(db)
+        initialize_live(db)
+        assert db.execute('SELECT id,status,path,quality FROM live_recordings').fetchone() == (1, 'ready', 'old.mp4', '')
+    finally:
+        db.close()
+
+
+def test_recording_preset_overrides_are_used_and_invalid_config_is_rejected(monkeypatch):
+    from app.config import _live_config
+    from app.services import live_media as media
+    config = {'live': {'recording_presets': {'720p': {'video_bitrate': 3200}}}}
+    _live_config(config)
+    values = config['live']
+    monkeypatch.setattr(media, 'settings', lambda: values)
+    assert media.recording_profile('720p') == {'width': 1280, 'height': 720, 'video_bitrate': 3200}
+    assert media.recording_profile() == {'width': 1920, 'height': 1080, 'video_bitrate': 3500}
+    for presets in [[], {'4k': {}}, {'720p': {'width': '1280'}}, {'720p': {'video_bitrate': 0}}]:
+        with pytest.raises(ValueError, match='recording_presets'):
+            _live_config({'live': {'recording_presets': presets}})

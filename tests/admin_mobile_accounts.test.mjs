@@ -6,6 +6,15 @@ import vm from "node:vm";
 const adminSource = await readFile(new URL("../app/static/admin.js", import.meta.url), "utf8");
 const styleSource = await readFile(new URL("../app/static/style.css", import.meta.url), "utf8");
 const creditsStyleSource = await readFile(new URL("../app/static/credits.css", import.meta.url), "utf8");
+const htmlSource = await readFile(new URL("../app/static/index.html", import.meta.url), "utf8");
+const packageInterestsSource = await readFile(new URL("../app/static/package-interests.js", import.meta.url), "utf8");
+
+test("package enquiry keeps the WeChat contact and collects Feishu mobile separately", () => {
+  assert.match(packageInterestsSource, /\['wechat', '微信号'\], \['phone', '微信手机号'\]/);
+  assert.match(packageInterestsSource, /const feishuMobile = el\('input'\); feishuMobile\.required = true/);
+  assert.match(packageInterestsSource, /contact_type: kind, contact: value, feishu_mobile: feishuValue/);
+  assert.match(packageInterestsSource, /微信联系方式和飞书手机号已保存到账号资料/);
+});
 
 test("mobile account cards label each field and keep actions in the same card", () => {
   for (const label of ["用户", "邀请者", "套餐服务", "返利", "密码", "积分", "功能权限", "账号状态", "操作"])
@@ -16,18 +25,26 @@ test("mobile account cards label each field and keep actions in the same card", 
   assert.match(styleSource, /\.account-table thead \{ display: none; \}/);
   assert.match(styleSource, /\.account-cell-label \{ display: block/);
   assert.match(styleSource, /\.account-table td:nth-child\(1\).*\.account-table td:nth-child\(4\).*\.account-table td:nth-child\(6\).*\.account-table td:nth-child\(8\).*\{ grid-column: 1 \/ -1; \}/s);
+  assert.match(adminSource, /referrer\.classList\.toggle\("account-referrer-empty-cell", !hasReferrer\)/);
+  assert.match(styleSource, /\.account-table td\.account-referrer-empty-cell \{[^}]*display: flex;[^}]*align-items: stretch;/);
   assert.match(adminSource, /wrap\.setAttribute\("aria-label", "用户账号列表"\)/);
 });
 
 test("desktop account table keeps core columns fixed while secondary columns scroll", () => {
-  assert.match(adminSource, /"用户信息",\s*"密码",\s*"功能权限",\s*"账号状态",\s*"邀请者",\s*"套餐服务",\s*"返利",\s*"积分",\s*"操作"/);
-  assert.match(adminSource, /row\.append\(name, password, permissions, active, referrer, service, rebate, pointsCell, actions\)/);
+  assert.match(adminSource, /"用户信息",\s*"密码",\s*"功能权限",\s*"账号状态",\s*"飞书手机号",\s*"微信手机号",\s*"邀请者",\s*"套餐服务",\s*"返利",\s*"积分",\s*"操作"/);
+  assert.match(adminSource, /row\.append\(name, password, permissions, active, feishuMobile, wechatContact, referrer, service, rebate, pointsCell, actions\)/);
   assert.match(styleSource, /\.account-table th:nth-child\(-n\+4\), \.account-table td:nth-child\(-n\+4\) \{ position: sticky/);
   assert.match(styleSource, /\.account-table th:nth-child\(4\), \.account-table td:nth-child\(4\) \{ left: 555px/);
-  assert.match(styleSource, /\.account-table \{ width: 1487px; min-width: 1487px; table-layout: fixed/);
+  assert.match(styleSource, /\.account-table \{ width: 1797px; min-width: 1797px; table-layout: fixed/);
   assert.match(styleSource, /\.account-table-wrap::-webkit-scrollbar-thumb/);
   assert.doesNotMatch(creditsStyleSource, /\.account-table \{ width: 100%; table-layout: fixed/);
   assert.doesNotMatch(creditsStyleSource, /\.account-table th:last-child[\s\S]*?right: 0/);
+});
+
+test("WeChat and Feishu mobile fields are both editable and save one shared number", () => {
+  assert.match(adminSource, /accountPhoneEditor\(user, "飞书手机号", "account-feishu-mobile-cell"\)/);
+  assert.match(adminSource, /accountPhoneEditor\(user, "微信手机号", "account-wechat-contact-cell"\)/);
+  assert.match(adminSource, /\{ feishu_mobile: phone, wechat_contact: phone \}/);
 });
 
 test("account permissions are independent and report the changed permission state", () => {
@@ -37,19 +54,40 @@ test("account permissions are independent and report the changed permission stat
   assert.match(adminSource, /account-status-button \$\{enabled \? "active" : "inactive"\}/);
 });
 
-test("purchase totals open a shared detail reader and settlement stays in its own column", () => {
+test("purchase details stay available and rebate settlement occupies its own column", () => {
   assert.match(adminSource, /purchaseSummaryButton\(user/);
   assert.match(adminSource, /openPurchaseDetails\(user, \{ manage: true/);
+  assert.match(adminSource, /accountCell\("邀请者", "account-referrer-cell"\)/);
+  assert.match(adminSource, /account-referrer-empty/);
+  assert.doesNotMatch(adminSource, /referrer\.append\(statusButton\)/);
   assert.match(adminSource, /accountCell\("返利", "account-rebate-cell"\)/);
-  assert.match(adminSource, /account-rebate-state \$\{user\.rebate_status\}/);
+  assert.match(adminSource, /rebate\.append\(statusButton\)/);
+  assert.match(adminSource, /statusButton\.disabled = user\.rebate_status !== "pending"/);
   assert.doesNotMatch(adminSource, /serviceInput|purchase-service`/);
   assert.match(styleSource, /\.account-rebate-state\.pending \{[^}]*background: #edf8f1/);
   assert.match(styleSource, /\.account-rebate-state\.redeemed \{[^}]*background: #efeeeb/);
+  assert.match(styleSource, /\.account-referrer-empty \{[^}]*text-align: left/);
+});
+
+test("admin rebate status control uses the same compact sizing as the referral page", () => {
+  assert.match(styleSource, /\.referral-rebate-state, \.account-rebate-state \{ display: inline-flex; justify-content: center; min-width: 72px; padding: 6px 9px; border: 1px solid transparent; border-radius: 5px; font-size: 10px; white-space: nowrap; \}/);
+  assert.match(styleSource, /\.account-rebate-cell \.account-rebate-state \{ margin: 0; \}/);
+  assert.doesNotMatch(styleSource, /\.account-rebate-cell \.account-rebate-state \{[^}]*min-height:/);
+});
+
+test("user export requests an Excel workbook for only the filtered accounts", () => {
+  assert.match(htmlSource, /id="exportUsers"/);
+  assert.match(adminSource, /function filteredUsers\(\)/);
+  assert.match(adminSource, /fetch\("\/api\/admin\/users\/export"/);
+  assert.match(adminSource, /userPackageSearch/);
+  assert.match(adminSource, /user_ids: users\.map\(user => user\.id\)/);
+  assert.match(adminSource, /用户列表-\$\{new Date\(\)\.toISOString\(\)\.slice\(0, 10\)\}\.xlsx/);
+  assert.match(adminSource, /已导出当前筛选的 Excel 用户列表/);
 });
 
 test("account management toolbar and table adapt to narrow viewports", () => {
-  assert.match(styleSource, /\.account-filters \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\) auto/);
-  assert.match(styleSource, /\.account-table \{ width: 1487px; min-width: 1487px; table-layout: fixed/);
+  assert.match(styleSource, /\.account-filters \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(styleSource, /\.account-table \{ width: 1797px; min-width: 1797px; table-layout: fixed/);
   assert.match(styleSource, /@media \(max-width: 620px\) \{\s*\.account-toolbar \{ padding: 17px/);
 });
 

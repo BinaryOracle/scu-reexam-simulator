@@ -125,14 +125,25 @@ def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view
             clauses.append('EXISTS (SELECT 1 FROM coding_favorites favorite WHERE favorite.user_id=? AND favorite.question_id=q.id)')
             values.append(user['id'])
     if stage_id:
-        clauses.append('q.stage_id=?'); values.append(stage_id)
+        clauses.append('''(q.stage_id=? OR EXISTS (SELECT 1 FROM coding_stage_questions membership
+            WHERE membership.stage_id=? AND membership.question_id=q.id))''')
+        values.extend([stage_id, stage_id])
+        if status is None and not mine and view != 'mine':
+            clauses.append('EXISTS (SELECT 1 FROM coding_stages selected WHERE selected.id=? AND selected.active=1)')
+            values.append(stage_id)
     if q:
         clauses.append('(instr(lower(q.title),lower(?))>0 OR instr(lower(q.topic),lower(?))>0)')
         values.extend([q, q])
     where = ' WHERE ' + ' AND '.join(clauses)
     total = db.execute('SELECT COUNT(*) FROM (' + SELECT + where + ')', values).fetchone()[0]
-    rows = db.execute(SELECT + where + ' ORDER BY s.position,s.id,q.position,q.id LIMIT ? OFFSET ?',
-                      (*values, page_size, (page - 1) * page_size)).fetchall()
+    ordering = 's.position,s.id,q.position,q.id'
+    order_values = []
+    if stage_id:
+        ordering = '''COALESCE((SELECT membership.position FROM coding_stage_questions membership
+            WHERE membership.stage_id=? AND membership.question_id=q.id),q.position),q.id'''
+        order_values.append(stage_id)
+    rows = db.execute(SELECT + where + ' ORDER BY ' + ordering + ' LIMIT ? OFFSET ?',
+                      (*values, *order_values, page_size, (page - 1) * page_size)).fetchall()
     items = [serialize(db, row, user['id']) for row in rows]
     if status is not None:
         for item, row in zip(items, rows):

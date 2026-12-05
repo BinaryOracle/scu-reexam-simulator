@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261202-preview-return-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-roster-search-toggle-v2";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -17,24 +17,24 @@ import {
   suspendContestWorkspace,
   setupContestCreation,
   requestJudgeSubmit,
-} from "./contest.js?v=20261122-contest-rewards-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261203-feishu-onboarding-v2";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261126-signup-points-v1";
+} from "./contest.js?v=20261205-roster-search-toggle-v3";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-filter-select-v3";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261204-package-delete-rules-v2";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
-import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261122-points-display-v1";
-import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261124-oauth-v1";
+import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-workbook-pinch-v2";
+import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261205-workbook-pinch-v2";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261117-points-v1";
-import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261116-announcement-delete-v1";
+import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261205-feishu-package-mobile-v1";
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261115-layout-v1";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261203-reference-code-label-v1";
-import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261124-oauth-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261204-feedback-v1";
+import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261205-centralized-rewards-v1";
 import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
 
-import { refreshServicePackages } from './service-packages.js?v=20261203-feishu-onboarding-v2';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-wechat-contact-v1';
 
 configureCodingBridge(requestJudgeSubmit);
 
@@ -48,7 +48,8 @@ const views = {
   codingAdmin: { label: "带刷题库", refresh: refreshCodingAdmin },
   training: { label: "每日训练", refresh: refreshTraining },
   trainingAdmin: { label: "训练题库", refresh: refreshTrainingAdmin },
-  servicePackages: { label: "套餐管理", refresh: refreshServicePackages },
+  servicePackages: { label: "套餐管理", refresh: refreshPackageManagement },
+  packageStore: { label: "服务套餐", refresh: refreshPackageStore },
   users: { label: "用户管理", refresh: refreshUsers },
   questionBank: { label: "面试题库", refresh: refreshQuestionBank },
   vouchers: { label: "积分与卡密", refresh: refreshVouchers },
@@ -134,7 +135,7 @@ function allowedViews(user = requireAuthenticatedUser()) {
     return user.is_admin
       ? ["live", "users", "servicePackages", "questionBank", "trainingAdmin", "codingAdmin", "announcementsAdmin", "homeLayoutAdmin", "vouchers", "systemSettings", "trends", "interview", "contest", "profile"]
       : ["adminDenied"];
-  const views = ["home", "referrals", "training", "trends", "coding", "live", "profile"];
+  const views = ["home", "packageStore", "referrals", "training", "trends", "coding", "live", "profile"];
   if (user.can_interview) views.push("interview");
   if (user.can_exam) views.push("contest");
   return views;

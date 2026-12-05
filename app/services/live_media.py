@@ -103,3 +103,11 @@ async def permission(lid, uid, speak, share):
         room=room(lid), identity=str(uid), permission=api.ParticipantPermission(
             can_subscribe=True, can_publish=bool(speak or share), can_publish_data=False,
             can_publish_sources=[mapping[source] for source in sources(speak, share)])))
+
+
+def recording_profile(quality=None):
+    """Resolve the selected preset, retaining configured encoding for older clients."""
+    config = settings()
+    if quality is None:
+        return {key: config[f'recording_{key}'] for key in ('width', 'height', 'video_bitrate')}
+    return config['recording_presets'][quality]

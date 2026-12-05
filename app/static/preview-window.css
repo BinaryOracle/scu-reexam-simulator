@@ -1,0 +1,17 @@
+/* Nonmodal floating windows: course pages remain interactive outside the window. */
+.account-dialog.preview-window{position:fixed;inset:auto;left:50%;top:50%;width:min(1120px,calc(100vw - 96px));height:min(820px,calc(100dvh - 100px));min-width:min(420px,calc(100vw - 24px));min-height:min(300px,calc(100dvh - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:0;padding:0;overflow:hidden;resize:both;transform:translate(-50%,-50%);border:1px solid #dcd9d3;border-radius:12px;background:#faf9f6;box-shadow:0 18px 64px #23272c35}
+.account-dialog.preview-window[open]{display:flex;flex-direction:column}
+.account-dialog.preview-window .dialog-header{display:flex;align-items:center;gap:12px;flex:none;padding:13px 18px;border-bottom:1px solid #e3e0db;background:#fffdfa;cursor:move;touch-action:none;user-select:none}
+.preview-window-heading{display:grid;flex:1;min-width:0;gap:4px}
+.account-dialog.preview-window h2{margin:0;color:#393c42;font-size:16px;line-height:1.4}
+.preview-window-name{overflow:hidden;margin:0;color:#726d65;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.account-dialog.preview-window .preview-window-expand{flex:none;min-height:32px;padding:6px 10px;border:1px solid #deddd9;border-radius:6px;background:#fff;color:#555a61;font-size:12px;line-height:1.4}
+.account-dialog.preview-window .icon-button{flex:none;width:32px;height:32px;border-radius:6px;color:#63656b;font-size:22px}
+.account-dialog.preview-window .dialog-body{position:relative;display:flex;flex:1;min-width:0;min-height:0;max-height:none;overflow:hidden;padding:0;background:#edeeef}
+.account-dialog.preview-window.is-expanded{inset:0;left:0;top:0;width:100vw;height:100dvh;min-width:0;min-height:0;max-width:none;max-height:none;resize:none;transform:none;border:0;border-radius:0}
+.account-dialog.preview-window.learning-image-dialog .dialog-body{flex-direction:column}
+.preview-image-viewport{flex:1;min-height:0;overflow:auto;padding:18px;scrollbar-gutter:stable}
+.account-dialog.preview-window .preview-image-viewport img{display:block;max-width:none;height:auto;margin:0 auto;box-shadow:0 2px 10px #252b3420}
+@media(max-width:640px){.account-dialog.preview-window{width:calc(100vw - 24px);height:calc(100dvh - 80px)}.account-dialog.preview-window .dialog-header{gap:8px;padding:10px 12px}.account-dialog.preview-window h2{font-size:14px}.preview-image-viewport{padding:10px}}
+.preview-image-viewport,.course-document-preview-pages{touch-action:pan-x pan-y;overscroll-behavior:contain;overflow-anchor:none;outline:none}
+.preview-image-viewport:focus-visible,.course-document-preview-pages:focus-visible{outline:2px solid #7188a6;outline-offset:-2px}

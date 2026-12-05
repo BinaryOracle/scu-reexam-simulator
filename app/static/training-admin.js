@@ -1,7 +1,7 @@
 /** Training-only administration; submission review never lists private drafts. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, badge, requestText } from './ui.js?v=20261114-ui-v17';
-import { selectField, chapterNames, pagination, questionEditor, questionPreview, clearLearningMedia } from './training-ui.js?v=20261121-question-markdown-v1';
+import { selectField, chapterNames, pagination, questionEditor, questionPreview, clearLearningMedia } from './training-ui.js?v=20261205-workbook-pinch-v2';
 let listRequest=0;
 let generation=0, settings=null, tab='pending', page=1, query='', collection='', section='';
 function live(key,token) { return key===generation && token===state.token && !$('trainingAdmin').hidden; }
@@ -18,11 +18,10 @@ function render() {
   if(tab==='public')head.append(button('新增公开题',()=>questionEditor(settings.collections,null,async data=>{await api('/admin/training/questions',{method:'POST',body:JSON.stringify(data)});await refreshSavedQuestions('公开训练题已保存');},true,section||'interview',collection),'button primary'));
   root.append(head);
   const tabs=el('div','','learning-tabs');
-  for(const [value,label] of [['pending','投稿审核'],['public','公开题库'],['rewards','打卡奖励'],['contribution','投稿奖励'],['settings','训练设置']]) {
+  for(const [value,label] of [['pending','投稿审核'],['public','公开题库'],['rewards','打卡奖励'],['settings','训练设置']]) {
     const control=button(label,async()=>{tab=value;page=1;render();await list();},`button ${tab===value?'primary':'quiet'}`);control.setAttribute('aria-pressed',String(tab===value));tabs.append(control);
   }root.append(tabs);
   if(tab==='settings'){renderSettings(root);return;}
-  if(tab==='contribution'){renderContribution(root);return;}
   if(tab!=='rewards'){
     const filters=el('form','','learning-filters learning-admin-filters');
     const chapter=selectField('篇章筛选',[['','全部篇章'],...Object.entries(chapterNames)],section);
@@ -42,7 +41,7 @@ async function refreshSavedQuestions(message) {
   catch (error) { notify(`题目已保存，但列表刷新失败：${error.message}。请刷新列表查看。`, 'error'); }
 }
 async function list() {
-  if(tab==='settings'||tab==='contribution'||$('trainingAdmin').hidden||!state.user?.is_admin)return;
+  if(tab==='settings'||$('trainingAdmin').hidden||!state.user?.is_admin)return;
   const request=++listRequest;
   const key=generation,token=state.token,current=tab;
   const params=new URLSearchParams({section_id:section,page,status:tab,collection_id:collection,q:query});
@@ -79,15 +78,6 @@ async function list() {
   }pagination(root,result,async value=>{page=value;await list();});
 }
 
-async function renderContribution(root) {
-  const value=await api('/admin/training/contribution-rewards');
-  const panel=el('section','','panel contribution-admin');
-  const heading=el('div');heading.append(el('span','CONTRIBUTION REWARDS','eyebrow'),el('h2','题库投稿奖励'),el('p','仅统计规则生效后审核通过并公开的普通用户题目。规则变更不重算历史投稿。','muted'));
-  panel.append(heading,el('p',`当前规则：每 ${value.policy.questions_per_reward} 道审核通过的题目奖励 ${value.policy.credits_per_reward} 积分。请在“卡密与积分 → 积分奖励规则”统一调整。`,'muted'),button('前往积分奖励规则',()=>window.dispatchEvent(new CustomEvent('navigate-view',{detail:{view:'vouchers'}})),'button secondary'),el('p','当前统计 ' + value.total + ' 个普通用户 · 规则版本 ' + value.policy.id,'muted'));
-  const table=el('div','','contribution-admin-list');
-  for(const item of value.items){const row=el('div','','contribution-admin-row');row.append(el('strong',item.username),el('span',item.approved_count+' 道通过'),el('span','累计 +'+item.credits_earned+' 积分'));table.append(row);}
-  panel.append(table);root.append(panel);
-}
 function renderSettings(root){
   const panel=el('section','','learning-setup');panel.append(el('h2','每日目标与练习长度'),el('p','目标修改对下一个自然日或当天尚未开始训练的用户生效，已开始用户保留当日目标。','muted'));
   const form=el('form','','learning-filters learning-settings-form');

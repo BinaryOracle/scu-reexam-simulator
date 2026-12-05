@@ -5,7 +5,9 @@ import { refreshAccountSettings, setupAccountSettings } from "./profile-account.
 
 import { refreshTransfers } from "./credit-transfers.js?v=20261122-profile-load-guard-v1";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261124-feishu-mobile-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261204-package-delete-rules-v2';
+import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';
+import { dialogShell } from './service-packages.js?v=20261204-package-delete-rules-v2';
 
 let voucherPackage = "";
 let voucherPage = 1;
@@ -272,6 +274,94 @@ export async function refreshInterviewShop() {
     : `剩余 ${data.remaining} 次模拟面试 · 正式开始时消耗 1 次`;
 }
 
+async function openRebateRequest(item) {
+  const path = `/profile/referrals/${item.id}/rebate-request`;
+  const preview = await api(path);
+  const { dialog, body } = dialogShell(`返利兑换申请 · ${item.username}`);
+  body.append(el('p', '申请兑换以下待兑换返利。提交后状态仍为待兑换，平台核对并实际发放后再标记为已兑换。', 'package-help'));
+  const total = el('div', '', 'rebate-request-total');
+  total.append(el('span', '本次申请金额'), el('strong', packageMoney(preview.amount_fen)));
+  const breakdown = el('div', '', 'rebate-request-breakdown');
+  breakdown.append(el('strong', '套餐返利明细'));
+  for (const purchase of preview.items) {
+    const row = el('div', '', 'rebate-request-item');
+    const label = el('div');
+    label.append(el('strong', purchase.package_name),
+      el('small', `购买金额 ${packageMoney(purchase.price_fen)} · 返利比例 ${(purchase.rebate_basis_points / 100).toFixed(2)}%`));
+    row.append(label, el('strong', packageMoney(purchase.rebate_fen)));
+    breakdown.append(row);
+  }
+  body.append(total, breakdown);
+  const previous = preview.request;
+  if (previous && previous.mail_status !== 'failed') {
+    const receipt = el('div', '', 'rebate-request-receipt');
+    const status = previous.mail_status === 'sent' ? '申请通知已发送' : '申请已保存，通知正在发送';
+    receipt.append(el('strong', status), el('span', `${previous.contact_type === 'phone' ? '微信绑定手机号' : '微信号'}：${previous.contact}`));
+    if (previous.mail_error) receipt.append(el('small', previous.mail_error));
+    body.append(receipt, button('知道了', () => dialog.close(), 'button primary'));
+    return;
+  }
+  if (previous?.mail_error) body.append(el('p', `上次通知未发送成功：${previous.mail_error}。可以核对联系方式后重试。`, 'interest-mail-warning'));
+  const form = el('form', '', 'interest-contact-form rebate-request-form');
+  const fieldset = el('fieldset', '', 'interest-contact-types');
+  fieldset.append(el('legend', '选择联系方式'));
+  const radios = [];
+  for (const [kind, label] of [['wechat', '微信号'], ['phone', '微信绑定手机号']]) {
+    const wrapper = el('label');
+    const radio = el('input'); radio.type = 'radio'; radio.name = 'rebate_contact_type'; radio.value = kind;
+    radio.checked = previous ? previous.contact_type === kind : kind === 'wechat';
+    radios.push(radio); wrapper.append(radio, el('span', label)); fieldset.append(wrapper);
+    radio.addEventListener('change', updateInput);
+  }
+  const field = el('label', '', 'interest-contact-field');
+  const caption = el('span', '微信号');
+  const contact = el('input'); contact.required = true; contact.maxLength = 80;
+  contact.autocomplete = 'off'; contact.spellcheck = false;
+  contact.value = previous?.contact || ''; field.append(caption, contact);
+  const feedback = el('p', '', 'form-error interest-form-feedback'); feedback.hidden = true;
+  feedback.setAttribute('role', 'alert');
+  const actions = el('div', '', 'interest-form-actions');
+  actions.append(button('取消', () => dialog.close()), (() => {
+    const submit = el('button', previous ? '重试发送申请' : '提交兑换申请', 'button primary');
+    submit.type = 'submit'; return submit;
+  })());
+  form.append(fieldset, field, el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
+  body.append(form);
+  function updateInput() {
+    const kind = radios.find(radio => radio.checked).value;
+    caption.textContent = kind === 'phone' ? '微信绑定手机号' : '微信号';
+    contact.type = kind === 'phone' ? 'tel' : 'text';
+    contact.inputMode = kind === 'phone' ? 'tel' : 'text';
+    contact.maxLength = kind === 'phone' ? 16 : 80;
+    contact.placeholder = kind === 'phone' ? '11 位手机号，海外号码请带 + 国际区号' : '请输入你的微信号';
+    contact.setCustomValidity(''); feedback.hidden = true;
+  }
+  contact.addEventListener('input', () => { contact.setCustomValidity(''); feedback.hidden = true; });
+  updateInput();
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const kind = radios.find(radio => radio.checked).value;
+    const value = contact.value.trim();
+    if (!value || /\s/.test(value) || (kind === 'phone' && !/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(value))) {
+      feedback.textContent = kind === 'phone' ? '请输入有效的微信绑定手机号。' : '请输入完整微信号，不要包含空格。';
+      feedback.hidden = false; contact.focus(); return;
+    }
+    const submit = form.querySelector('[type="submit"]');
+    void run(async () => {
+      try {
+        const result = await api(path, { method: 'POST', body: JSON.stringify({ contact_type: kind, contact: value }) });
+        if (dialog.open) dialog.close();
+        notify(result.mail_status === 'failed' ? '申请已保存，但邮件通知失败；请稍后重试。' : '返利兑换申请已提交，平台会核对后联系你。',
+          result.mail_status === 'failed' ? 'error' : 'success');
+      } catch (error) {
+        if (!dialog.open) return;
+        feedback.textContent = error.message; feedback.hidden = false;
+      }
+    }, submit);
+  });
+  contact.focus();
+}
+
 async function renderReferrals(request, token) {
   const root = $("referralContent");
   const data = await api('/profile/referrals');
@@ -294,7 +384,7 @@ async function renderReferrals(request, token) {
   title.append(el('div', 'YOUR REFERRAL', 'eyebrow'), el('h2', '分享邀请，查看返利'));
   const intro = el('p', `新用户首次注册并填写邀请码后，你将获得 ${data.signup_reward_points} 积分。`);
   const details = el('div', '', 'referral-policy');
-  details.append(el('strong', '服务返利说明'), el('p', `邀请成功注册可获得 ${data.signup_reward_points} 积分；被邀请用户购买套餐后，按购买时该套餐的返利比例计算现金返利；每个套餐的价格、比例与返利金额可点击购买明细查看。返利兑换请联系微信：ZDH200212zdh。`));
+  details.append(el('strong', '服务返利说明'), el('p', `邀请成功注册可获得 ${data.signup_reward_points} 积分；被邀请用户购买套餐后，按购买时该套餐的返利比例计算现金返利；每个套餐的价格、比例与返利金额可点击购买明细查看。点击邀请记录中的绿色「待兑换」按钮，填写微信号或微信绑定手机号即可提交兑换申请。`));
   const codeField = el('div', '', 'referral-share-field');
   const code = el('code', data.invite_code);
   const copyCode = button('复制邀请码', async () => {
@@ -317,7 +407,7 @@ async function renderReferrals(request, token) {
   if (!data.items.length) list.append(emptyState('还没有邀请记录', '分享邀请码或邀请链接，新用户首次注册时填写即可建立邀请关系。', '◇'));
   else {
     const head = el('div', '', 'referral-row referral-list-head');
-    head.append(el('span', '用户名'), el('span', '套餐服务'), el('span', '返利状态'));
+    head.append(el('span', '用户名'), el('span', '套餐服务'), el('span', '返利'));
     list.append(head);
   }
   for (const item of data.items) {
@@ -326,7 +416,12 @@ async function renderReferrals(request, token) {
     identity.append(el('strong', item.username), el('small', item.email || '未绑定邮箱'));
     const summary = purchaseSummaryButton(item, () => openPurchaseDetails(item));
     summary.classList.add('referral-service');
-    row.append(identity, summary, el('span', rebateText(item.rebate_status), `referral-rebate-state ${item.rebate_status}`));
+    const status = item.rebate_status === 'redeemed' ? 'redeemed' : item.rebate_status === 'pending' ? 'pending' : 'unset';
+    const control = button(rebateText(status), () => openRebateRequest(item), `referral-rebate-state ${status}`);
+    control.disabled = status !== 'pending';
+    control.setAttribute('aria-label', `${item.username}的返利状态：${rebateText(status)}`);
+    if (status === 'pending') control.title = '点击申请兑换这位用户产生的待返利金额';
+    row.append(identity, summary, control);
     list.append(row);
   }
   const sharing = el('div', '', 'referral-share-grid');

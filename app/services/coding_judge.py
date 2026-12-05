@@ -22,18 +22,32 @@ class JudgeUnavailable(RuntimeError):
 def availability():
     """Check the local compiler image without pulling images or executing user code."""
     cfg = load_config()['judge']
-    notice = '公开样例评测，仅验证题面样例，不代表完整隐藏测试。'
+    def result(reason, notice):
+        ready = reason == 'ready'
+        return {'available': ready, 'languages': list(LANGUAGES) if ready else [],
+                'reason': reason, 'notice': notice}
+
     if not shutil.which('docker'):
-        return {'available': False, 'languages': [], 'notice': '样例评测暂不可用：服务器尚未安装 Docker。'}
+        return result('docker_missing', '样例评测暂不可用：服务器尚未安装 Docker，或应用账号的 PATH 中没有 Docker。')
     try:
-        result = subprocess.run(['docker', 'image', 'inspect', '--format', '{{json .Config.Labels}}', cfg['image']],
+        daemon = subprocess.run(['docker', 'info', '--format', '{{.ServerVersion}}'],
                                 capture_output=True, text=True, timeout=cfg['cleanup_timeout_seconds'])
-        labels = json.loads(result.stdout) if result.returncode == 0 else {}
-        ready = (labels or {}).get('scu.coding.languages') == 'cpp11,c,python3'
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        ready = False
-    return {'available': ready, 'languages': list(LANGUAGES) if ready else [],
-            'notice': notice if ready else '样例评测暂不可用：请启动 Docker 并构建 judge/Dockerfile 对应的评测镜像。'}
+        if daemon.returncode:
+            return result('docker_unreachable', '样例评测暂不可用：应用账号无法连接 Docker，请管理员检查 Docker 服务与 socket 权限；调整用户组后需重启应用服务。')
+        image = subprocess.run(['docker', 'image', 'inspect', '--format', '{{json .Config.Labels}}', cfg['image']],
+                               capture_output=True, text=True, timeout=cfg['cleanup_timeout_seconds'])
+        if image.returncode:
+            return result('image_missing', '样例评测暂不可用：配置的评测镜像无法读取，请管理员使用相同的 SCU_CONFIG 运行 scripts/prepare_judge.sh。')
+        labels = json.loads(image.stdout)
+    except subprocess.TimeoutExpired:
+        return result('probe_timeout', '样例评测检查超时，请管理员检查 Docker 响应、服务器负载与评测检查超时配置。')
+    except OSError:
+        return result('docker_unreachable', '样例评测暂不可用：无法启动 Docker 命令，请管理员检查应用运行账号与 Docker 安装。')
+    except ValueError:
+        return result('image_incompatible', '样例评测镜像信息无效，请管理员重新构建评测镜像。')
+    if not isinstance(labels, dict) or labels.get('scu.coding.languages') != 'cpp11,c,python3':
+        return result('image_incompatible', '样例评测镜像不支持所需语言，请管理员运行 scripts/prepare_judge.sh 重新构建镜像。')
+    return result('ready', '公开样例评测，仅验证题面样例，不代表完整隐藏测试。')
 
 
 def _run_container(cfg, mounts, command, stdin, timeout):

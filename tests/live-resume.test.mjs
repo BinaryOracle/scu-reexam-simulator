@@ -50,9 +50,9 @@ async function fixture({storage=new Map([['live-room-lesson','7']]),status='live
   const course=modules({configureCourseLearning(){},renderCoursePage:async()=>{},clearCourseLearning(){}});
   const model=new vm.SourceTextModule(modelSource,{context});await model.link(()=>{});await model.evaluate();
   const dependencies={api:apiModule,ui,course,model,room:modules({Classroom}),empty:modules({emptyState:()=>new Element('div')}),
-    devices:modules({mediaLease(){}}),route:modules({writeAppRoute:path=>{location.hash=`#view=${path}`;}})};
+    devices:modules({mediaLease(){}}),replay:modules({mountReplayPlayback(){}}),route:modules({writeAppRoute:path=>{location.hash=`#view=${path}`;}})};
   const live=new vm.SourceTextModule(liveSource,{context});
-  await live.link(path=>path.includes('api.js')?dependencies.api:path.includes('live-ui.js')?dependencies.ui:path.includes('live-model')?dependencies.model:
+  await live.link(path=>path.includes('replay-player')?dependencies.replay:path.includes('api.js')?dependencies.api:path.includes('live-ui.js')?dependencies.ui:path.includes('live-model')?dependencies.model:
     path.includes('course-learning')?dependencies.course:path.includes('live-room')?dependencies.room:path.includes('live-devices')?dependencies.devices:
       path.includes('view-route')?dependencies.route:dependencies.empty);
   await live.evaluate();

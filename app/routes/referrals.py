@@ -1,10 +1,11 @@
 """Invitation history and administrator-managed package purchases and cash rebate state."""
 from decimal import Decimal
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 from app.db import connect
 from app.services.auth import administrator, current_user, managed_user
-from app.services import referrals, service_packages
+from app.services import referrals, rebate_requests, service_packages
+from app.contact_details import ContactDetails
 
 router = APIRouter()
 
@@ -53,6 +54,10 @@ class RebateUpdate(BaseModel):
     redeemed: StrictBool
 
 
+class RebateRequestCreate(ContactDetails):
+    pass
+
+
 def _ordinary_user(db, uid, actor):
     if managed_user(db, uid, actor)['is_admin']:
         raise HTTPException(404, '普通用户不存在')
@@ -73,10 +78,51 @@ def referred_purchases(uid: int, user=Depends(current_user)):
         return service_packages.purchases(db, uid)
 
 
+@router.get('/api/profile/referrals/{uid}/rebate-request')
+def rebate_request_preview(uid: int, response: Response, user=Depends(current_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    with connect() as db:
+        db.execute('BEGIN')
+        return rebate_requests.preview(db, user['id'], uid)
+
+
+@router.post('/api/profile/referrals/{uid}/rebate-request', status_code=201)
+def create_rebate_request(uid: int, payload: RebateRequestCreate, response: Response,
+                          background_tasks: BackgroundTasks, user=Depends(current_user)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        result, created, enqueue = rebate_requests.create(
+            db, user['id'], uid, payload.contact_type, payload.contact)
+    response.headers['Cache-Control'] = 'no-store'
+    if enqueue:
+        background_tasks.add_task(rebate_requests.process_notification, result['id'])
+    if not created:
+        response.status_code = 200
+    return result
+
+
 @router.get('/api/admin/service-packages')
 def packages(user=Depends(administrator)):
     with connect() as db:
         return service_packages.catalog(db)
+
+
+@router.get('/api/admin/rebate-requests')
+def admin_rebate_requests(page: int = Query(default=1, ge=1),
+                          page_size: int = Query(default=10, ge=1, le=100),
+                          mail_status: str = Query(default='', pattern='^(|pending|processing|sent|failed)$'),
+                          q: str = Query(default='', max_length=200), user=Depends(administrator)):
+    with connect() as db:
+        return rebate_requests.list_requests(db, user, page=page, page_size=page_size,
+                                             mail_status=mail_status, q=q)
+
+
+@router.delete('/api/admin/rebate-requests/{request_id}', status_code=204)
+def delete_admin_rebate_request(request_id: int, user=Depends(administrator)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        rebate_requests.delete_request(db, request_id, user)
+    return Response(status_code=204)
 
 
 @router.post('/api/admin/service-packages', status_code=201)
@@ -91,6 +137,14 @@ def update_package(pid: int, payload: PackageUpdate, user=Depends(administrator)
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return service_packages.save_package(db, pid, payload.model_dump(exclude_unset=True), user)
+
+
+@router.delete('/api/admin/service-packages/{pid}', status_code=204)
+def delete_package(pid: int, user=Depends(administrator)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        service_packages.delete_package(db, pid)
+    return Response(status_code=204)
 
 
 @router.get('/api/admin/users/{uid}/package-purchases')
@@ -153,4 +207,6 @@ def update_rebate(uid: int, payload: RebateUpdate, user=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         _ordinary_user(db, uid, user)
+        if not payload.redeemed:
+            raise HTTPException(409, '返利状态只能从待兑换标记为已兑换，不能恢复为待兑换')
         return service_packages.settle(db, uid, payload.redeemed)

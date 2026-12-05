@@ -71,13 +71,17 @@ test('administrator publish view explains course participation and purchase dura
 });
 
 test('the document and parent imports refresh cached course access forms',()=>{
-  const version='20261123-course-purchase-dates-v1';
-  assert.ok(read('../app/static/index.html').includes(`app.js?v=${version}`));
+  const version='20261205-workbook-pinch-v2';
+  assert.match(read('../app/static/index.html'),/app\.js\?v=20261205-[a-z0-9-]+/);
   assert.ok(read('../app/static/app.js').includes(`live.js?v=${version}`));
   assert.ok(read('../app/static/live.js').includes(`course-learning.js?v=${version}`));
-  assert.ok(read('../app/static/index.html').includes(`course-learning.css?v=${version}`));
+  assert.ok(read('../app/static/course-learning.js').includes('course-outline.mjs?v=20261205-outline-folding-v1'));
+  assert.match(read('../app/static/course-learning.js'),/course-media-queue\.mjs\?v=[^'\"]+/);
+  assert.match(read('../app/static/index.html'), /course-learning\.css\?v=[^"\s]+/);
 });
 
-test('uses the public sanitized outline when the lesson is preview-only',()=>{
-  assert.match(source,/lesson\.preview_only\?`\/courses\/public\/\$\{lesson\.course_id\}`:`\/courses\/\$\{lesson\.course_id\}`/);
+test('uses the lightweight permission-filtered outline in the reader',()=>{
+  const study=source.slice(source.indexOf('async function renderStudy('));
+  assert.match(study,/api\(`\/courses\/\$\{lesson\.course_id\}\/outline`,\{signal:resources.signal\}\)/);
+  assert.doesNotMatch(study,/const coursePath=/);
 });

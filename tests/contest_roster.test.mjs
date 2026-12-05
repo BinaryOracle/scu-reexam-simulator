@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../app/static/contest-roster.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const selectionSource = readFileSync(new URL('../app/static/course-learning.js', import.meta.url), 'utf8');
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
 function fixture(api) {
   const context = vm.createContext({ api, state: { token: 'same-session' } });
@@ -32,4 +33,13 @@ test('cancelling or changing login invalidates pending roster loads', async () =
     assert.equal(await loading, false);
     assert.throws(() => f.ids(), /参赛名单尚未加载完成/);
   }
+});
+
+test('contest and course rosters share identity search and filtered select toggle', () => {
+  assert.match(source, /filterRosterUsers\(users\.filter/);
+  assert.match(source, /toggleFilteredRosterSelection\(selected, filtered\(\)\)/);
+  assert.match(source, /飞书或微信手机号/);
+  assert.match(selectionSource, /filterRosterUsers\(people\.filter/);
+  assert.match(selectionSource, /toggleFilteredRosterSelection\(chosen,filteredPeople\(\)\)/);
+  assert.match(selectionSource, /飞书或微信手机号/);
 });

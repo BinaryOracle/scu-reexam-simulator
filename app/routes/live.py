@@ -5,6 +5,7 @@ import hashlib
 import secrets
 import time
 from pathlib import Path
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ConfigDict, StrictBool, StrictInt
@@ -13,6 +14,7 @@ from app.db import connect
 from app.services.auth import current_user, administrator
 from app.services import live as store, live_media as media
 from app.services import course_learning as learning
+from app.services import replay_optimizer
 
 router = APIRouter(prefix='/api/live', tags=['live'])
 _grant_locks = {}
@@ -59,6 +61,7 @@ class MessageInput(BaseModel):
 
 class RecordingInput(BaseModel):
     action: str = Field(pattern='^(start|stop|reconcile)$')
+    quality: Literal['480p', '720p', '1080p'] | None = None
 
 
 def course_view(db, row, user):
@@ -72,8 +75,10 @@ def course_view(db, row, user):
 @router.get('/people')
 def people(q: str = Query(default='', max_length=100), user=Depends(administrator)):
     with connect() as db:
-        return [dict(row) for row in db.execute('''SELECT id,username FROM users WHERE is_active=1
-            AND (is_admin=0 OR ?=1 OR id=?) AND instr(lower(username),lower(?))>0 ORDER BY username LIMIT 100''',
+        from app.services.service_packages import active_package_ids_by_user
+        package_ids = active_package_ids_by_user(db)
+        return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute('''SELECT id,username,email,feishu_mobile,wechat_contact FROM users WHERE is_active=1
+            AND (is_admin=0 OR ?=1 OR id=?) AND instr(lower(username),lower(?))>0 ORDER BY username''',
             (user['is_superadmin'], user['id'], q))]
 
 
@@ -167,9 +172,6 @@ def update_lesson(lid: int, payload: LessonInput, user=Depends(administrator)):
             raise HTTPException(409, '直播期间不能修改课次')
         db.execute('UPDATE live_lessons SET title=?,description=?,starts_at=? WHERE id=?',
                    (payload.title, payload.description, payload.starts_at, lid))
-        if row.get('course_lesson_id'):
-            db.execute('UPDATE course_lessons SET title=?,description=? WHERE id=?',
-                       (payload.title, payload.description, row['course_lesson_id']))
         row, parent = store.lesson(db, lid, user)
         return store.lesson_view(db, row, parent, user)
 
@@ -184,6 +186,8 @@ def delete_files(files):
     for kind, name in files:
         try:
             private_path(kind, name).unlink(missing_ok=True)
+            if kind == 'recordings':
+                replay_optimizer.remove(private_path(kind, name))
         except OSError as error:
             raise HTTPException(503, '课程记录已删除，但私有文件清理失败，请联系管理员清理存储') from error
 
@@ -205,18 +209,18 @@ def delete_course(cid: int, user=Depends(administrator)):
 
 @router.delete('/lessons/{lid}')
 def delete_lesson(lid: int, user=Depends(administrator)):
+    """Delete one inactive live session without deleting its course lesson or sibling content."""
     with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
         row, _ = store.lesson(db, lid, user, manager=True)
-        if row['status'] == 'live':
-            raise HTTPException(409, '请先结束直播')
+        learning.detach_live_session(db, lid)
         files = deletion_files(db, 'lesson', lid)
-        course_lesson_id = row.get('course_lesson_id')
-        section_id = db.execute('SELECT section_id FROM course_lessons WHERE id=?',
-                                (course_lesson_id,)).fetchone() if course_lesson_id else None
-        db.execute('DELETE FROM course_lessons WHERE id=?', (course_lesson_id,))
+        linked_lessons = [item['lesson_id'] for item in db.execute(
+            'SELECT DISTINCT lesson_id FROM course_lesson_items WHERE live_lesson_id=?', (lid,))]
+        db.execute('DELETE FROM course_lesson_items WHERE live_lesson_id=?', (lid,))
         db.execute('DELETE FROM live_lessons WHERE id=?', (lid,))
-        if section_id:
-            learning.compact_positions(db, 'course_lessons', 'section_id', section_id['section_id'])
+        for course_lesson_id in linked_lessons:
+            learning.compact_positions(db, 'course_lesson_items', 'lesson_id', course_lesson_id)
     delete_files(files)
     return {}
 
@@ -287,6 +291,8 @@ async def join(lid: int, user=Depends(current_user)):
             ON CONFLICT(lesson_id,user_id) DO UPDATE SET seen=excluded.seen,muted=excluded.muted''', (lid, user['id'], time.time(), speak, share, lid, user['id']))
         return {'url': media.settings()['url'], 'token': media.token(lid, user, speak, share),
                 'identity': str(user['id']), 'is_host': host, 'can_speak': speak, 'can_share': share,
+                'recording_qualities': [{'value': value, 'label': label} for value, label in
+                    [('480p', '流畅 · 480P'), ('720p', '高清 · 720P'), ('1080p', '超清 · 1080P')]],
                 'screen_share': {key: media.settings()[f'screen_share_{key}']
                                  for key in ('width', 'height', 'frame_rate', 'max_bitrate')}}
 
@@ -521,6 +527,8 @@ def apply_recording_info(db, row, info):
         error = row['error']
     db.execute('UPDATE live_recordings SET egress_id=?,status=?,error=? WHERE id=?',
                (info.egress_id, status, error, row['id']))
+    if status == 'ready':
+        replay_optimizer.enqueue(private_path('recordings', row['path']))
     return status
 
 
@@ -587,17 +595,18 @@ async def recording(lid: int, payload: RecordingInput, user=Depends(current_user
             raise HTTPException(409, '请先共享屏幕或开启摄像头/麦克风，确认课堂中出现音视频后再开始录制。')
         filename = secrets.token_hex(24) + '.mp4'
         private_path('recordings', filename)
-        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'starting',?)", (lid, filename)).lastrowid
+        profile = media.recording_profile(payload.quality)
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path,quality) VALUES (?,'starting',?,?)", (lid, filename, payload.quality or '')).lastrowid
         # Persist intent before remote work: an interrupted request must not silently start a second recorder.
         db.commit()
         try:
             result = await media.call('egress', 'start_room_composite_egress', api.RoomCompositeEgressRequest(
                 room_name=media.room(lid), layout='grid',
                 advanced=api.EncodingOptions(
-                    width=media.settings()['recording_width'],
-                    height=media.settings()['recording_height'],
+                    width=profile['width'],
+                    height=profile['height'],
                     framerate=media.settings()['recording_frame_rate'],
-                    video_bitrate=media.settings()['recording_video_bitrate'],
+                    video_bitrate=profile['video_bitrate'],
                     audio_bitrate=media.settings()['recording_audio_bitrate']),
                 file_outputs=[api.EncodedFileOutput(
                     file_type=api.EncodedFileType.MP4, filepath=str(Path(media.settings()['egress_directory']) / filename))]))
@@ -676,21 +685,36 @@ def recording_row(db, rid, user):
 @router.post('/recordings/{rid}/playback')
 def playback(rid: int, user=Depends(current_user)):
     with connect() as db:
-        recording_row(db, rid, user)
+        row = recording_row(db, rid, user)
+        path = private_path('recordings', row['path'])
+        if not path.is_file():
+            raise HTTPException(404, '录播文件不可用，请联系管理员')
+        smooth = replay_optimizer.cached(path)
+        optimizing = replay_optimizer.enqueue(path) if not smooth else False
         ticket = secrets.token_urlsafe(32)
         db.execute('DELETE FROM live_playback WHERE expires<?', (time.time(),))
         expires_in = media.settings()['playback_seconds']
         expires_at = time.time() + expires_in
         db.execute('INSERT INTO live_playback VALUES (?,?,?,?)', (hashlib.sha256(ticket.encode()).hexdigest(), rid,
                     user['id'], expires_at))
-        return {'url': f'/api/live/recordings/{rid}/file?ticket={ticket}', 'expires_at': expires_at, 'expires_in': expires_in}
+        original_url = f'/api/live/recordings/{rid}/file?ticket={ticket}'
+        fast_original = replay_optimizer.cached(path, 'original')
+        original_url += ('&quality=original&v=' + fast_original.stem.split('-')[0]) if fast_original else '&quality=source'
+        sources = [{'quality': 'original', 'label': '原画', 'url': original_url}]
+        if smooth:
+            sources.insert(0, {'quality': 'smooth', 'label': '流畅 · 推荐',
+                               'url': f'/api/live/recordings/{rid}/file?ticket={ticket}&quality=smooth&v={smooth.stem}'})
+        return {'url': sources[0]['url'], 'sources': sources, 'optimizing': optimizing,
+                'expires_at': expires_at, 'expires_in': expires_in}
 
 
 @router.get('/recordings/{rid}/file')
-def recording_file(rid: int, request: Request, ticket: str | None = None):
+def recording_file(rid: int, request: Request, ticket: str | None = None,
+                   quality: Literal['source', 'original', 'smooth'] = 'source',
+                   v: str | None = Query(default=None, pattern=r'^[a-f0-9]{24}$')):
     with connect() as db:
         if ticket:
-            user = db.execute('''SELECT u.* FROM live_playback p JOIN users u ON u.id=p.user_id
+            user = db.execute('''SELECT u.*,p.expires AS playback_expires FROM live_playback p JOIN users u ON u.id=p.user_id
                 WHERE p.token=? AND p.recording_id=? AND p.expires>? AND u.is_active=1''',
                 (hashlib.sha256(ticket.encode()).hexdigest(), rid, time.time())).fetchone()
             if not user:
@@ -701,5 +725,39 @@ def recording_file(rid: int, request: Request, ticket: str | None = None):
         path = private_path('recordings', row['path'])
         if not path.is_file():
             raise HTTPException(404, '录播文件不可用，请联系管理员')
-        return FileResponse(path, media_type='video/mp4', headers={'Cache-Control': 'private, no-store',
+        if quality != 'source':
+            if v:
+                suffix = '-original' if quality == 'original' else ''
+                path = path.parent / '.playback' / path.name / f'{v}{suffix}.mp4'
+            else:
+                path = replay_optimizer.cached(path, quality)
+            if not path or not path.is_file():
+                raise HTTPException(409, '播放版本尚未准备好，请重新打开回放')
+        cache_ttl = max(0, int(user['playback_expires'] - time.time())) if ticket else 60
+        return FileResponse(path, media_type='video/mp4', headers={
+            'Cache-Control': f'private, max-age={cache_ttl}, no-transform', 'Accept-Ranges': 'bytes',
+            'X-Accel-Buffering': 'no',
             'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'})
+
+
+@router.delete('/recordings/{rid}')
+@serialized_media_write
+async def delete_recording(rid: int, user=Depends(administrator)):
+    """Remove a terminal recording and revoke every issued playback ticket."""
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT * FROM live_recordings WHERE id=?', (rid,)).fetchone()
+        if not row:
+            raise HTTPException(404, '录播不存在')
+        store.lesson(db, row['lesson_id'], user, manager=True)
+        if row['status'] not in ('ready', 'failed', 'cancelled'):
+            raise HTTPException(409, '录制尚未结束，请先停止并确认录制状态后再删除')
+        path = private_path('recordings', row['path'])
+        try:
+            path.unlink(missing_ok=True)
+            replay_optimizer.remove(path)
+        except OSError as error:
+            raise HTTPException(503, '录播文件删除失败，请检查存储权限后重试') from error
+        db.execute('DELETE FROM live_playback WHERE recording_id=?', (rid,))
+        db.execute('DELETE FROM live_recordings WHERE id=?', (rid,))
+    return {'ok': True}

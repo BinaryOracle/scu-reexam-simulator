@@ -8,7 +8,7 @@ from .config import load_config
 from .services.security import hash_password
 from .services.password_vault import encrypt_password, initialize_key
 
-SCHEMA_VERSION = 46
+SCHEMA_VERSION = 54
 
 
 @contextmanager
@@ -106,6 +106,12 @@ def initialize():
         columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
         if 'is_active' not in columns:
             db.execute('ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1))')
+        columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
+        if 'feishu_mobile' not in columns:
+            db.execute("ALTER TABLE users ADD COLUMN feishu_mobile TEXT NOT NULL DEFAULT ''")
+        wechat_contact_added = 'wechat_contact' not in columns
+        if wechat_contact_added:
+            db.execute("ALTER TABLE users ADD COLUMN wechat_contact TEXT NOT NULL DEFAULT ''")
         columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
         for field in ('can_interview', 'can_exam'):
             if field not in columns:
@@ -311,5 +317,16 @@ def initialize():
         initialize_referrals(db)
         from .services.service_packages import initialize as initialize_service_packages
         initialize_service_packages(db)
+        from .services.package_interests import initialize as initialize_package_interests
+        initialize_package_interests(db)
+        if wechat_contact_added:
+            db.execute('''UPDATE users SET wechat_contact=(SELECT contact FROM package_interests
+                WHERE package_interests.user_id=users.id
+                  AND (contact_type='wechat' OR contact!=users.feishu_mobile)
+                ORDER BY created DESC,id DESC LIMIT 1)
+                WHERE wechat_contact='' AND EXISTS (SELECT 1 FROM package_interests
+                    WHERE user_id=users.id AND (contact_type='wechat' OR contact!=users.feishu_mobile))''')
+        from .services.rebate_requests import initialize as initialize_rebate_requests
+        initialize_rebate_requests(db)
         initialize_default_courses(db, imported_files)
         db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')

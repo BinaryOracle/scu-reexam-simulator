@@ -1,7 +1,7 @@
 /** Package catalog and shared purchase-detail reader. All money comes from server fen totals. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, confirmAction, run } from './ui.js?v=20261114-ui-v17';
-import { packageMoney, rebateText, filterPackages, insertPastedImages } from './service-package-model.mjs?v=20261123-packages-v2';
+import { packageMoney, rebateText, filterPackages, insertPastedImages } from './service-package-model.mjs?v=20261204-rebate-states-v1';
 export { rebateText };
 let catalog = [], page = 1, request = 0;
 const packageImageUrls = new Set();
@@ -9,7 +9,6 @@ let search = '', status = 'all';
 const pageSize = 8;
 const rateText = rate => `${Number((rate / 100).toFixed(2))}%`;
 const MODULE_LABELS = { training: '每日训练', coding: '算法带刷', interview: '模拟面试', exam: '上机考试' };
-const FEISHU_LABELS = { view: '可阅读', edit: '可编辑', full_access: '可管理' };
 
 function releasePackageImages(container = null) {
   for (const image of (container || document).querySelectorAll('img[data-package-object-url]')) {
@@ -23,7 +22,7 @@ function releasePackageImages(container = null) {
   }
 }
 
-async function hydratePackageImages(container, dialog = null) {
+export async function hydratePackageImages(container, dialog = null) {
   const token = state.token;
   for (const image of container.querySelectorAll('img')) {
     const match = /^\/api\/(?:admin\/)?announcements\/assets\/([a-f0-9]{32})$/.exec(image.getAttribute('src') || '');
@@ -31,7 +30,7 @@ async function hydratePackageImages(container, dialog = null) {
     image.removeAttribute('src');
     image.alt ||= '套餐详情图片';
     try {
-      const response = await fetch(`/api/admin/announcements/assets/${match[1]}`, {
+      const response = await fetch(`/api/${state.adminMode ? 'admin/' : ''}announcements/assets/${match[1]}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('图片加载失败');
@@ -47,7 +46,7 @@ async function hydratePackageImages(container, dialog = null) {
   }
 }
 
-function dialogShell(title, wide = false) {
+export function dialogShell(title, wide = false) {
   const previous = document.activeElement;
   const dialog = el('dialog', '', `account-dialog package-dialog${wide ? ' package-dialog-wide' : ''}`);
   const heading = el('h2', title); heading.id = `package-dialog-${crypto.randomUUID()}`;
@@ -127,12 +126,12 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       }, 'text-button danger'));
       if (manage) {
         const authorization = el('details', '', 'package-document-authorization');
-        authorization.append(el('summary', '查看文档授权状态'));
+        authorization.append(el('summary', '查看飞书邀请记录'));
         const status = el('div', '', 'package-help');
         const refresh = button('刷新状态', loadAuthorization, 'text-button');
-        const retry = button('重试文档授权', async () => {
+        const retry = button('重试发送邀请', async () => {
           await api(`${base}/${item.id}/benefits/retry`, { method: 'POST' });
-          notify('已重新提交文档授权，请稍后刷新状态。', 'info');
+          notify('已重新发送组织邀请。', 'info');
           await loadAuthorization();
         }, 'text-button');
         retry.hidden = true;
@@ -143,12 +142,12 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
           if (!authorization.isConnected || !dialog.open || token !== state.token) return;
           status.replaceChildren();
           const grants = result.grants.filter(grant => grant.kind === 'feishu');
-          if (!grants.length) status.append(el('p', '此记录没有文档授权任务。'));
-          const labels = { pending: '待处理', processing: '授权中', granted: '已授权', failed: '授权失败' };
+          if (!grants.length) status.append(el('p', '此套餐没有飞书组织邀请记录。'));
+          const labels = { pending: '待发送', processing: '发送中', granted: '已发送', failed: '发送失败' };
           for (const grant of grants) {
-            const inherited = grant.status === 'granted' && grant.payload?.recipient?.member_type === 'mobile';
-            const label = inherited ? '组织群聊可访问' : grant.status === 'pending' && grant.error.includes('等待用户接受') ? '等待用户接受邀请' : labels[grant.status] || grant.status;
-            status.append(el('p', `${grant.payload.resource.name || '飞书资料'} · ${label}${grant.error ? `：${grant.error}` : ''}`));
+            const inviteStatus = grant.payload?.invitation_status;
+            const label = inviteStatus === 'invited' ? '组织邀请已发送' : inviteStatus === 'already_member' ? '用户已在组织内' : labels[grant.status] || grant.status;
+            status.append(el('p', `组织邀请 · ${label}${grant.error ? `：${grant.error}` : ''}`));
           }
           retry.hidden = !grants.some(grant => ['pending', 'failed'].includes(grant.status));
           loaded = true;
@@ -175,47 +174,37 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       select.append(new Option(available.length ? '请选择要启用的套餐' : '暂无可启用的套餐', ''));
       for (const item of available) select.append(new Option(`${item.name} · ${packageMoney(item.price_fen)}`, item.id));
       label.append(select);
-      const recipientType = el('select'); recipientType.setAttribute('aria-label', '飞书授权对象类型');
-      recipientType.append(new Option('飞书手机号', 'mobile'), new Option('飞书邮箱', 'email'));
       const recipientId = el('input');
+      recipientId.type = 'tel'; recipientId.inputMode = 'tel'; recipientId.autocomplete = 'tel'; recipientId.maxLength = 16;
+      recipientId.pattern = '(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})';
+      recipientId.value = user.feishu_mobile || '';
+      recipientId.placeholder = '11 位手机号或含国际区号的手机号';
+      recipientId.title = '支持海外手机号，无需填写邮箱';
+      recipientId.setAttribute('aria-label', '飞书手机号');
       const recipientName = el('input'); recipientName.type = 'text'; recipientName.maxLength = 255;
-      recipientName.autocomplete = 'name'; recipientName.placeholder = '选填；留空将使用系统生成的学员名';
-      const invitationEmail = el('input'); invitationEmail.type = 'email'; invitationEmail.maxLength = 254;
-      invitationEmail.autocomplete = 'email'; invitationEmail.placeholder = '海外手机号邀请时必填';
+      recipientName.autocomplete = 'name'; recipientName.placeholder = '默认取手机号后四位，可修改';
+      if (recipientId.value) recipientName.value = recipientId.value.slice(-4);
       const recipientFields = el('div', '', 'package-recipient-fields'); recipientFields.hidden = true;
-      const typeLabel = el('label', '授权对象类型'); typeLabel.append(recipientType);
       const idLabel = el('label', '飞书手机号'); idLabel.append(recipientId);
       const nameLabel = el('label', '邀请显示姓名（选填）', 'feishu-recipient-name'); nameLabel.append(recipientName);
-      const invitationEmailLabel = el('label', '邀请邮箱（海外手机号需要）', 'feishu-recipient-name'); invitationEmailLabel.append(invitationEmail);
-      recipientFields.append(typeLabel, idLabel, nameLabel, invitationEmailLabel);
-      function syncRecipientType() {
-        const email = recipientType.value === 'email';
-        idLabel.firstChild.textContent = email ? '飞书邮箱' : '飞书手机号';
-        recipientId.type = email ? 'email' : 'tel';
-        recipientId.inputMode = email ? 'email' : 'tel';
-        if (email) recipientId.removeAttribute('pattern');
-        else recipientId.pattern = '(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})';
-        recipientId.title = email ? '请输入用户绑定飞书的邮箱' : '中国大陆手机号填 11 位；其他地区需加 + 国际区号';
-        recipientId.placeholder = email ? '请输入用户绑定飞书的邮箱' : '请输入飞书绑定手机号，如 13800138000';
-        recipientId.setAttribute('aria-label', email ? '飞书邮箱' : '飞书手机号');
-        nameLabel.hidden = email;
-        invitationEmailLabel.hidden = email;
-        recipientName.disabled = email || recipientFields.hidden;
-        invitationEmail.disabled = email || recipientFields.hidden;
-      }
-      recipientType.addEventListener('change', syncRecipientType);
-      syncRecipientType();
+      recipientFields.append(idLabel, nameLabel);
+      let generatedName = recipientId.value ? recipientId.value.slice(-4) : '';
+      recipientId.addEventListener('input', () => {
+        if (!recipientName.value || recipientName.value === generatedName) {
+          generatedName = recipientId.value.slice(-4);
+          recipientName.value = generatedName;
+        }
+      });
       select.addEventListener('change', () => {
         const chosen = available.find(value => value.id === Number(select.value));
         const hasFeishu = Boolean(chosen?.benefits?.feishu_resources?.length);
         recipientFields.hidden = !hasFeishu;
         recipientId.required = hasFeishu;
-        recipientId.disabled = recipientType.disabled = !hasFeishu;
-        recipientName.disabled = !hasFeishu || recipientType.value === 'email';
-        invitationEmail.disabled = !hasFeishu || recipientType.value === 'email';
+        recipientId.disabled = !hasFeishu;
+        recipientName.disabled = !hasFeishu;
       });
-      recipientId.disabled = recipientType.disabled = recipientName.disabled = invitationEmail.disabled = true;
-      const hint = el('p', '启用后自动开通套餐配置的模块权限、积分和课程。手机号用户接受组织邀请后会自动加入已获资料访问权的群聊，系统确认成员激活后记录群聊继承权限；绑定邮箱仍使用文档协作者授权。', 'package-help package-enable-hint');
+      recipientId.disabled = recipientName.disabled = true;
+      const hint = el('p', '套餐权益会正常开通；若套餐配置了飞书资料，系统只向填写的手机号发送组织邀请，不申请文档协作者权限，也不会轮询邀请是否接受。请先将资料共享给组织群聊。支持海外手机号，无需填写邮箱。', 'package-help package-enable-hint');
       const submit = el('button', '添加并启用套餐', 'button primary'); submit.type = 'submit'; submit.disabled = !available.length;
       const controls = el('div', '', 'package-enable-controls'); controls.append(label, submit);
       form.append(controls, recipientFields, hint);
@@ -223,10 +212,10 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
         event.preventDefault();
         if (!form.reportValidity()) return;
         void run(async () => {
-          if (!await confirmAction('确认要为该用户添加并启用所选套餐吗？系统会记录套餐服务金额与返利，并自动发放套餐配置的相关权益。若开启组织邀请且手机号未匹配成员，飞书会向该用户发送组织邀请。', { title: '启用套餐服务？', confirmText: '确认启用' })) return;
+          if (!await confirmAction('确认要为该用户添加并启用所选套餐吗？系统会记录套餐服务金额与返利，并自动发放套餐配置的相关权益。若套餐包含飞书资料，将仅向填写的手机号发送组织邀请。', { title: '启用套餐服务？', confirmText: '确认启用' })) return;
           if (!dialog.open || token !== state.token) return;
-          await api(base, { method: 'POST', body: JSON.stringify({ package_id: Number(select.value), ...(recipientFields.hidden ? {} : { feishu_recipient: { member_type: recipientType.value, member_id: recipientId.value.trim(), ...(recipientType.value === 'mobile' && recipientName.value.trim() ? { name: recipientName.value.trim() } : {}), ...(recipientType.value === 'mobile' && invitationEmail.value.trim() ? { email: invitationEmail.value.trim() } : {}) } }) }) });
-          notify(recipientFields.hidden ? '套餐服务已添加并启用，相关权益已处理。' : '套餐已启用，文档授权已提交，可在套餐明细中查看授权状态。'); await changed();
+          await api(base, { method: 'POST', body: JSON.stringify({ package_id: Number(select.value), ...(recipientFields.hidden ? {} : { feishu_recipient: { member_type: 'mobile', member_id: recipientId.value.trim(), ...(recipientName.value.trim() ? { name: recipientName.value.trim() } : {}) } }) }) });
+          notify(recipientFields.hidden ? '套餐服务已添加并启用，相关权益已处理。' : '套餐已启用，飞书组织邀请已提交。'); await changed();
         }, submit);
       });
       body.append(form);
@@ -269,14 +258,11 @@ function openPackageEditor(item = null) {
     const row = el('div', '', 'package-feishu-resource');
     const title = el('input'); title.value = resource.name || ''; title.placeholder = '资料名称'; title.setAttribute('aria-label', '飞书资料名称');
     const url = el('input'); url.value = resource.url || ''; url.placeholder = 'https://my.feishu.cn/drive/folder/...'; url.setAttribute('aria-label', '飞书文档或目录链接');
-    const perm = el('select'); perm.setAttribute('aria-label', '飞书文档权限');
-    for (const value of ['view', 'edit', 'full_access']) perm.append(new Option(FEISHU_LABELS[value], value));
-    perm.value = resource.permission || 'view';
-    row.append(title, url, perm, button('移除', () => row.remove(), 'text-button danger')); resourceList.append(row);
+    row.append(title, url, button('移除', () => row.remove(), 'text-button danger')); resourceList.append(row);
   }
   for (const resource of originalBenefits.feishu_resources || []) addFeishuResource(resource);
   const addResource = button('添加飞书文档或目录', () => addFeishuResource(), 'button package-add-resource');
-  const feishuHelp = el('p', '启用套餐时可填写接收人的飞书绑定手机号或邮箱。手机号定位需配置应用凭据、contact:user.id:readonly 权限及通讯录范围；成员接受组织邀请后通过组织群聊继承资料权限，请先将资料分享给该群聊。绑定邮箱仍需调用身份具有资源管理权限。飞书分享密码不参与授权，请勿填入套餐链接。', 'package-help');
+  const feishuHelp = el('p', '套餐启用时系统仅根据用户填写的飞书手机号发送组织邀请，不执行文档授权，也不检查用户是否接受邀请。支持含国际区号的海外手机号，无需邮箱。请先将资料分享给组织群聊；应用需配置手机号查询权限与通讯录范围。', 'package-help');
   benefitPanel.append(moduleGrid, giftLabel, courseLabel, courseHelp, resourceList, addResource, feishuHelp);
   const markdown = el('textarea'); markdown.value = item?.description || ''; markdown.maxLength = 50000;
   markdown.rows = 10; markdown.placeholder = '## 套餐内容\n\n- 服务内容\n- 适合人群\n- 服务说明';
@@ -348,7 +334,7 @@ function openPackageEditor(item = null) {
     event.preventDefault(); if (!form.reportValidity()) return;
     void run(async () => {
       await api(item ? `/admin/service-packages/${item.id}` : '/admin/service-packages', {
-        method: item ? 'PATCH' : 'POST', body: JSON.stringify({ name: name.value.trim(), price_yuan: price.value, rebate_percent: rate.value, description: markdown.value, benefits: { modules: Object.entries(moduleInputs).filter(([, checkbox]) => checkbox.checked).map(([key]) => key), gift_points: Number(giftPoints.value || 0), course_ids: courseOptionsLoaded ? [...courseList.querySelectorAll('input:checked')].map(option => Number(option.value)) : (originalBenefits.course_ids || []), feishu_resources: [...resourceList.children].map(row => ({ name: row.children[0].value.trim(), url: row.children[1].value.trim(), permission: row.children[2].value })) } }),
+        method: item ? 'PATCH' : 'POST', body: JSON.stringify({ name: name.value.trim(), price_yuan: price.value, rebate_percent: rate.value, description: markdown.value, benefits: { modules: Object.entries(moduleInputs).filter(([, checkbox]) => checkbox.checked).map(([key]) => key), gift_points: Number(giftPoints.value || 0), course_ids: courseOptionsLoaded ? [...courseList.querySelectorAll('input:checked')].map(option => Number(option.value)) : (originalBenefits.course_ids || []), feishu_resources: [...resourceList.children].map(row => ({ name: row.children[0].value.trim(), url: row.children[1].value.trim(), permission: 'view' })) } }),
       });
       if (token !== state.token) return;
       if (dialog.open) dialog.close(); notify('套餐已保存。');
@@ -389,7 +375,15 @@ function renderCatalog() {
         await api(`/admin/service-packages/${item.id}`, { method: 'PATCH', body: JSON.stringify({ enabled: !item.enabled }) });
         notify(item.enabled ? '套餐已下架，购买记录已暂时隐藏。' : '套餐已启用，购买记录已恢复。');
         await refreshServicePackages();
-      }, 'button secondary'));
+      }, 'button secondary'), button('删除', async () => {
+        const token = state.token;
+        if (!await confirmAction(`确认删除「${item.name}」吗？仅当没有关联购买意向、返利申请及用户挂载历史（含已移除记录）时才允许删除，下架也适用此规则。删除后套餐内容无法恢复。`,
+          { title: '删除服务套餐？', confirmText: '确认删除', danger: true })) return;
+        if (token !== state.token) return;
+        await api(`/admin/service-packages/${item.id}`, { method: 'DELETE' });
+        if (token !== state.token) return;
+        notify('服务套餐已删除。'); await refreshServicePackages();
+      }, 'button secondary package-delete-button'));
     card.append(heading, metrics, details, footer); list.append(card);
   }
   const pager = el('div', '', 'package-pagination');

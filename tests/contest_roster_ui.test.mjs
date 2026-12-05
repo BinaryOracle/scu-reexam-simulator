@@ -12,6 +12,8 @@ test("participant picker uses a structured compact selection panel", () => {
   assert.match(source, /contest-roster-user-identity/);
   assert.match(source, /contest-roster-user-copy/);
   assert.match(source, /contest-roster-user-avatar/);
+  assert.match(source, /toggleFilteredRosterSelection\(selected, filtered\(\)\)/);
+  assert.doesNotMatch(source, /清空选择/);
   assert.match(styles, /\.contest-roster-tools\s*\{[^}]*display:\s*grid/s);
   assert.match(styles, /\.contest-roster-list\s*\{[^}]*max-height:/s);
   assert.match(styles, /\.contest-roster-user\[data-selected="true"\]/);

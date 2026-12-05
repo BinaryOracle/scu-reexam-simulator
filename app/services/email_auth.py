@@ -71,6 +71,23 @@ def _send_message(config, email, code, purpose='login'):
     message['From'] = Address(config['from_name'], addr_spec=config['from_email'])
     message['To'] = email
     message.set_content(f"您的{action}验证码为：{code}\n\n有效期 {config['code_ttl_seconds']} 秒，仅可使用一次。请勿向他人透露。\n如非本人操作，请忽略此邮件。")
+    _deliver_message(config, message)
+
+
+def send_notification(*, recipient, subject, body, message_id):
+    """Send a plain-text service notification using the configured TLS SMTP account."""
+    config = _smtp_config()
+    message = EmailMessage()
+    message['Subject'] = subject
+    message['From'] = Address(config['from_name'], addr_spec=config['from_email'])
+    message['To'] = normalize_email(recipient)
+    message['Message-ID'] = message_id
+    message.set_content(body)
+    _deliver_message(config, message)
+
+
+def _deliver_message(config, message):
+    """Require TLS and reject unsuccessful recipient delivery for every mail purpose."""
     context = ssl.create_default_context()
     transport = smtplib.SMTP_SSL if config['smtp_security'] == 'ssl' else smtplib.SMTP
     options = {'timeout': config['timeout_seconds']}

@@ -36,6 +36,19 @@ def test_profile_rename_preserves_email_records_balance_and_current_session(clie
     assert profile_client.post('/api/profile/username', json={'username': 'missing'}).status_code == 401
 
 
+def test_profile_can_save_and_clear_feishu_mobile(client, profile_client):
+    alice = login(client, 'alice')
+    path = '/api/profile/feishu-mobile'
+    saved = profile_client.put(path, headers=alice, json={'feishu_mobile': '+8613823456789'})
+    assert saved.status_code == 200
+    assert saved.json()['feishu_mobile'] == '+8613823456789'
+    assert client.get('/api/me', headers=alice).json()['feishu_mobile'] == '+8613823456789'
+    assert profile_client.put(path, headers=alice, json={'feishu_mobile': 'not-a-phone'}).status_code == 422
+    cleared = profile_client.put(path, headers=alice, json={'feishu_mobile': ''})
+    assert cleared.status_code == 200 and cleared.json()['feishu_mobile'] == ''
+    assert profile_client.put(path, json={'feishu_mobile': '13800138000'}).status_code == 401
+
+
 def test_profile_password_reveal_is_explicit_private_and_only_for_current_account(client, profile_client):
     from app.db import connect
     from app.services.password_vault import encrypt_password

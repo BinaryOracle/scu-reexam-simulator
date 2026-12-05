@@ -1,7 +1,7 @@
 /** LiveKit classroom lifecycle: stable media panes, moderated controls and recoverable interaction. */
 import {api,state} from './api.js?v=20261122-session-guard-v1';
-import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=1';
-import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-recording-lifecycle-v2';
+import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=2';
+import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-classroom-playback-v1';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';
 import {createFullscreenControl} from './live-fullscreen.mjs?v=20261201-fullscreen-control-v1';
 const paths={mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',camera:'M16 8l6-4v16l-6-4M2 5h14v14H2z',screen:'M3 3h18v14H3zM8 22h8m-4-5v5M8 9l4-4 4 4m-4-4v9',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 5-3 7-7 7-3 0-5-2-7-5L3 12a2 2 0 0 1 3-2l2 2z',chat:'M3 3h18v14H9l-6 4V3zM7 7h10M7 11h7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',files:'M4 3h6l2 3h8v15H4zM8 11h8M8 15h6',like:'M7 10l5-8c2 0 3 2 2 5l-1 3h7l-2 12H7V10ZM2 10h5v12H2z',record:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8h8v8H8z',exit:'M9 5H3v14h6m6-14 7 7-7 7m-8-7h15',expand:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'};
@@ -25,9 +25,9 @@ export class Classroom {
     this.fullscreenControl=createFullscreenControl(this.shell,{document,button,notify});this.fullscreen=this.fullscreenControl.node;
     meta.append(this.connection,this.recordIndicator,this.clock,this.fullscreen);header.append(title,meta);
     this.body=el('div','','live-room-body');this.media=el('div','','live-room-media');this.stage=el('div','','live-main-stage');this.stageMedia=el('div','','live-stage-media');
-    this.stageFallback=el('div','','live-stage-fallback');const mark=el('div',this.lesson.course_title?.slice(0,1)||'知','live-stage-avatar');this.stageTitle=el('h2',this.lesson.title);this.stageCaption=el('p','等待主持人共享屏幕，或开启摄像头。');this.stageRecovery=button('重新连接画面',()=>this.recoverStage(),'button live-stage-recovery');this.stageRecovery.hidden=true;this.stageFallback.setAttribute('role','status');this.stageFallback.append(mark,this.stageTitle,this.stageCaption,this.stageRecovery);
-    this.stageName=el('span','','live-stage-name');this.stage.append(this.stageFallback,this.stageMedia,this.stageName);
-    this.strip=el('div','','live-participant-strip');this.strip.setAttribute('aria-label','参与者画面');this.media.append(this.stage,this.strip);
+    this.stageFallback=el('div','','live-stage-fallback');const mark=icon('screen');mark.classList.add('live-stage-symbol');this.stageTitle=el('h2',this.lesson.title);this.stageCaption=el('p','等待主持人共享屏幕，或开启摄像头。');this.stageRecovery=button('重新连接画面',()=>this.recoverStage(),'button live-stage-recovery');this.stageRecovery.hidden=true;this.stageFallback.setAttribute('role','status');this.stageFallback.append(mark,this.stageTitle,this.stageCaption,this.stageRecovery);
+    this.stageName=el('span','','live-stage-name');this.stageName.hidden=true;this.stage.append(this.stageFallback,this.stageMedia,this.stageName);
+    this.media.append(this.stage);
     this.audioSink=el('div','','live-audio-sink');this.audioSink.hidden=true;this.media.append(this.audioSink);
     this.sidebar=el('aside','','live-room-sidebar');this.sidebar.setAttribute('aria-label','课堂互动');
     const tabs=el('div','','live-panel-tabs');tabs.setAttribute('role','tablist');this.tabs={};
@@ -187,18 +187,12 @@ export class Classroom {
     const activeCamera=videos.find(item=>item.camera&&item.person!==this.room.localParticipant&&item.person.identity===activeIdentity);
     const remoteCamera=videos.find(item=>item.camera&&item.person!==this.room.localParticipant);const localCamera=videos.find(item=>item.camera&&item.person===this.room.localParticipant);
     const previous=this.stageMain;const previousState=previous?.track?.mediaStreamTrack?.readyState;const previousStillValid=Boolean(previous?.track&&(!previousState||previousState==='live'));
-    const main=selected||remoteScreen||activeCamera||remoteCamera||localCamera||(remoteScreenPending&&previousStillValid?previous:undefined);const currentStageKey=stageKey(main);
+    const main=remoteScreen||selected||activeCamera||remoteCamera||localCamera||(remoteScreenPending&&previousStillValid?previous:undefined);const currentStageKey=stageKey(main);
     if(this.selectedStageKey&&!selected)this.selectedStageKey='';
     this.stageMain=main;this.localScreen=localScreen;this.stageScreen=remoteScreen;this.remoteScreenPending=remoteScreenPending;
     if(currentStageKey!==this.stageKey||main?.track!==this.stageTrack){this.stagePlayback?.dispose();this.stagePlayback=null;this.stageMedia.replaceChildren();this.stageKey=currentStageKey;this.stageTrack=main?.track;this.playbackState=main?'connecting':'unavailable';this.stageDiagnosticKey='';if(main){this.stagePlayback=mountVideo(main.track,this.stageMedia,{onState:value=>{this.playbackState=value;this.updateStageStatus();if(value==='unavailable')void this.diagnoseStage(main);}});this.stageNode=this.stagePlayback.node;this.stageNode.classList.toggle('camera',!main.screen);}}
     this.stageName.hidden=!main;this.stageName.textContent=main?`${main.person.name||main.person.identity}${main.screen?' · 正在共享屏幕':''}`:'';
     this.updateStageStatus();
-    const tileItems=[];for(const person of participants){const camera=videos.find(item=>item.camera&&item.person===person);tileItems.push(camera||{person,track:null,screen:false,camera:true});if(person!==this.room.localParticipant){for(const item of remoteScreens.filter(entry=>entry.person===person))tileItems.push(item);}}
-    const tileKeys=new Set(tileItems.map(item=>stageKey(item)||`${item.person.identity}:camera:`));for(const child of [...this.strip.children])if(!tileKeys.has(child.dataset.stageKey)){child._track?.detach(child.querySelector('video'));child.remove?.();}
-    for(const item of tileItems){const key=stageKey(item)||`${item.person.identity}:camera:`;let tile=[...this.strip.children].find(child=>child.dataset?.stageKey===key||(!child.dataset?.stageKey&&child.dataset?.identity===item.person.identity));if(!tile){tile=el('div','','live-video-tile');tile.dataset.identity=item.person.identity;tile.dataset.stageKey=key;tile.setAttribute('role','button');tile.tabIndex=0;tile.append(el('span',(item.person.name||item.person.identity).slice(0,1).toUpperCase(),'live-tile-avatar'),el('span','','live-tile-name'));const select=()=>{if(this.closed)return;this.selectedStageKey=key;this.renderMedia();};tile.addEventListener('click',select);tile.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}});this.strip.append(tile);}
-      const label=`${item.person.name||item.person.identity}${item.person===this.room.localParticipant?'（我）':''}${item.screen?' · 共享屏幕':''}${!item.screen&&!item.person.isMicrophoneEnabled?' · 静音':''}`;if(tile.lastElementChild)tile.lastElementChild.textContent=label;tile.setAttribute?.('aria-label',`切换主画面：${label}`);tile.setAttribute?.('aria-pressed',String(key===currentStageKey));tile.classList?.toggle('is-selected',key===currentStageKey);tile.classList?.toggle('speaking',this.room.activeSpeakers?.includes(item.person));
-      const track=item.track;if(tile._track!==track){const video=tile.querySelector?.('video');tile._track?.detach(video);video?.remove();tile._track=track;if(track){const videoNode=track.attach();videoNode.muted=true;videoNode.playsInline=true;tile.insertBefore?.(videoNode,tile.firstChild);}}
-    }
     this.syncControls();
   }
   updateStageStatus(){
@@ -208,12 +202,13 @@ export class Classroom {
     this.stageRecovery.hidden=!main||!['blocked','unavailable'].includes(status);
     if(main){
       this.stageTitle.textContent=status==='blocked'?'点击播放课堂画面':status==='unavailable'?'暂未收到课堂画面':'正在连接课堂画面';
-      this.stageCaption.textContent=status==='blocked'?'浏览器暂停了视频播放，点击下方按钮继续观看。':status==='unavailable'?'共享已发起，但画面尚未到达。可重新连接；若仍无画面，请共享者停止并重新选择课件标签页。':'正在等待视频画面，请稍候。';
+      this.stageCaption.textContent=status==='blocked'?'浏览器暂停了视频播放，点击下方按钮继续观看。':status==='unavailable'?(main.screen?'共享画面尚未到达，可重新连接；若仍无画面，请共享者停止后重新选择课件窗口。':'摄像头画面尚未到达，请重新连接，或请对方检查摄像头。'):'正在等待视频画面，请稍候。';
       this.stageRecovery.textContent=status==='blocked'?'播放画面':'重新连接画面';
     }else{
       const failed=this.localScreen&&this.shareHealth?.failed;
-      this.stageTitle.textContent=failed?'共享画面未能发出':this.remoteScreenPending?'正在连接共享画面':this.localScreen?'正在共享屏幕':this.lesson.title;
-      this.stageCaption.textContent=failed?'已尝试恢复发送。请停止共享并重新选择课件标签页；若仍失败，请检查 Chrome 的屏幕录制权限。':this.remoteScreenPending?'主持人已开始共享，正在接收画面；如果长时间没有画面，请主持人停止后重新共享。':this.localScreen?'已开启屏幕采集，请切换到课件窗口继续讲解。结束时点击下方“停止共享”。':'等待主持人共享屏幕，或开启摄像头。';
+      const sent=this.shareHealth?.sent;
+      this.stageTitle.textContent=failed?'共享画面未能发出':this.remoteScreenPending?'正在接收共享画面':this.localScreen?(sent?'正在共享屏幕':'正在建立共享连接'):this.isHost?'课堂已准备就绪':'等待课堂画面';
+      this.stageCaption.textContent=failed?'请点击下方“停止共享”，再选择课件窗口重试；若仍失败，请检查 Chrome 的屏幕录制权限。':this.remoteScreenPending?'共享者已开启屏幕共享，正在连接画面，请稍候。':this.localScreen?(sent?'请切换到课件窗口继续讲解。此处不重复预览你的屏幕，结束时点击“停止共享”。':'已开启屏幕采集，正在确认画面发送。请稍候。'):this.isHost?'点击下方“共享屏幕”展示课件，也可以开启摄像头或麦克风开始讲解。':'主持人或获授权的同学共享屏幕、开启摄像头后，画面会显示在这里。';
     }
   }
   async recoverStage(){
@@ -262,11 +257,12 @@ export class Classroom {
     const track=[...local.trackPublications.values()].find(pub=>isScreenPublication(pub,this.SDK))?.track;
     if(!track){this.shareHealth=null;return;}
     if(this.shareHealth?.track!==track)this.shareHealth={track,since:Date.now(),retried:false,failed:false};
-    const health=this.shareHealth;if(health.failed||health.sent||Date.now()-health.since<30000||!track.getSenderStats)return;
+    const health=this.shareHealth;if(health.failed||health.sent||!track.getSenderStats)return;
     this.shareHealthBusy=true;
     try{
       const stats=await track.getSenderStats();if(this.closed||this.shareHealth!==health||this.shareBusy||!local.isScreenShareEnabled)return;
-      if(stats.some(item=>item.framesSent>0)){health.sent=true;return;}
+      if(stats.some(item=>item.framesSent>0)){health.sent=true;this.updateStageStatus();return;}
+      if(Date.now()-health.since<30000)return;
       // A published track can exist before the SFU receives any video packets.
       if(!health.retried){
         health.retried=true;health.since=Date.now();
@@ -295,11 +291,21 @@ export class Classroom {
     try{
       const cancelling=this.recordingStatus==='starting';
       const action=this.recordingStatus==='unknown'?'reconcile':['starting','recording'].includes(this.recordingStatus)?'stop':'start';
+      const quality=action==='start'?await this.chooseRecordingQuality():null;
+      if(action==='start'&&!quality)return;
       if(action==='stop'&&!await confirmAction(cancelling?'录制尚在启动中。取消后不会保留尚未生成的视频。':'停止后，本段录播会进入处理状态。',{title:cancelling?'取消启动录制？':'停止课堂录制？',confirmText:cancelling?'取消录制':'停止录制'}))return;
       if(this.closed)return;
-      const result=await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action})});
+      const result=await api(`/live/lessons/${this.lesson.id}/recording`,{method:'POST',body:JSON.stringify({action,...(quality?{quality}:{})})});
       if(this.closed)return;this.updateRecording(result.status);await this.pollOnce();
     }finally{this.recordingBusy=false;if(!this.closed)this.updateRecording(this.recordingStatus);}
+  }
+  chooseRecordingQuality(){
+    const {dialog,body,footer}=modal('开始课堂录制','选择本段录播的清晰度；开始录制后，本段清晰度将保持不变。');
+    dialog.classList.add('live-quality-dialog');
+    const select=el('select');select.setAttribute('aria-label','录制清晰度');
+    for(const choice of this.credentials.recording_qualities||[{value:'480p',label:'流畅 · 480P'},{value:'720p',label:'高清 · 720P'},{value:'1080p',label:'超清 · 1080P'}]){const option=el('option',choice.label);option.value=choice.value;select.append(option);}
+    select.value=this.recordingQuality||'1080p';body.append(field('录制清晰度',select,'文字课件建议选择 1080P。最终画质也取决于共享源画质和网络状况。'));
+    return new Promise(resolve=>{let selected=null;dialog.addEventListener('live-dispose',()=>resolve(selected),{once:true});footer.append(button('开始录制',()=>{selected=select.value;this.recordingQuality=selected;dialog.close();},'button primary'));});
   }
   async deviceSettings(){
     const {dialog,body,footer}=modal('音视频设备','请先授权设备，再选择要使用的麦克风、摄像头或扬声器。');const devices=await navigator.mediaDevices.enumerateDevices();if(!dialog.isConnected)return;
@@ -312,7 +318,7 @@ export class Classroom {
   dispose({leave=true}={}){
     if(this.closed)return;this.closed=true;clearTimeout(this.pollTimer);clearInterval(this.clockTimer);cancelAnimationFrame(this.mediaFrame);window.removeEventListener('beforeunload',this.beforeUnload);window.removeEventListener('pagehide',this.pageHide);
     this.fullscreenControl?.dispose();
-    this.room?.disconnect(true);for(const timer of this.screenTrackWaiters?.values()||[])clearTimeout(timer);this.screenTrackWaiters?.clear();for(const track of this.mountedTracks.values())track.detach();this.audioNodes.clear();this.stagePlayback?.dispose();for(const tile of this.strip.children)tile._track?.detach();
+    this.room?.disconnect(true);for(const timer of this.screenTrackWaiters?.values()||[])clearTimeout(timer);this.screenTrackWaiters?.clear();for(const track of this.mountedTracks.values())track.detach();this.audioNodes.clear();this.stagePlayback?.dispose();
     if(document.fullscreenElement===this.shell)void document.exitFullscreen().catch(()=>{});
     // Keep a short authenticated leave request alive during document navigation.
     if(leave&&state.token)void fetch(`/api/live/lessons/${this.lesson.id}/leave`,{method:'POST',headers:{Authorization:`Bearer ${state.token}`},keepalive:true}).catch(()=>{});

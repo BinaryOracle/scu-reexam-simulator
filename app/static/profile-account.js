@@ -19,6 +19,7 @@ export function refreshAccountSettings() {
   clearProfilePassword();
   $("profileAccountUsername").textContent = user.username;
   $("profileAccountEmail").textContent = user.email || "尚未绑定";
+  $("profileFeishuMobile").value = user.feishu_mobile || "";
   $("profileEditEmail").textContent = user.email ? "变更绑定邮箱" : "绑定邮箱";
   const deleteRow = $("profileDeleteAccount").closest(".profile-delete-row");
   deleteRow.hidden = user.is_superadmin;
@@ -161,6 +162,21 @@ function openSettings(kind) {
   document.body.append(dialog); dialog.showModal();
 }
 export function setupAccountSettings() {
+  $("saveProfileFeishuMobile").addEventListener("click", async event => {
+    const control = event.currentTarget;
+    const input = $("profileFeishuMobile");
+    if (!input.reportValidity()) return;
+    control.disabled = true;
+    try {
+      const result = await api("/profile/feishu-mobile", {
+        method: "PUT", body: JSON.stringify({ feishu_mobile: input.value.trim() }),
+      });
+      state.user = { ...state.user, ...result };
+      input.value = result.feishu_mobile || "";
+      notify("飞书手机号已保存。");
+    } catch (failure) { notify(failure.message, "error"); }
+    finally { control.disabled = false; }
+  });
   const control = $("profileRevealPassword");
   control.addEventListener("click", async () => {
     if (control.getAttribute("aria-pressed") === "true") { clearProfilePassword(); return; }

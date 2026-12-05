@@ -36,6 +36,16 @@ max_email_codes = 5 # 每个邮箱每窗口发送上限
 max_ip_codes = 30 # 每个请求来源 IP 每窗口发送上限
 max_ip_attempts = 60 # 每个请求来源 IP 每窗口校验上限；不信任转发头
 
+[package_interests]
+notification_email = "3076679680@qq.com" # 购买意向通知收件人；复用 email_auth 的 SMTP 配置
+max_per_hour = 5 # 每个账号每小时可提交的不同套餐意向数；同一套餐不会重复建单
+worker_interval_seconds = 30 # 恢复未发通知的扫描间隔；失败通知由后台手动重试
+
+[rebate_requests]
+notification_email = "3076679680@qq.com" # 用户提交返利申请后的通知收件人；复用 email_auth 的 SMTP 配置
+max_per_hour = 5 # 每个用户每小时新建的返利申请上限
+retry_seconds = 120 # 邮件发送失败后允许用户重新提交通知前的间隔
+
 [credits]
 shop_url = "https://wzyp.cn/shop/E1GQFV0P" # 仅跳转独立店铺，不对接支付；留空隐藏购买入口
 default_points = 3 # 新用户初始积分；初始化后在后台“积分与卡密管理”修改
@@ -53,7 +63,6 @@ price_fen = 500
 
 [course_media]
 directory = "data/live/courses" # 私有媒体目录，不要映射到 /static
-document_max_mb = 25
 video_max_mb = 2048
 cover_max_mb = 8
 playback_seconds = 14400
@@ -177,13 +186,40 @@ playback_seconds = 14400
 like_interval_seconds = 1
 screen_share_width = 1920
 screen_share_height = 1080
-screen_share_frame_rate = 15
+screen_share_frame_rate = 20
 screen_share_max_bitrate = 3000000
 recording_width = 1920
 recording_height = 1080
 recording_frame_rate = 30
-recording_video_bitrate = 4500
+recording_video_bitrate = 3500
 recording_audio_bitrate = 128
+
+# A private smooth copy is prepared sequentially after recording; originals remain intact.
+[live.replay]
+enabled = true
+ffmpeg = "ffmpeg"
+width = 1920
+height = 1080
+video_bitrate = 3000 # kbit/s ceiling; CRF 22 balances readable text and file size
+frame_rate = 20
+crf = 22
+preset = "faster" # Better compression than veryfast without an excessive offline encode delay
+threads = 1
+timeout_seconds = 21600
+
+# Presets selected by the classroom recording dialog (video_bitrate is in kbit/s).
+[live.recording_presets.480p]
+width = 854
+height = 480
+video_bitrate = 1000
+[live.recording_presets.720p]
+width = 1280
+height = 720
+video_bitrate = 2000
+[live.recording_presets.1080p]
+width = 1920
+height = 1080
+video_bitrate = 3500
 
 [question_media]
 directory = "data/live/question-images"

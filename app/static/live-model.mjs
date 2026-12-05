@@ -52,3 +52,14 @@ export function needsLessonUpdates(lesson) {
 export function liveDate(timestamp) {
   return timestamp ? new Date(timestamp*1000).toLocaleString('zh-CN',{month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'时间待安排';
 }
+
+/** Keep failed or cancelled attempts in a separate management-only history. */
+export function recordingGroups(records=[],canManage=false){
+  const ready=[],pending=[],history=[];
+  for(const record of records){
+    if(['ready','completed'].includes(record.status))ready.push(record);
+    else if(['failed','cancelled'].includes(record.status)){if(canManage)history.push(record);}
+    else pending.push(record);
+  }
+  return {ready,pending,history};
+}

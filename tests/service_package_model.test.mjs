@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { packageMoney, rebateText, filterPackages, insertPastedImages } from '../app/static/service-package-model.mjs';
 
-test('purchase summaries format integer fen and all three settlement states', () => {
+test('purchase summaries format integer fen and distinguish inviter and settlement states', () => {
   assert.equal(packageMoney(9999), '¥99.99');
   assert.equal(packageMoney(0), '¥0.00');
-  assert.deepEqual(['unset', 'pending', 'redeemed'].map(rebateText), ['未填写', '待兑换', '已兑换']);
+  assert.deepEqual(['unset', 'pending', 'redeemed'].map(rebateText), ['未兑换', '待兑换', '已兑换']);
 });
 
 test('catalog search and state filters compose without hiding disabled packages by default', () => {

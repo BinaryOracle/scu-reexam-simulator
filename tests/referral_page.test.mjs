@@ -14,7 +14,7 @@ test("referrals have a standalone route without a duplicate profile shortcut", (
   assert.match(html, /<section id="referrals"[^>]+hidden>/);
   assert.doesNotMatch(html, /id="profileReferrals"/);
   assert.match(app, /referrals: \{ label: "邀请返利", refresh: refreshReferrals \}/);
-  assert.match(app, /\["home", "referrals", "training"/);
+  assert.match(app, /\["home", "packageStore", "referrals", "training"/);
   assert.doesNotMatch(credits, /profileReferralsLink/);
 });
 
@@ -28,7 +28,7 @@ test("referrals are available to regular users and omitted from admin navigation
   const adminViews = app.match(/if \(state\.adminMode\)[\s\S]*?\? \[(.*?)\]\s*:\s*\["adminDenied"\]/)?.[1];
   assert.ok(adminViews);
   assert.doesNotMatch(adminViews, /"referrals"/);
-  assert.match(app, /const views = \["home", "referrals", "training"/);
+  assert.match(app, /const views = \["home", "packageStore", "referrals", "training"/);
 });
 
 test("referral page presents dynamic rewards, service states, and responsive layout", () => {

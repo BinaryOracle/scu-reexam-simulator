@@ -1,6 +1,6 @@
 /** Display helpers shared by package administration and invitation purchase details. */
 export const packageMoney = fen => `¥${(fen / 100).toFixed(2)}`;
-export const rebateText = status => ({ unset: '未填写', pending: '待兑换', redeemed: '已兑换' })[status] || '未填写';
+export const rebateText = status => ({ unset: '未兑换', pending: '待兑换', redeemed: '已兑换' })[status] || '未兑换';
 export function filterPackages(items, query, status) {
   const search = query.trim().toLocaleLowerCase();
   return items.filter(item => item.name.toLocaleLowerCase().includes(search)

@@ -75,11 +75,29 @@ def _rebate(price, rate):
     return (price * rate + 5000) // 10000
 
 
+def delete_package(db, pid):
+    """Delete only packages without enquiries, rebate requests, or user purchase history."""
+    if not db.execute('SELECT 1 FROM service_packages WHERE id=?', (pid,)).fetchone():
+        raise HTTPException(404, '套餐不存在')
+    associations = []
+    if db.execute('SELECT 1 FROM service_package_purchases WHERE package_id=? LIMIT 1', (pid,)).fetchone():
+        associations.append('用户挂载历史（含已移除记录）')
+    if db.execute('SELECT 1 FROM package_interests WHERE package_id=? LIMIT 1', (pid,)).fetchone():
+        associations.append('购买意向')
+    if db.execute('''SELECT 1 FROM rebate_requests r, json_each(r.details) item
+        WHERE json_extract(item.value, '$.package_id')=? LIMIT 1''', (pid,)).fetchone():
+        associations.append('返利申请')
+    if associations:
+        raise HTTPException(409, f'该套餐关联了{"、".join(associations)}，不能删除。可使用下架保留关联记录。')
+    db.execute('DELETE FROM service_packages WHERE id=?', (pid,))
+
+
 def _summary(rows, has_inviter):
+    total = sum(_rebate(row['price_fen'], row['rebate_basis_points']) for row in rows)
     pending = sum(_rebate(row['price_fen'], row['rebate_basis_points']) for row in rows if not row['redeemed']) if has_inviter else 0
     redeemed = sum(_rebate(row['price_fen'], row['rebate_basis_points']) for row in rows if row['redeemed']) if has_inviter else 0
     return {'purchase_count': len(rows), 'purchase_total_fen': sum(row['price_fen'] for row in rows),
-            'rebate_total_fen': pending + redeemed, 'pending_rebate_fen': pending, 'redeemed_rebate_fen': redeemed,
+            'rebate_total_fen': total, 'pending_rebate_fen': pending, 'redeemed_rebate_fen': redeemed,
             'rebate_status': ('redeemed' if all(row['redeemed'] for row in rows) else 'pending') if rows and has_inviter else 'unset'}
 
 
@@ -93,6 +111,28 @@ def summaries(db):
             for row in db.execute('SELECT id,referrer_id FROM users')}
 
 
+def purchases_by_user(db):
+    """Return active package purchase snapshots grouped by user, including delisted packages."""
+    grouped = {}
+    for row in db.execute('''SELECT user_id,package_id,package_name,price_fen
+        FROM service_package_purchases WHERE removed IS NULL ORDER BY id'''):
+        grouped.setdefault(row['user_id'], []).append({
+            'package_id': row['package_id'],
+            'package_name': row['package_name'],
+            'price_fen': row['price_fen'],
+        })
+    return grouped
+
+
+def active_package_ids_by_user(db):
+    """Return active package memberships keyed by user for administrator selectors."""
+    grouped = {}
+    for row in db.execute('''SELECT user_id,package_id FROM service_package_purchases
+        WHERE removed IS NULL ORDER BY id'''):
+        grouped.setdefault(row['user_id'], []).append(row['package_id'])
+    return grouped
+
+
 def purchases(db, uid):
     user = db.execute('SELECT referrer_id FROM users WHERE id=?', (uid,)).fetchone()
     if user is None:
@@ -101,7 +141,7 @@ def purchases(db, uid):
                         WHERE b.user_id=? AND p.enabled=1 AND b.removed IS NULL ORDER BY b.id DESC''', (uid,)).fetchall()
     return {**_summary(rows, user['referrer_id'] is not None), 'items': [
         {key: row[key] for key in ('id', 'package_id', 'package_name', 'price_fen', 'rebate_basis_points', 'created')}
-        | {'rebate_fen': _rebate(row['price_fen'], row['rebate_basis_points']) if user['referrer_id'] is not None else 0,
+        | {'rebate_fen': _rebate(row['price_fen'], row['rebate_basis_points']),
         'redeemed': bool(row['redeemed'])} for row in rows]}
 
 
@@ -129,7 +169,7 @@ def add_purchase(db, uid, pid, actor_id, *, recipient=None, actor=None):
         try:
             recipient = FeishuRecipient.model_validate(recipient).model_dump(exclude_none=True)
         except ValueError:
-            raise HTTPException(422, '请输入有效飞书邮箱或绑定手机号；非中国大陆手机号需包含 + 国际区号') from None
+            raise HTTPException(422, '请输入 11 位手机号或含国际区号的手机号') from None
     try:
         purchase_id = db.execute('''INSERT INTO service_package_purchases(user_id,package_id,package_name,price_fen,
             rebate_basis_points,created,created_by) VALUES (?,?,?,?,?,?,?)''',

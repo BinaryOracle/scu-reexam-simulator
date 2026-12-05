@@ -21,3 +21,6 @@ def initialize_live(db):
     ]
     for statement in statements:
         db.execute(statement)
+
+    if 'quality' not in {row[1] for row in db.execute('PRAGMA table_info(live_recordings)')}:
+        db.execute("ALTER TABLE live_recordings ADD COLUMN quality TEXT NOT NULL DEFAULT ''")

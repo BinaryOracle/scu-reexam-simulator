@@ -20,10 +20,10 @@ export function modal(title,description='') {
   dialog.addEventListener('close',()=>{dialog.dispatchEvent(new Event('live-dispose'));dialog.remove();if(previous?.isConnected)previous.focus();},{once:true});
   dialog.showModal();return {dialog,body,footer};
 }
-/** Send authenticated files with bounded server-side checks and visible upload progress. */
+/** Send authenticated files with visible upload progress without imposing a client-side timeout. */
 export function uploadFile(url,file,onProgress=()=>{}) {
   return new Promise((resolve,reject)=>{
-    const request=new XMLHttpRequest();request.open('POST',`/api${url}`);request.setRequestHeader('Authorization',`Bearer ${state.token}`);request.timeout=180000;
+    const request=new XMLHttpRequest();request.open('POST',`/api${url}`);request.setRequestHeader('Authorization',`Bearer ${state.token}`);request.timeout=0;
     request.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.round(event.loaded/event.total*100));};
     request.onerror=()=>reject(new Error('上传连接中断，请重试'));request.ontimeout=()=>reject(new Error('上传超时，请重试'));
     request.onload=()=>{let result;try{result=JSON.parse(request.responseText);}catch(error){reject(new Error('无法读取上传结果，请刷新后确认'));return;}

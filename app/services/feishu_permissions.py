@@ -18,6 +18,7 @@ API_URL = 'https://open.feishu.cn/open-apis/drive/v1/permissions/{token}/members
 _lock = threading.Lock()
 _cached_token = ''
 _token_expires = 0.0
+_cached_credentials_fingerprint = ''
 
 
 class GrantError(RuntimeError):
@@ -33,7 +34,7 @@ class PendingAcceptance(GrantError):
 
     def __init__(self, user_id):
         self.user_id = user_id
-        super().__init__('飞书组织邀请已发送，等待用户接受；接受后系统会自动继续文档授权')
+        super().__init__('飞书组织邀请已发送')
 
 
 class ExistingTenantMember(GrantError):
@@ -42,10 +43,21 @@ class ExistingTenantMember(GrantError):
 
 def clear_token_cache():
     """Clear process-local application token cache for deterministic tests."""
-    global _cached_token, _token_expires
+    global _cached_token, _token_expires, _cached_credentials_fingerprint
     with _lock:
         _cached_token = ''
         _token_expires = 0.0
+        _cached_credentials_fingerprint = ''
+
+
+def _invalidate_application_token(token_value):
+    """Invalidate only the rejected token, preserving a newer concurrent refresh."""
+    global _cached_token, _token_expires, _cached_credentials_fingerprint
+    with _lock:
+        if _cached_token == token_value:
+            _cached_token = ''
+            _token_expires = 0.0
+            _cached_credentials_fingerprint = ''
 
 
 def _client():
@@ -54,14 +66,19 @@ def _client():
 
 
 def _application_token():
-    global _cached_token, _token_expires
+    global _cached_token, _token_expires, _cached_credentials_fingerprint
     with _lock:
-        if _cached_token and _token_expires > time.time() + 60:
-            return _cached_token
         configured = feishu_settings.credentials()
         app_id, secret = configured['app_id'], configured['app_secret']
         if not app_id or not secret:
             raise GrantError('未配置飞书访问凭据：请设置 FEISHU_APP_ID 与 FEISHU_APP_SECRET，或提供 FEISHU_USER_ACCESS_TOKEN')
+        credentials_fingerprint = hashlib.sha256(f'{app_id}\0{secret}'.encode()).hexdigest()
+        if (_cached_token and _cached_credentials_fingerprint == credentials_fingerprint
+                and _token_expires > time.time() + 60):
+            return _cached_token
+        _cached_token = ''
+        _token_expires = 0.0
+        _cached_credentials_fingerprint = ''
         try:
             with _client() as client:
                 response = client.post(TOKEN_URL, json={'app_id': app_id, 'app_secret': secret})
@@ -76,6 +93,7 @@ def _application_token():
             raise GrantError(f'获取飞书应用访问令牌失败（HTTP {response.status_code}，错误码 {_safe_code(response)}）')
         _cached_token = data['tenant_access_token']
         _token_expires = time.time() + max(int(data.get('expire', 7200)) - 120, 60)
+        _cached_credentials_fingerprint = credentials_fingerprint
         return _cached_token
 
 
@@ -134,26 +152,27 @@ def _resolve_mobile(mobile):
     return user_id
 
 
-def _create_member(mobile, name, email, config):
+def _create_member(mobile, name, email=None, config=None):
     """Invite a phone owner into the configured organization using its app identity."""
-    if mobile.startswith('+') and not mobile.startswith('+86') and not email:
-        raise GrantError('飞书组织邀请使用海外手机号时还需要填写该用户的邮箱')
-    name = name or f'学员·{mobile[-6:]}'
-    token_value = _application_token()
+    config = config or email
+    name = name or mobile[-4:]
     app_secret = feishu_settings.credentials()['app_secret']
     client_token = str(uuid.UUID(bytes=hmac.new(app_secret.encode(), mobile.encode(), hashlib.sha256).digest()[:16]))
     try:
         invitation_mobile = f'+86{mobile}' if re.fullmatch(r'1\d{10}', mobile) else mobile
-        with _client() as client:
-            response = client.post(USER_CREATE_URL, params={'user_id_type': 'open_id',
-                                                            'department_id_type': config.get('department_id_type', 'open_department_id'),
-                                                            'client_token': client_token},
-                                   headers={'Authorization': f'Bearer {token_value}'},
-                                   json={'name': name, 'mobile': invitation_mobile,
-                                         'department_ids': [config['department_id']],
-                                         'employee_type': config['employee_type'],
-                                         **({'email': email} if email else {})})
-            data = response.json()
+        payload = {'name': name, 'mobile': invitation_mobile,
+                   'department_ids': [config['department_id']], 'employee_type': config['employee_type']}
+        for attempt in range(2):
+            token_value = _application_token()
+            with _client() as client:
+                response = client.post(USER_CREATE_URL, params={'user_id_type': 'open_id',
+                                                                'department_id_type': config.get('department_id_type', 'open_department_id'),
+                                                                'client_token': client_token},
+                                       headers={'Authorization': f'Bearer {token_value}'}, json=payload)
+                data = response.json()
+            if _safe_code(response) != '40004' or attempt == 1:
+                break
+            _invalidate_application_token(token_value)
     except (httpx.HTTPError, ValueError):
         raise TransientGrantError('发送飞书组织邀请时遇到临时网络错误') from None
     user = data.get('data', {}).get('user') if isinstance(data, dict) else None
@@ -177,14 +196,20 @@ def _create_member(mobile, name, email, config):
         if code == '41007' or code == '41008':
             raise GrantError(f'飞书组织成员席位已满，无法发送邀请；请管理员扩容或清理成员（错误码 {code}{diagnostic}）')
         if code == '40004':
-            raise GrantError(f'应用无权操作所选部门，请检查通讯录权限范围和部门 ID 类型（错误码 {code}{diagnostic}）')
+            raise GrantError(f'飞书拒绝在所选部门创建成员；系统已刷新应用令牌并重试一次，仍失败。'
+                             f'请核对企业租户、部门是否存在且可用、应用通讯录权限范围及部门 ID 类型（错误码 {code}{diagnostic}）')
         if code == '40001':
             raise GrantError('飞书拒绝创建组织成员：请求参数校验失败。请核对部门 ID 与部门 ID 类型、成员类型编号、手机号格式及必填字段'
                              f'（错误码 {code}{diagnostic}）')
         raise GrantError(f'发送飞书组织邀请失败，请检查 contact:contact 权限、部门范围与席位配置'
                          f'（错误码 {code}{diagnostic}）')
     if not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id):
-        raise GrantError('飞书已处理组织邀请，但未返回有效用户标识；请检查通讯录字段权限后重试')
+        try:
+            user_id = _resolve_mobile(mobile)
+        except LookupError:
+            raise TransientGrantError('飞书已受理组织邀请，但暂未返回邀请标识；系统将安全重试相同邀请') from None
+        if not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id):
+            raise GrantError('飞书组织邀请已处理，但手机号查询未返回有效成员标识；请检查通讯录权限')
     return user_id
 
 
@@ -207,8 +232,32 @@ def _require_active_member(user_id):
         raise PendingAcceptance(user_id)
 
 
+def invite_user(recipient):
+    """Send a Feishu organization invitation by phone without granting document access."""
+    if not isinstance(recipient, dict) or recipient.get('member_type') != 'mobile':
+        raise GrantError('飞书组织邀请需要填写用户绑定的手机号')
+    mobile = recipient.get('member_id', '')
+    if not isinstance(mobile, str) or not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', mobile):
+        raise GrantError('请输入 11 位手机号或含国际区号的手机号')
+    try:
+        user_id = _resolve_mobile(mobile)
+    except LookupError:
+        onboarding = feishu_settings.onboarding()
+        if not onboarding['enabled']:
+            raise GrantError('尚未开启飞书组织邀请，请检查后台飞书设置') from None
+        try:
+            user_id = _create_member(mobile, recipient.get('name'), config=onboarding)
+        except ExistingTenantMember as error:
+            try:
+                user_id = _resolve_mobile(mobile)
+            except LookupError:
+                raise error from None
+        return {'status': 'invited', 'user_id': user_id}
+    return {'status': 'already_member', 'user_id': user_id}
+
+
 def grant(resource, recipient):
-    """Use organization-group access for phone recipients; retain direct grants for other IDs."""
+    """Grant a Feishu resource directly; package invitations use invite_user instead."""
     if not isinstance(resource, dict) or not isinstance(recipient, dict):
         raise GrantError('飞书授权配置无效，请检查套餐权益')
     try:
@@ -238,7 +287,7 @@ def grant(resource, recipient):
                 if not onboarding['enabled']:
                     raise GrantError('未找到可授权的组织成员 ID；请先开启组织邀请，或确认目标用户已加入当前组织') from None
                 try:
-                    member_id = _create_member(member_id, recipient.get('name'), recipient.get('email'), onboarding)
+                    member_id = _create_member(member_id, recipient.get('name'), onboarding)
                 except ExistingTenantMember as error:
                     try:
                         member_id = _resolve_mobile(member_id)

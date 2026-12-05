@@ -1,11 +1,12 @@
 /** Live lesson detail, classroom entry, and recording playback. */
+import {mountReplayPlayback} from './replay-player.js?v=20261204-replay-v2';
 import {api,state,requireAuthenticatedUser} from './api.js?v=20261122-session-guard-v1';
 import {emptyState} from './ui.js?v=20261114-ui-v17';
-import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=1';
-import {liveRoute,liveDate,recordingText,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261202-recording-lifecycle-v2';
-import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261126-course-popover-resize-v1';
+import {el,button,notify,confirmAction,modal,materialList} from './live-ui.js?v=2';
+import {liveRoute,liveDate,recordingText,recordingGroups,mayJoin,needsLessonUpdates} from './live-model.mjs?v=20261202-classroom-playback-v1';
+import {configureCourseLearning,renderCoursePage,clearCourseLearning} from './course-learning.js?v=20261205-roster-search-toggle-v2';
 import {mediaLease} from './live-devices.mjs?v=1';
-import {Classroom} from './live-room.js?v=20261202-recording-lifecycle-v2';
+import {Classroom} from './live-room.js?v=20261202-classroom-playback-v1';
 import {writeAppRoute} from './view-route.mjs?v=20261115-navigation-v3';
 let revision=0,room=null,pageTimer=null;
 const root=()=>document.getElementById('liveContent');
@@ -88,12 +89,17 @@ function renderLesson(lesson){
   const lessonTurn=revision;
   materialList(files,lesson,{canManage:lesson.is_host||lesson.can_manage,refresh:()=>valid(lessonTurn)?refreshLive():undefined});
   const recordings=el('section','','live-detail-panel');recordings.append(el('h2','课堂回放'),el('p','把没来得及消化的内容，再听一遍。','live-helper'));
-  if(!lesson.recordings?.length)recordings.append(el('div',lesson.status==='ended'?'本次课堂暂无录播文件。':'课堂录制完成后，回放会保存在这里。','live-empty-note'));
-  for(const record of lesson.recordings||[]){const row=el('div','','live-recording-row');const text=el('div');text.append(el('strong',record.name||'课堂录播'),el('small',recordingText(record.status)));if(record.error)text.append(el('p',record.error,'live-helper'));row.append(text);
+  const groups=recordingGroups(lesson.recordings,lesson.is_host||lesson.can_manage);
+  if(!groups.ready.length&&!groups.pending.length)recordings.append(el('div',lesson.status==='ended'?'本次课堂暂无可观看的回放。':'录制结束并处理完成后，回放会显示在这里。','live-empty-note'));
+  const renderRecords=(records,destination)=>{
+  for(const record of records){const row=el('div','','live-recording-row');row.classList.add(`live-recording-${record.status}`);const text=el('div');const order=(lesson.recordings||[]).findIndex(item=>item.id===record.id)+1;text.append(el('strong',record.name||`课堂录播 · ${String(order).padStart(2,'0')}`),el('small',`${recordingText(record.status)}${record.quality?' · '+record.quality.toUpperCase():''}`));if(record.error)text.append(el('p',record.error,'live-helper'));row.append(text);
     if(['ready','completed'].includes(record.status))row.append(button('观看回放',()=>playback(record,lesson),'button secondary'));
     else if(lesson.is_host&&lesson.status==='live'&&['starting','recording'].includes(record.status))row.append(button(record.status==='starting'?'取消录制':'停止录制',async()=>{if(await confirmAction(record.status==='starting'?'取消尚未开始的录制？':'停止后，本段录播会进入处理状态。',{title:record.status==='starting'?'取消录制？':'停止录制？',confirmText:record.status==='starting'?'取消录制':'停止录制'})){await api(`/live/lessons/${lesson.id}/recording`,{method:'POST',body:json({action:'stop'})});await refreshLive();}},'button secondary'));
     else if(lesson.is_host&&['unknown','starting','stopping',...(lesson.status==='ended'?['recording','processing']:[])].includes(record.status))row.append(button('核对录制状态',async()=>{await api(`/live/lessons/${lesson.id}/recording`,{method:'POST',body:json({action:'reconcile'})});await refreshLive();},'button secondary'));
-    recordings.append(row);}
+    if(lesson.can_manage&&['ready','completed','failed','cancelled'].includes(record.status))row.append(button('删除',async()=>{if(!await confirmAction('此录播视频及其播放链接将永久移除，学员将无法继续观看。此操作无法撤销。',{title:'删除这段录播？',danger:true,confirmText:'删除录播'}))return;await api(`/live/recordings/${record.id}`,{method:'DELETE'});notify('录播已删除');await refreshLive();},'text-button live-recording-delete'));destination.append(row);}
+  };
+  renderRecords([...groups.ready,...groups.pending],recordings);
+  if(groups.history.length){const history=el('details','','live-recording-history');history.append(el('summary',`录制历史 · ${groups.history.length} 条未生成回放`));renderRecords(groups.history,history);recordings.append(history);}
   columns.append(materials,recordings);target.append(columns);
   if(lesson.can_manage&&lesson.status!=='live')target.append(button('删除本次课',async()=>{if(await confirmAction('本次课的资料与回放也将移除。',{title:'删除课次？',danger:true,confirmText:'删除课次'})){await api(`/live/lessons/${lesson.id}`,{method:'DELETE'});await navigate(`/course/${lesson.course_id}`);}},'text-button live-delete'));
 }
@@ -128,24 +134,10 @@ async function joinLesson(lesson,{restore=false,turn=revision}={}){
   }
 }
 async function playback(record,lesson){
-  const {dialog,body,footer}=modal(lesson.title,'课堂回放');dialog.classList.add('live-playback-dialog');footer.firstChild.textContent='关闭回放';
-  const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';
-  const status=el('p','正在加载回放…','live-helper');status.setAttribute('role','status');body.append(video,status);
-  let expiresAt=0,refreshing=false,attempts=0,disposed=false,renewTimer;
-  const renew=async()=>{
-    if(refreshing||disposed)return;refreshing=true;retry.hidden=true;
-    const position=Number.isFinite(video.currentTime)?video.currentTime:0;const resume=!video.paused;
-    try{const result=await api(`/live/recordings/${record.id}/playback`,{method:'POST'});if(disposed)return;
-      expiresAt=result.expires_at||Date.now()/1000+(result.expires_in||14400);
-      clearTimeout(renewTimer);renewTimer=setTimeout(()=>void renew(),Math.max(1000,(expiresAt-Date.now()/1000-30)*1000));
-      video.src=result.url;video.addEventListener('loadedmetadata',()=>{if(disposed)return;attempts=0;if(position>0)video.currentTime=position;if(resume)void video.play().catch(()=>{status.textContent='点击播放按钮继续观看。';});},{once:true});
-      status.textContent='';
-    }catch(error){if(!disposed){status.textContent=error.message;retry.hidden=false;}}
-    finally{refreshing=false;}
-  };
-  const retry=button('重新加载回放',renew,'button secondary');retry.hidden=true;footer.append(retry);
-  video.addEventListener('seeking',()=>{if(Date.now()/1000>expiresAt)void renew();});
-  video.addEventListener('error',()=>{if(disposed)return;if(!refreshing&&attempts<1){attempts++;void renew();}else{status.textContent='回放暂时无法加载，请重试；若持续失败，请联系管理员。';retry.hidden=false;}});
-  dialog.addEventListener('live-dispose',()=>{disposed=true;clearTimeout(renewTimer);video.pause();video.removeAttribute('src');video.load();});
-  await renew();
+  const {dialog,body,footer}=modal(lesson.title);dialog.classList.add('live-playback-dialog');footer.firstChild.textContent='关闭回放';
+  const video=el('video');video.controls=true;video.playsInline=true;
+  const viewport=el('div','','live-playback-viewport');viewport.append(video);body.append(viewport);
+  const controls=el('div','','live-playback-tools');footer.prepend(controls);
+  const dispose=mountReplayPlayback(video,controls,record.id);
+  dialog.addEventListener('live-dispose',dispose,{once:true});
 }

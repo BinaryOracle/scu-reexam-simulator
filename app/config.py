@@ -70,6 +70,26 @@ def load_config():
     if type(trends['retry_interval_minutes']) is not int or not 1 <= trends['retry_interval_minutes'] <= 1440:
         raise ValueError('trends.retry_interval_minutes 必须在 1 到 1440 之间')
     _email_auth_config(config)
+    interests = config.setdefault('package_interests', {})
+    interests.setdefault('notification_email', '3076679680@qq.com')
+    interests.setdefault('max_per_hour', 5)
+    interests.setdefault('worker_interval_seconds', 30)
+    if (not isinstance(interests['notification_email'], str)
+            or not re.fullmatch(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', interests['notification_email'])):
+        raise ValueError('package_interests.notification_email 必须是有效邮箱地址')
+    for key, maximum in (('max_per_hour', 100), ('worker_interval_seconds', 300)):
+        if type(interests[key]) is not int or not 1 <= interests[key] <= maximum:
+            raise ValueError(f'package_interests.{key} 必须在 1 到 {maximum} 之间')
+    rebate_requests = config.setdefault('rebate_requests', {})
+    rebate_requests.setdefault('notification_email', '3076679680@qq.com')
+    rebate_requests.setdefault('max_per_hour', 5)
+    rebate_requests.setdefault('retry_seconds', 120)
+    if (not isinstance(rebate_requests['notification_email'], str)
+            or not re.fullmatch(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', rebate_requests['notification_email'])):
+        raise ValueError('rebate_requests.notification_email 必须是有效邮箱地址')
+    for key, maximum in (('max_per_hour', 100), ('retry_seconds', 3600)):
+        if type(rebate_requests[key]) is not int or not 1 <= rebate_requests[key] <= maximum:
+            raise ValueError(f'rebate_requests.{key} 必须在 1 到 {maximum} 之间')
     _feishu_config(config)
     _live_config(config)
     question_media = config.setdefault('question_media', {})
@@ -83,12 +103,10 @@ def load_config():
     question_media['directory'] = str(question_directory if question_directory.is_absolute() else ROOT / question_directory)
     course_media = config.setdefault('course_media', {})
     course_media.setdefault('directory', str(Path(config['live']['directory']) / 'courses'))
-    course_media.setdefault('document_max_mb', 25)
     course_media.setdefault('video_max_mb', 2048)
     course_media.setdefault('cover_max_mb', 8)
     course_media.setdefault('playback_seconds', 14400)
-    for key, minimum, maximum in [('document_max_mb', 1, 100), ('video_max_mb', 1, 20480),
-                                  ('cover_max_mb', 1, 20),
+    for key, minimum, maximum in [('video_max_mb', 1, 20480), ('cover_max_mb', 1, 20),
                                   ('playback_seconds', 60, 86400)]:
         if type(course_media[key]) is not int or not minimum <= course_media[key] <= maximum:
             raise ValueError(f'course_media.{key} 必须在 {minimum} 到 {maximum} 之间')
@@ -282,18 +300,49 @@ def load_config():
 def _live_config(config):
     """Validate media deployment settings without reading or exposing credentials."""
     live = config.setdefault('live', {})
+    replay = live.setdefault('replay', {})
+    for key, value in {'enabled': True, 'ffmpeg': 'ffmpeg', 'width': 1920, 'height': 1080,
+                       'video_bitrate': 3000, 'frame_rate': 20, 'crf': 22,
+                       'preset': 'faster', 'threads': 1, 'timeout_seconds': 21600}.items():
+        replay.setdefault(key, value)
+    if type(replay['enabled']) is not bool:
+        raise ValueError('live.replay.enabled 必须是布尔值')
+    if not isinstance(replay['ffmpeg'], str) or not replay['ffmpeg'] or '\x00' in replay['ffmpeg']:
+        raise ValueError('live.replay.ffmpeg 必须是可执行文件路径')
+    for key, minimum, maximum in [('width', 320, 1920), ('height', 240, 1080),
+                                  ('video_bitrate', 300, 5000), ('frame_rate', 5, 30), ('crf', 18, 28),
+                                  ('threads', 1, 4), ('timeout_seconds', 60, 86400)]:
+        if type(replay[key]) is not int or not minimum <= replay[key] <= maximum:
+            raise ValueError(f'live.replay.{key} 必须在 {minimum} 到 {maximum} 之间')
+    if not isinstance(replay['preset'], str) or replay['preset'] not in {'veryfast', 'faster', 'fast', 'medium'}:
+        raise ValueError('live.replay.preset 只支持 veryfast、faster、fast、medium')
     defaults = {'url': '', 'api_url': '', 'api_key_env': 'LIVEKIT_API_KEY',
                 'api_secret_env': 'LIVEKIT_API_SECRET', 'credentials_file': '', 'max_participants': 50,
                 'presence_seconds': 60, 'token_seconds': 120, 'material_max_mb': 25,
                 'directory': 'data/live', 'egress_directory': '/out',
                 'recording_enabled': False, 'recording_start_timeout_seconds': 90, 'playback_seconds': 14400, 'like_interval_seconds': 1}
     defaults.update(screen_share_width=1920, screen_share_height=1080,
-                    screen_share_frame_rate=15, screen_share_max_bitrate=3000000,
+                    screen_share_frame_rate=20, screen_share_max_bitrate=3000000,
                     recording_width=1920, recording_height=1080,
-                    recording_frame_rate=30, recording_video_bitrate=4500,
+                    recording_frame_rate=30, recording_video_bitrate=3500,
                     recording_audio_bitrate=128)
     for key, value in defaults.items():
         live.setdefault(key, value)
+    preset_defaults = {'480p': {'width': 854, 'height': 480, 'video_bitrate': 1000},
+                       '720p': {'width': 1280, 'height': 720, 'video_bitrate': 2000},
+                       '1080p': {'width': 1920, 'height': 1080, 'video_bitrate': 3500}}
+    presets = live.setdefault('recording_presets', {})
+    if not isinstance(presets, dict) or set(presets) - set(preset_defaults):
+        raise ValueError('live.recording_presets 只支持 480p、720p、1080p')
+    for quality, preset in preset_defaults.items():
+        values = presets.setdefault(quality, {})
+        if not isinstance(values, dict) or set(values) - set(preset):
+            raise ValueError(f'live.recording_presets.{quality} 配置无效')
+        for key, value in preset.items():
+            values.setdefault(key, value)
+        for key, minimum, maximum in [('width', 640, 1920), ('height', 360, 1080), ('video_bitrate', 500, 12000)]:
+            if type(values[key]) is not int or not minimum <= values[key] <= maximum:
+                raise ValueError(f'live.recording_presets.{quality}.{key} 配置超出范围')
     for key, minimum, maximum in [('screen_share_width', 640, 1920), ('screen_share_height', 360, 1080),
                                   ('screen_share_frame_rate', 5, 30), ('screen_share_max_bitrate', 300000, 5000000),
                                   ('recording_width', 640, 1920), ('recording_height', 360, 1080),

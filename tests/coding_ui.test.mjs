@@ -16,9 +16,9 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
 });
 
 test('refreshes cached entry modules when the code-draft API changes', () => {
-  assert.match(appSource, /contest\.js\?v=20261121-workspace-controls-v7/);
-  assert.match(appSource, /coding\.js\?v=20261121-workspace-controls-v7/);
-  assert.match(indexSource, /app\.js\?v=20261121-workspace-controls-v7/);
+  assert.match(appSource, /contest\.js\?v=20261122-contest-rewards-v1/);
+  assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
+  assert.match(indexSource, /app\.js\?v=20261204-feedback-v1/);
 });
 
 test('supports previously cached code-draft modules without a has method', () => {
@@ -86,7 +86,9 @@ test('separates local runs from remote submissions and lets users edit test case
 
 test('keeps the shared editor expanded while book reference code remains collapsed', () => {
   const render = source.slice(source.indexOf('function renderWorkspace('), source.indexOf('function renderDiscussion('));
-  assert.match(render, /书中原代码/);
+  assert.match(render, /参考代码 · PDF 摘录/);
+  assert.match(render, /参考实现 · 建议完成后再查看/);
+  assert.match(render, /PDF 原文摘录/);
   assert.match(render, /coding-book-code/);
   assert.match(render, /const editor = el\("section", "", "panel editor-panel"\)/);
   assert.match(render, /editor\.append\(editorHead, area, footer\)/);
@@ -97,9 +99,33 @@ test('keeps the shared editor expanded while book reference code remains collaps
 
 test('edits book reference code through the shared Markdown editor', () => {
   const form = readFileSync(new URL('../app/static/coding-form.mjs', import.meta.url), 'utf8');
-  assert.match(form, /书中原代码（Markdown）/);
+  assert.match(form, /参考代码（Markdown）/);
   assert.match(form, /referenceMarkdownEditor\s*=\s*questionMarkdownEditor/);
   assert.match(form, /referenceMarkdownEditor\.dispose/);
+});
+
+test('refreshes coding entry modules after reference-code copy changes', () => {
+  assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
+  assert.match(source, /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
+  assert.match(readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8'),
+    /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
+  assert.match(indexSource, /app\.js\?v=20261204-feedback-v1/);
+});
+
+test('keeps coding contribution reward settings only in the points and vouchers page', () => {
+  const admin = readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(admin, /\[\["settings","奖励规则"\]\]/);
+  assert.doesNotMatch(admin, /function renderSettings\(/);
+  assert.doesNotMatch(admin, /api\("\/admin\/coding\/settings"\)/);
+  assert.match(readFileSync(new URL('../app/static/credits.js', import.meta.url), 'utf8'), /coding_questions_per_reward/);
+});
+
+test('keeps training contribution reward controls only in the points and vouchers page', () => {
+  const admin = readFileSync(new URL('../app/static/training-admin.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(admin, /\['contribution','投稿奖励'\]/);
+  assert.doesNotMatch(admin, /tab==='contribution'/);
+  assert.doesNotMatch(admin, /function renderContribution\(/);
+  assert.match(readFileSync(new URL('../app/static/credits.js', import.meta.url), 'utf8'), /training_questions_per_reward/);
 });
 
 test('explains that question order is scoped to a stage and zero inserts first', () => {

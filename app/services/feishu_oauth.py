@@ -174,8 +174,6 @@ def complete(state, binding, code):
                'fingerprint': attempt['fingerprint'], 'connected_at': time.time(),
                'tokens_encrypted': encrypt_password(json.dumps(tokens)),
                'refresh_expires_at': tokens['refresh_expires_at']})
-    from app.services.package_benefits import requeue_oauth_failed_grants
-    requeue_oauth_failed_grants()
 
 
 def access_token():
@@ -219,7 +217,7 @@ class CallbackLogFilter(logging.Filter):
 
 
 def maintain():
-    """Renew consent and resume document grants after invited users join the organization."""
+    """Renew the connected Feishu account token when needed."""
     with connect() as db:
         active = status(db)['connected']
     if active:
@@ -227,8 +225,6 @@ def maintain():
             access_token()
         except OAuthError:
             logging.getLogger(__name__).warning('Feishu OAuth renewal failed; pending document grants will still be checked')
-    from app.services.package_benefits import process_pending_invitations
-    process_pending_invitations()
 
 
 def _run():

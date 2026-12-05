@@ -1,0 +1,2141 @@
+{
+  "title": "机试救命题单",
+  "source_file": "机试救命题单.pdf",
+  "source_sha256": "2f861247e1e3f3f3ad97fad8604eab6f924ab0ad58a6c9caccdf8cd038b7bebe",
+  "source_pages": 16,
+  "tracks": [
+    {
+      "title": "一、时间不太多的同学或者基础薄弱的同学",
+      "groups": [
+        {
+          "title": "数组逻辑",
+          "questions": [
+            {
+              "id": "P1047",
+              "title": "校门外的树",
+              "page": 2
+            },
+            {
+              "id": "P1427",
+              "title": "小鱼的数字游戏",
+              "page": 2
+            },
+            {
+              "id": "P1428",
+              "title": "小鱼比可爱",
+              "page": 2
+            },
+            {
+              "id": "P1042",
+              "title": "乒乓球",
+              "page": 2
+            },
+            {
+              "id": "P2141",
+              "title": "珠心算验算",
+              "page": 2
+            },
+            {
+              "id": "P2615",
+              "title": "神奇的幻方",
+              "page": 2
+            },
+            {
+              "id": "P5727",
+              "title": "冰雹猜想",
+              "page": 2
+            },
+            {
+              "id": "P2550",
+              "title": "彩票中奖",
+              "page": 2
+            }
+          ]
+        },
+        {
+          "title": "字符串基础",
+          "questions": [
+            {
+              "id": "P5015",
+              "title": "标题统计",
+              "page": 2
+            },
+            {
+              "id": "P1055",
+              "title": "ISBN 号码",
+              "page": 2
+            },
+            {
+              "id": "P1308",
+              "title": "统计单词数",
+              "page": 2
+            },
+            {
+              "id": "P1914",
+              "title": "凯撒密码",
+              "page": 2
+            },
+            {
+              "id": "P1125",
+              "title": "笨小猴",
+              "page": 2
+            },
+            {
+              "id": "P5733",
+              "title": "自动修正",
+              "page": 2
+            },
+            {
+              "id": "P5734",
+              "title": "文字处理软件",
+              "page": 2
+            },
+            {
+              "id": "P1957",
+              "title": "口算练习题",
+              "page": 2
+            },
+            {
+              "id": "P3370",
+              "title": "字符串哈希",
+              "page": 2
+            },
+            {
+              "id": "P1553",
+              "title": "数字反转（升级版）",
+              "page": 2
+            },
+            {
+              "id": "P5730",
+              "title": "显示屏",
+              "page": 2
+            }
+          ]
+        },
+        {
+          "title": "模拟进阶",
+          "questions": [
+            {
+              "id": "P1051",
+              "title": "谁拿了最多奖学金",
+              "page": 3
+            },
+            {
+              "id": "P1563",
+              "title": "玩具谜题",
+              "page": 3
+            },
+            {
+              "id": "P1328",
+              "title": "生活大爆炸版石头剪刀布",
+              "page": 3
+            },
+            {
+              "id": "P1067",
+              "title": "多项式输出",
+              "page": 3
+            },
+            {
+              "id": "P1591",
+              "title": "阶乘数码",
+              "page": 3
+            },
+            {
+              "id": "P1200",
+              "title": "你的飞碟在这",
+              "page": 3
+            },
+            {
+              "id": "P1098",
+              "title": "字符串的展开",
+              "page": 3
+            }
+          ]
+        },
+        {
+          "title": "复杂模拟 (一)",
+          "questions": [
+            {
+              "id": "P1255",
+              "title": "数楼梯",
+              "page": 3
+            },
+            {
+              "id": "P1065",
+              "title": "作业调度方案",
+              "page": 3
+            },
+            {
+              "id": "P4924",
+              "title": "魔法少女小Scarlet",
+              "page": 3
+            },
+            {
+              "id": "P1056",
+              "title": "排座椅",
+              "page": 3
+            },
+            {
+              "id": "P1031",
+              "title": "均分纸牌",
+              "page": 3
+            }
+          ]
+        },
+        {
+          "title": "复杂模拟 (二)",
+          "questions": [
+            {
+              "id": "P1058",
+              "title": "立体图",
+              "page": 3
+            },
+            {
+              "id": "P1086",
+              "title": "花生采摘",
+              "page": 3
+            },
+            {
+              "id": "P1023",
+              "title": "税收与补贴问题",
+              "page": 3
+            },
+            {
+              "id": "P1598",
+              "title": "垂直柱状图",
+              "page": 3
+            },
+            {
+              "id": "P1183",
+              "title": "多边形的面积",
+              "page": 3
+            }
+          ]
+        },
+        {
+          "title": "高精度章节",
+          "questions": [
+            {
+              "id": "P1601",
+              "title": "高精度加法",
+              "page": 3
+            },
+            {
+              "id": "P2142",
+              "title": "高精度减法",
+              "page": 3
+            },
+            {
+              "id": "P1303",
+              "title": "高精度乘法",
+              "page": 3
+            },
+            {
+              "id": "P1480",
+              "title": "高精除低精",
+              "page": 3
+            }
+          ]
+        },
+        {
+          "title": "递归与分治",
+          "questions": [
+            {
+              "id": "P1028",
+              "title": "数的计算",
+              "page": 3
+            },
+            {
+              "id": "P1464",
+              "title": "Function",
+              "page": 3
+            },
+            {
+              "id": "P1255",
+              "title": "数楼梯",
+              "page": 3
+            },
+            {
+              "id": "P1192",
+              "title": "台阶问题",
+              "page": 3
+            },
+            {
+              "id": "P1044",
+              "title": "栈(卡特兰数)",
+              "page": 4
+            },
+            {
+              "id": "P1908",
+              "title": "逆序对(归并)",
+              "page": 4
+            },
+            {
+              "id": "P1177",
+              "title": "排序",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "title": "DFS 入门",
+          "questions": [
+            {
+              "id": "P1706",
+              "title": "全排列问题",
+              "page": 4
+            },
+            {
+              "id": "P1157",
+              "title": "组合的输出",
+              "page": 4
+            },
+            {
+              "id": "P1219",
+              "title": "八皇后 Checker Challenge",
+              "page": 4
+            },
+            {
+              "id": "B3621",
+              "title": "枚举元组",
+              "page": 4
+            },
+            {
+              "id": "B3622",
+              "title": "枚举子集",
+              "page": 4
+            },
+            {
+              "id": "B3623",
+              "title": "枚举排列",
+              "page": 4
+            },
+            {
+              "id": "P1618",
+              "title": "三连击",
+              "page": 4
+            },
+            {
+              "id": "P2089",
+              "title": "烤鸡",
+              "page": 4
+            },
+            {
+              "id": "P1605",
+              "title": "迷宫",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "title": "BFS入门",
+          "questions": [
+            {
+              "id": "P1443",
+              "title": "马的遍历",
+              "page": 4
+            },
+            {
+              "id": "P1135",
+              "title": "奇怪的电梯",
+              "page": 4
+            },
+            {
+              "id": "P1162",
+              "title": "填涂颜色",
+              "page": 4
+            },
+            {
+              "id": "P1746",
+              "title": "离开中山路",
+              "page": 4
+            },
+            {
+              "id": "P2895",
+              "title": "Meteor Shower S",
+              "page": 4
+            },
+            {
+              "id": "P1596",
+              "title": "Lake Counting S",
+              "page": 4
+            },
+            {
+              "id": "P1332",
+              "title": "血色先锋队",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "title": "树的基础",
+          "questions": [
+            {
+              "id": "P1030",
+              "title": "先序",
+              "page": 4
+            },
+            {
+              "id": "P1087",
+              "title": "FBI树",
+              "page": 4
+            },
+            {
+              "id": "P4913",
+              "title": "二叉树深度",
+              "page": 4
+            },
+            {
+              "id": "P1827",
+              "title": "美国血统 American Heritage",
+              "page": 4
+            },
+            {
+              "id": "P1305",
+              "title": "新二叉树",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "title": "图论基础",
+          "questions": [
+            {
+              "id": "P5318",
+              "title": "查找文献",
+              "page": 4
+            },
+            {
+              "id": "P3916",
+              "title": "图的遍历",
+              "page": 5
+            },
+            {
+              "id": "P1113",
+              "title": "杂务",
+              "page": 5
+            },
+            {
+              "id": "B3644",
+              "title": "【模板】拓扑排序 / 家谱树",
+              "page": 5
+            },
+            {
+              "id": "P4017",
+              "title": "最大食物链计数",
+              "page": 5
+            },
+            {
+              "id": "P1807",
+              "title": "最长路",
+              "page": 5
+            },
+            {
+              "id": "P1983",
+              "title": "车站分级",
+              "page": 5
+            }
+          ]
+        },
+        {
+          "title": "搜索进阶",
+          "questions": [
+            {
+              "id": "P2392",
+              "title": "kkksc03考前临时抱佛脚",
+              "page": 5
+            },
+            {
+              "id": "P1032",
+              "title": "字串变换",
+              "page": 5
+            },
+            {
+              "id": "P4552",
+              "title": "IncDec Sequence(差分)",
+              "page": 5
+            },
+            {
+              "id": "P2347",
+              "title": "砝码称重",
+              "page": 5
+            },
+            {
+              "id": "P1037",
+              "title": "产生数",
+              "page": 5
+            }
+          ]
+        },
+        {
+          "title": "DP入门",
+          "questions": [
+            {
+              "id": "P1216",
+              "title": "数字三角形",
+              "page": 5
+            },
+            {
+              "id": "P1115",
+              "title": "最大子段和",
+              "page": 5
+            },
+            {
+              "id": "B3637",
+              "title": "最长上升子序列",
+              "page": 5
+            },
+            {
+              "id": "P1048",
+              "title": "采药",
+              "page": 5
+            },
+            {
+              "id": "P1002",
+              "title": "过河卒",
+              "page": 5
+            },
+            {
+              "id": "P1802",
+              "title": "5倍经验日",
+              "page": 5
+            }
+          ]
+        },
+        {
+          "title": "背包问题 (一)",
+          "questions": [
+            {
+              "id": "P1048",
+              "title": "采药",
+              "page": 5
+            },
+            {
+              "id": "P1616",
+              "title": "疯狂的采药",
+              "page": 5
+            },
+            {
+              "id": "P1164",
+              "title": "小A点菜",
+              "page": 5
+            },
+            {
+              "id": "P1060",
+              "title": "开心的金明",
+              "page": 5
+            },
+            {
+              "id": "P2918",
+              "title": "Buying Hay S",
+              "page": 5
+            },
+            {
+              "id": "P1049",
+              "title": "装箱问题",
+              "page": 5
+            },
+            {
+              "id": "P1077",
+              "title": "摆花",
+              "page": 5
+            }
+          ]
+        },
+        {
+          "title": "背包问题 (二)",
+          "questions": [
+            {
+              "id": "P1507",
+              "title": "NASA食物计划",
+              "page": 5
+            },
+            {
+              "id": "P1757",
+              "title": "通天之分组背包",
+              "page": 6
+            },
+            {
+              "id": "P1833",
+              "title": "樱花",
+              "page": 6
+            },
+            {
+              "id": "P1510",
+              "title": "精卫填海",
+              "page": 6
+            },
+            {
+              "id": "P1759",
+              "title": "通天之潜水",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "title": "图论最短路(一)",
+          "questions": [
+            {
+              "id": "P4779",
+              "title": "【模板】单源最短路径（标准版）【dj、优先队列优化dj和spfa都要会】",
+              "page": 6
+            },
+            {
+              "id": "B3647",
+              "title": "【模板】Floyd",
+              "page": 6
+            },
+            {
+              "id": "P2910",
+              "title": "Clear And Present Danger S",
+              "page": 6
+            },
+            {
+              "id": "P1364",
+              "title": "医院设置",
+              "page": 6
+            },
+            {
+              "id": "P1576",
+              "title": "最小花费",
+              "page": 6
+            },
+            {
+              "id": "P1629",
+              "title": "邮递员送信",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "title": "图论最短路 (二)",
+          "questions": [
+            {
+              "id": "P1144",
+              "title": "最短路计数",
+              "page": 6
+            },
+            {
+              "id": "P1265",
+              "title": "公路修建",
+              "page": 6
+            },
+            {
+              "id": "P1529",
+              "title": "回家 Bessie Come Home",
+              "page": 6
+            },
+            {
+              "id": "P1462",
+              "title": "通往奥格瑞玛的道路",
+              "page": 6
+            },
+            {
+              "id": "P1346",
+              "title": "电车",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "title": "最小生成树 (MST)",
+          "questions": [
+            {
+              "id": "P3366",
+              "title": "最小生成树",
+              "page": 6
+            },
+            {
+              "id": "P1195",
+              "title": "口袋的天空",
+              "page": 6
+            },
+            {
+              "id": "P2330",
+              "title": "繁忙的都市",
+              "page": 6
+            },
+            {
+              "id": "P1550",
+              "title": "Watering Hole G",
+              "page": 6
+            },
+            {
+              "id": "P2872",
+              "title": "Building Roads S",
+              "page": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "二、对于基础还可以，并且已经跟着刷了一段时间的同学",
+      "groups": [
+        {
+          "title": "数组逻辑",
+          "questions": [
+            {
+              "id": "P1047",
+              "title": "校门外的树",
+              "page": 7
+            },
+            {
+              "id": "P1427",
+              "title": "小鱼的数字游戏",
+              "page": 7
+            },
+            {
+              "id": "P1428",
+              "title": "小鱼比可爱",
+              "page": 7
+            },
+            {
+              "id": "P1042",
+              "title": "乒乓球",
+              "page": 7
+            },
+            {
+              "id": "P2141",
+              "title": "珠心算验算",
+              "page": 7
+            },
+            {
+              "id": "P2615",
+              "title": "神奇的幻方",
+              "page": 7
+            },
+            {
+              "id": "P5727",
+              "title": "冰雹猜想",
+              "page": 7
+            },
+            {
+              "id": "P2550",
+              "title": "彩票中奖",
+              "page": 7
+            }
+          ]
+        },
+        {
+          "title": "字符串基础",
+          "questions": [
+            {
+              "id": "P5015",
+              "title": "标题统计",
+              "page": 7
+            },
+            {
+              "id": "P1055",
+              "title": "ISBN 号码",
+              "page": 7
+            },
+            {
+              "id": "P1308",
+              "title": "统计单词数",
+              "page": 7
+            },
+            {
+              "id": "P1914",
+              "title": "凯撒密码",
+              "page": 7
+            },
+            {
+              "id": "P1125",
+              "title": "笨小猴",
+              "page": 7
+            },
+            {
+              "id": "P5733",
+              "title": "自动修正",
+              "page": 7
+            },
+            {
+              "id": "P5734",
+              "title": "文字处理软件",
+              "page": 7
+            },
+            {
+              "id": "P1957",
+              "title": "口算练习题",
+              "page": 7
+            },
+            {
+              "id": "P3370",
+              "title": "字符串哈希",
+              "page": 7
+            },
+            {
+              "id": "P1553",
+              "title": "数字反转（升级版）",
+              "page": 7
+            },
+            {
+              "id": "P5730",
+              "title": "显示屏",
+              "page": 7
+            }
+          ]
+        },
+        {
+          "title": "数学基础",
+          "questions": [
+            {
+              "id": "P1143",
+              "title": "进制转换",
+              "page": 7
+            },
+            {
+              "id": "P1010",
+              "title": "幂次方",
+              "page": 7
+            },
+            {
+              "id": "P1029",
+              "title": "最大公约数和最小公倍数问题",
+              "page": 7
+            },
+            {
+              "id": "P1226",
+              "title": "快速幂",
+              "page": 7
+            },
+            {
+              "id": "P3383",
+              "title": "线性筛素数",
+              "page": 7
+            },
+            {
+              "id": "P1866",
+              "title": "编号",
+              "page": 7
+            },
+            {
+              "id": "P1075",
+              "title": "质因数分解",
+              "page": 7
+            },
+            {
+              "id": "P1469",
+              "title": "找筷子",
+              "page": 7
+            }
+          ]
+        },
+        {
+          "title": "栈与队列",
+          "questions": [
+            {
+              "id": "B3614",
+              "title": "栈",
+              "page": 8
+            },
+            {
+              "id": "B3616",
+              "title": "队列",
+              "page": 8
+            },
+            {
+              "id": "P1739",
+              "title": "括号表达式匹配",
+              "page": 8
+            },
+            {
+              "id": "P1996",
+              "title": "约瑟夫问题",
+              "page": 8
+            },
+            {
+              "id": "P1449",
+              "title": "后缀表达式",
+              "page": 8
+            },
+            {
+              "id": "P1160",
+              "title": "队列安排",
+              "page": 8
+            },
+            {
+              "id": "P2058",
+              "title": "海港",
+              "page": 8
+            },
+            {
+              "id": "P1540",
+              "title": "机器翻译",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "title": "递归与分治",
+          "questions": [
+            {
+              "id": "P1028",
+              "title": "数的计算",
+              "page": 8
+            },
+            {
+              "id": "P1464",
+              "title": "Function",
+              "page": 8
+            },
+            {
+              "id": "P1255",
+              "title": "数楼梯",
+              "page": 8
+            },
+            {
+              "id": "P1192",
+              "title": "台阶问题",
+              "page": 8
+            },
+            {
+              "id": "P1044",
+              "title": "栈(卡特兰数)",
+              "page": 8
+            },
+            {
+              "id": "P1908",
+              "title": "逆序对(归并)",
+              "page": 8
+            },
+            {
+              "id": "P1177",
+              "title": "排序",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "title": "复盘+几个小题",
+          "questions": [
+            {
+              "id": "P3375",
+              "title": "KMP模板",
+              "page": 8
+            },
+            {
+              "id": "P4391",
+              "title": "无线传输",
+              "page": 8
+            },
+            {
+              "id": "P1059",
+              "title": "明明的随机数",
+              "page": 8
+            },
+            {
+              "id": "P2249",
+              "title": "查找",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "title": "高精度章节",
+          "questions": [
+            {
+              "id": "P1601",
+              "title": "高精度加法",
+              "page": 8
+            },
+            {
+              "id": "P2142",
+              "title": "高精度减法",
+              "page": 8
+            },
+            {
+              "id": "P1303",
+              "title": "高精度乘法",
+              "page": 8
+            },
+            {
+              "id": "P1480",
+              "title": "高精除低精",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "title": "DFS 入门",
+          "questions": [
+            {
+              "id": "P1706",
+              "title": "全排列问题",
+              "page": 8
+            },
+            {
+              "id": "P1157",
+              "title": "组合的输出",
+              "page": 9
+            },
+            {
+              "id": "P1219",
+              "title": "八皇后 Checker Challenge",
+              "page": 9
+            },
+            {
+              "id": "B3621",
+              "title": "枚举元组",
+              "page": 9
+            },
+            {
+              "id": "B3622",
+              "title": "枚举子集",
+              "page": 9
+            },
+            {
+              "id": "B3623",
+              "title": "枚举排列",
+              "page": 9
+            },
+            {
+              "id": "P1618",
+              "title": "三连击",
+              "page": 9
+            },
+            {
+              "id": "P2089",
+              "title": "烤鸡",
+              "page": 9
+            }
+          ]
+        },
+        {
+          "title": "BFS入门",
+          "questions": [
+            {
+              "id": "P1443",
+              "title": "马的遍历",
+              "page": 9
+            },
+            {
+              "id": "P1135",
+              "title": "奇怪的电梯",
+              "page": 9
+            },
+            {
+              "id": "P1162",
+              "title": "填涂颜色",
+              "page": 9
+            },
+            {
+              "id": "P1746",
+              "title": "离开中山路",
+              "page": 9
+            },
+            {
+              "id": "P2895",
+              "title": "Meteor Shower S",
+              "page": 9
+            },
+            {
+              "id": "P1605",
+              "title": "迷宫",
+              "page": 9
+            },
+            {
+              "id": "P1596",
+              "title": "Lake Counting S",
+              "page": 9
+            },
+            {
+              "id": "P1332",
+              "title": "血色先锋队",
+              "page": 9
+            }
+          ]
+        },
+        {
+          "title": "树的基础",
+          "questions": [
+            {
+              "id": "P1030",
+              "title": "先序",
+              "page": 9
+            },
+            {
+              "id": "P1087",
+              "title": "FBI树",
+              "page": 9
+            },
+            {
+              "id": "P4913",
+              "title": "二叉树深度",
+              "page": 9
+            },
+            {
+              "id": "P3884",
+              "title": "二叉树问题",
+              "page": 9
+            },
+            {
+              "id": "P3379",
+              "title": "最近公共祖先",
+              "page": 9
+            },
+            {
+              "id": "P3398",
+              "title": "仓鼠找 sugar",
+              "page": 9
+            },
+            {
+              "id": "P1827",
+              "title": "美国血统 American Heritage",
+              "page": 9
+            },
+            {
+              "id": "P1305",
+              "title": "新二叉树",
+              "page": 9
+            }
+          ]
+        },
+        {
+          "title": "图论基础",
+          "questions": [
+            {
+              "id": "P5318",
+              "title": "查找文献",
+              "page": 9
+            },
+            {
+              "id": "P3916",
+              "title": "图的遍历",
+              "page": 9
+            },
+            {
+              "id": "P1113",
+              "title": "杂务",
+              "page": 9
+            },
+            {
+              "id": "B3644",
+              "title": "【模板】拓扑排序 / 家谱树",
+              "page": 10
+            },
+            {
+              "id": "P4017",
+              "title": "最大食物链计数",
+              "page": 10
+            },
+            {
+              "id": "P1807",
+              "title": "最长路",
+              "page": 10
+            },
+            {
+              "id": "P1983",
+              "title": "车站分级",
+              "page": 10
+            },
+            {
+              "id": "P1127",
+              "title": "词链",
+              "page": 10
+            },
+            {
+              "id": "P3385",
+              "title": "【模板】负环",
+              "page": 10
+            },
+            {
+              "id": "P5960",
+              "title": "【模板】差分约束(判负环)",
+              "page": 10
+            }
+          ]
+        },
+        {
+          "title": "综合搜索练习",
+          "questions": [
+            {
+              "id": "P2404",
+              "title": "自然数的拆分",
+              "page": 10
+            },
+            {
+              "id": "P1036",
+              "title": "选数",
+              "page": 10
+            },
+            {
+              "id": "P1433",
+              "title": "吃奶酪",
+              "page": 10
+            },
+            {
+              "id": "P1379",
+              "title": "八数码难题",
+              "page": 10
+            },
+            {
+              "id": "P1101",
+              "title": "单词方阵",
+              "page": 10
+            },
+            {
+              "id": "P1219",
+              "title": "八皇后",
+              "page": 10
+            },
+            {
+              "id": "P1784",
+              "title": "数独",
+              "page": 10
+            }
+          ]
+        },
+        {
+          "title": "图论最短路(一)",
+          "questions": [
+            {
+              "id": "P4779",
+              "title": "【模板】单源最短路径（标准版）【dj、优先队列优化dj和spfa都要会】",
+              "page": 10
+            },
+            {
+              "id": "B3647",
+              "title": "【模板】Floyd",
+              "page": 10
+            },
+            {
+              "id": "P2910",
+              "title": "Clear And Present Danger S",
+              "page": 10
+            },
+            {
+              "id": "P1364",
+              "title": "医院设置",
+              "page": 10
+            },
+            {
+              "id": "P1576",
+              "title": "最小花费",
+              "page": 10
+            },
+            {
+              "id": "P1629",
+              "title": "邮递员送信",
+              "page": 10
+            }
+          ]
+        },
+        {
+          "title": "图论最短路 (二)",
+          "questions": [
+            {
+              "id": "P1144",
+              "title": "最短路计数",
+              "page": 10
+            },
+            {
+              "id": "P1265",
+              "title": "公路修建",
+              "page": 10
+            },
+            {
+              "id": "P1529",
+              "title": "回家 Bessie Come Home",
+              "page": 10
+            },
+            {
+              "id": "P1462",
+              "title": "通往奥格瑞玛的道路",
+              "page": 10
+            },
+            {
+              "id": "P1346",
+              "title": "电车",
+              "page": 10
+            },
+            {
+              "id": "P3385",
+              "title": "【模板】负环",
+              "page": 10
+            },
+            {
+              "id": "P5960",
+              "title": "【模板】差分约束(判负环)",
+              "page": 11
+            }
+          ]
+        },
+        {
+          "title": "最小生成树 (MST)",
+          "questions": [
+            {
+              "id": "P3366",
+              "title": "最小生成树",
+              "page": 11
+            },
+            {
+              "id": "P1195",
+              "title": "口袋的天空",
+              "page": 11
+            },
+            {
+              "id": "P2330",
+              "title": "繁忙的都市",
+              "page": 11
+            },
+            {
+              "id": "P1550",
+              "title": "Watering Hole G",
+              "page": 11
+            },
+            {
+              "id": "P4047",
+              "title": "部落划分",
+              "page": 11
+            },
+            {
+              "id": "P2872",
+              "title": "Building Roads S",
+              "page": 11
+            },
+            {
+              "id": "P3388",
+              "title": "【模板】割点（割顶）",
+              "page": 11
+            },
+            {
+              "id": "P1330",
+              "title": "封锁阳光大学",
+              "page": 11
+            }
+          ]
+        },
+        {
+          "title": "初级数据结构",
+          "questions": [
+            {
+              "id": "P3378",
+              "title": "【模板】堆",
+              "page": 11
+            },
+            {
+              "id": "P1090",
+              "title": "合并果子",
+              "page": 11
+            },
+            {
+              "id": "P1334",
+              "title": "瑞瑞的木板",
+              "page": 11
+            },
+            {
+              "id": "P1168",
+              "title": "中位数",
+              "page": 11
+            },
+            {
+              "id": "P1638",
+              "title": "逛画展",
+              "page": 11
+            },
+            {
+              "id": "P4305",
+              "title": "不重复的数字(Map)",
+              "page": 11
+            },
+            {
+              "id": "P5266",
+              "title": "学籍管理(Map)",
+              "page": 11
+            },
+            {
+              "id": "P1102",
+              "title": "A-B数对(Map)【双指针也要会】",
+              "page": 11
+            },
+            {
+              "id": "P3370",
+              "title": "【模板】字符串哈希",
+              "page": 11
+            },
+            {
+              "id": "P8306",
+              "title": "字典树",
+              "page": 11
+            },
+            {
+              "id": "P2580",
+              "title": "拓展题-字典树应用-于是他错误的点名开始了",
+              "page": 11
+            }
+          ]
+        },
+        {
+          "title": "初级数学应用",
+          "questions": [
+            {
+              "id": "P2415",
+              "title": "集合求和",
+              "page": 11
+            },
+            {
+              "id": "P3383",
+              "title": "线性筛【复习】",
+              "page": 11
+            },
+            {
+              "id": "P1866",
+              "title": "编号",
+              "page": 11
+            },
+            {
+              "id": "P1572",
+              "title": "计算分数",
+              "page": 11
+            },
+            {
+              "id": "P4549",
+              "title": "裴蜀定理",
+              "page": 11
+            },
+            {
+              "id": "P1029",
+              "title": "最大公约数和最小公倍数问题",
+              "page": 11
+            },
+            {
+              "id": "P1072",
+              "title": "Hankson 的趣味题",
+              "page": 12
+            },
+            {
+              "id": "P2660",
+              "title": "zzc种田",
+              "page": 12
+            }
+          ]
+        },
+        {
+          "title": "差分前缀和",
+          "questions": [
+            {
+              "id": "P8218",
+              "title": "求区间和",
+              "page": 12
+            },
+            {
+              "id": "P2004",
+              "title": "领地选择",
+              "page": 12
+            },
+            {
+              "id": "P1115",
+              "title": "最大子段和",
+              "page": 12
+            },
+            {
+              "id": "P2367",
+              "title": "语文成绩",
+              "page": 12
+            },
+            {
+              "id": "P3397",
+              "title": "地毯",
+              "page": 12
+            },
+            {
+              "id": "P3406",
+              "title": "海底高铁",
+              "page": 12
+            },
+            {
+              "id": "P3131",
+              "title": "Subsequences Summing to Sevens S",
+              "page": 12
+            },
+            {
+              "id": "P1083",
+              "title": "借教室",
+              "page": 12
+            }
+          ]
+        },
+        {
+          "title": "搜索进阶",
+          "questions": [
+            {
+              "id": "P2392",
+              "title": "kkksc03考前临时抱佛脚",
+              "page": 12
+            },
+            {
+              "id": "P1032",
+              "title": "字串变换",
+              "page": 12
+            },
+            {
+              "id": "P4552",
+              "title": "IncDec Sequence(差分)",
+              "page": 12
+            },
+            {
+              "id": "P2347",
+              "title": "砝码称重",
+              "page": 12
+            },
+            {
+              "id": "P1037",
+              "title": "产生数",
+              "page": 12
+            }
+          ]
+        },
+        {
+          "title": "DP入门 (线性)",
+          "questions": [
+            {
+              "id": "P1216",
+              "title": "数字三角形",
+              "page": 12
+            },
+            {
+              "id": "P1115",
+              "title": "最大子段和",
+              "page": 12
+            },
+            {
+              "id": "P1048",
+              "title": "采药",
+              "page": 12
+            },
+            {
+              "id": "P1002",
+              "title": "过河卒",
+              "page": 12
+            },
+            {
+              "id": "P1434",
+              "title": "滑雪",
+              "page": 12
+            },
+            {
+              "id": "P1802",
+              "title": "5倍经验日",
+              "page": 12
+            },
+            {
+              "id": "P2196",
+              "title": "挖地雷",
+              "page": 12
+            }
+          ]
+        },
+        {
+          "title": "DP入门 (序列)",
+          "questions": [
+            {
+              "id": "P1020",
+              "title": "导弹拦截",
+              "page": 12
+            },
+            {
+              "id": "B3637",
+              "title": "最长上升子序列",
+              "page": 12
+            },
+            {
+              "id": "P1091",
+              "title": "合唱队形",
+              "page": 12
+            },
+            {
+              "id": "P1439",
+              "title": "两个排列的最长公共子序列",
+              "page": 13
+            },
+            {
+              "id": "P2758",
+              "title": "编辑距离",
+              "page": 13
+            },
+            {
+              "id": "P1140",
+              "title": "相似基因",
+              "page": 13
+            },
+            {
+              "id": "P1280",
+              "title": "尼克的任务",
+              "page": 13
+            },
+            {
+              "id": "P1025",
+              "title": "数的划分",
+              "page": 13
+            }
+          ]
+        },
+        {
+          "title": "背包问题 (一)",
+          "questions": [
+            {
+              "id": "P1048",
+              "title": "采药",
+              "page": 13
+            },
+            {
+              "id": "P1616",
+              "title": "疯狂的采药",
+              "page": 13
+            },
+            {
+              "id": "P1164",
+              "title": "小A点菜",
+              "page": 13
+            },
+            {
+              "id": "P1060",
+              "title": "开心的金明",
+              "page": 13
+            },
+            {
+              "id": "P2918",
+              "title": "Buying Hay S",
+              "page": 13
+            },
+            {
+              "id": "P1049",
+              "title": "装箱问题",
+              "page": 13
+            },
+            {
+              "id": "P1077",
+              "title": "摆花",
+              "page": 13
+            }
+          ]
+        },
+        {
+          "title": "背包问题 (二)",
+          "questions": [
+            {
+              "id": "P1507",
+              "title": "NASA食物计划",
+              "page": 13
+            },
+            {
+              "id": "P1757",
+              "title": "通天之分组背包",
+              "page": 13
+            },
+            {
+              "id": "P1833",
+              "title": "樱花",
+              "page": 13
+            },
+            {
+              "id": "P1510",
+              "title": "精卫填海",
+              "page": 13
+            },
+            {
+              "id": "P1759",
+              "title": "通天之潜水",
+              "page": 13
+            }
+          ]
+        },
+        {
+          "title": "背包问题(三)",
+          "questions": [
+            {
+              "id": "P1064",
+              "title": "金明的预算方案",
+              "page": 13
+            },
+            {
+              "id": "P1455",
+              "title": "搭配购买",
+              "page": 13
+            },
+            {
+              "id": "P2347",
+              "title": "砝码称重",
+              "page": 13
+            },
+            {
+              "id": "P5322",
+              "title": "排兵布阵",
+              "page": 13
+            },
+            {
+              "id": "P1776",
+              "title": "宝物筛选【二进制+单调队列】",
+              "page": 13
+            }
+          ]
+        },
+        {
+          "title": "背包问题(四)",
+          "questions": [
+            {
+              "id": "P1417",
+              "title": "烹调方案",
+              "page": 13
+            },
+            {
+              "id": "P5020",
+              "title": "货币系统",
+              "page": 13
+            },
+            {
+              "id": "P2014",
+              "title": "选课",
+              "page": 13
+            },
+            {
+              "id": "P2871",
+              "title": "Charm Bracelet S",
+              "page": 14
+            },
+            {
+              "id": "P2430",
+              "title": "严酷的训练",
+              "page": 14
+            }
+          ]
+        },
+        {
+          "title": "模拟进阶",
+          "questions": [
+            {
+              "id": "P1051",
+              "title": "谁拿了最多奖学金",
+              "page": 14
+            },
+            {
+              "id": "P1563",
+              "title": "玩具谜题",
+              "page": 14
+            },
+            {
+              "id": "P1328",
+              "title": "生活大爆炸版石头剪刀布",
+              "page": 14
+            },
+            {
+              "id": "P1067",
+              "title": "多项式输出",
+              "page": 14
+            },
+            {
+              "id": "P1591",
+              "title": "阶乘数码",
+              "page": 14
+            },
+            {
+              "id": "P1200",
+              "title": "你的飞碟在这",
+              "page": 14
+            },
+            {
+              "id": "P1098",
+              "title": "字符串的展开",
+              "page": 14
+            }
+          ]
+        },
+        {
+          "title": "贪心基础",
+          "questions": [
+            {
+              "id": "P1090",
+              "title": "合并果子",
+              "page": 14
+            },
+            {
+              "id": "P1094",
+              "title": "纪念品分组",
+              "page": 14
+            },
+            {
+              "id": "P1208",
+              "title": "混合牛奶",
+              "page": 14
+            },
+            {
+              "id": "P1223",
+              "title": "排队接水",
+              "page": 14
+            },
+            {
+              "id": "P1803",
+              "title": "凌乱的yyy",
+              "page": 14
+            },
+            {
+              "id": "P3817",
+              "title": "小A的糖果",
+              "page": 14
+            },
+            {
+              "id": "P1106",
+              "title": "删数问题",
+              "page": 14
+            },
+            {
+              "id": "P2240",
+              "title": "部分背包问题",
+              "page": 14
+            }
+          ]
+        },
+        {
+          "title": "并查集基础",
+          "questions": [
+            {
+              "id": "P1551",
+              "title": "亲戚",
+              "page": 14
+            },
+            {
+              "id": "P3367",
+              "title": "【模板】并查集",
+              "page": 14
+            },
+            {
+              "id": "P1536",
+              "title": "村村通",
+              "page": 14
+            },
+            {
+              "id": "P1111",
+              "title": "修复公路",
+              "page": 14
+            },
+            {
+              "id": "P2078",
+              "title": "朋友",
+              "page": 14
+            },
+            {
+              "id": "P2814",
+              "title": "家谱",
+              "page": 14
+            },
+            {
+              "id": "P3378",
+              "title": "【模板】堆",
+              "page": 14
+            },
+            {
+              "id": "P2437",
+              "title": "蜜蜂路线",
+              "page": 14
+            },
+            {
+              "id": "P2024",
+              "title": "食物链",
+              "page": 14
+            },
+            {
+              "id": "P1525",
+              "title": "拓展题-关押罪犯",
+              "page": 15
+            }
+          ]
+        },
+        {
+          "title": "区间DP",
+          "questions": [
+            {
+              "id": "P1880",
+              "title": "石子合并",
+              "page": 15
+            },
+            {
+              "id": "P1063",
+              "title": "能量项链【我认为这个实际上才是去年矩阵相乘的原题】",
+              "page": 15
+            },
+            {
+              "id": "P3146",
+              "title": "248 G",
+              "page": 15
+            },
+            {
+              "id": "P1018",
+              "title": "乘积最大",
+              "page": 15
+            }
+          ]
+        },
+        {
+          "title": "二分答案",
+          "questions": [
+            {
+              "id": "P2678",
+              "title": "跳石头",
+              "page": 15
+            },
+            {
+              "id": "P1873",
+              "title": "砍树",
+              "page": 15
+            },
+            {
+              "id": "P2440",
+              "title": "木材加工",
+              "page": 15
+            },
+            {
+              "id": "P3853",
+              "title": "路标设置",
+              "page": 15
+            },
+            {
+              "id": "P1182",
+              "title": "数列分段 Section II",
+              "page": 15
+            }
+          ]
+        },
+        {
+          "title": "进阶搜索 (剪枝)",
+          "questions": [
+            {
+              "id": "P1120",
+              "title": "小木棍",
+              "page": 15
+            },
+            {
+              "id": "P1535",
+              "title": "Cow Travelling S",
+              "page": 15
+            },
+            {
+              "id": "P1074",
+              "title": "靶形数独",
+              "page": 15
+            },
+            {
+              "id": "P1379",
+              "title": "八数码难题",
+              "page": 15
+            },
+            {
+              "id": "P5198",
+              "title": "Icy Perimeter S",
+              "page": 15
+            }
+          ]
+        },
+        {
+          "title": "进阶贪心",
+          "questions": [
+            {
+              "id": "P1080",
+              "title": "国王游戏",
+              "page": 15
+            },
+            {
+              "id": "P4447",
+              "title": "分组",
+              "page": 15
+            },
+            {
+              "id": "P1209",
+              "title": "修理牛棚",
+              "page": 15
+            },
+            {
+              "id": "P2804",
+              "title": "神秘数字",
+              "page": 15
+            },
+            {
+              "id": "P4995",
+              "title": "跳跳！",
+              "page": 15
+            }
+          ]
+        },
+        {
+          "title": "状态压缩 DP",
+          "questions": [
+            {
+              "id": "P1896",
+              "title": "互不侵犯",
+              "page": 15
+            },
+            {
+              "id": "P1879",
+              "title": "Corn Fields G",
+              "page": 15
+            },
+            {
+              "id": "P2704",
+              "title": "炮兵阵地",
+              "page": 15
+            },
+            {
+              "id": "P1433",
+              "title": "吃奶酪【状压解法】",
+              "page": 15
+            },
+            {
+              "id": "P2915",
+              "title": "Mixed Up Cows G",
+              "page": 16
+            }
+          ]
+        },
+        {
+          "title": "单调队列优化",
+          "questions": [
+            {
+              "id": "P5788",
+              "title": "【模板】单调栈",
+              "page": 16
+            },
+            {
+              "id": "P2866",
+              "title": "Bad Hair Day S",
+              "page": 16
+            },
+            {
+              "id": "P1886",
+              "title": "单调队列 / 滑动窗口",
+              "page": 16
+            },
+            {
+              "id": "P1725",
+              "title": "琪露诺",
+              "page": 16
+            },
+            {
+              "id": "P2034",
+              "title": "选择数字",
+              "page": 16
+            },
+            {
+              "id": "P2629",
+              "title": "好消息，坏消息",
+              "page": 16
+            },
+            {
+              "id": "P1714",
+              "title": "切蛋糕",
+              "page": 16
+            }
+          ]
+        },
+        {
+          "title": "复杂模拟 (一)",
+          "questions": [
+            {
+              "id": "P1255",
+              "title": "数楼梯",
+              "page": 16
+            },
+            {
+              "id": "P1065",
+              "title": "作业调度方案",
+              "page": 16
+            },
+            {
+              "id": "P4924",
+              "title": "魔法少女小Scarlet",
+              "page": 16
+            },
+            {
+              "id": "P1056",
+              "title": "排座椅",
+              "page": 16
+            },
+            {
+              "id": "P1031",
+              "title": "均分纸牌",
+              "page": 16
+            }
+          ]
+        },
+        {
+          "title": "复杂模拟 (二)",
+          "questions": [
+            {
+              "id": "P1058",
+              "title": "立体图",
+              "page": 16
+            },
+            {
+              "id": "P1086",
+              "title": "花生采摘",
+              "page": 16
+            },
+            {
+              "id": "P1023",
+              "title": "税收与补贴问题",
+              "page": 16
+            },
+            {
+              "id": "P1598",
+              "title": "垂直柱状图",
+              "page": 16
+            },
+            {
+              "id": "P1183",
+              "title": "多边形的面积",
+              "page": 16
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "link_corrections": [
+    {
+      "page": 3,
+      "title": "字符串的展开",
+      "old": "P1200",
+      "correct": "P1098"
+    },
+    {
+      "page": 3,
+      "title": "排座椅",
+      "old": "P1098",
+      "correct": "P1056"
+    },
+    {
+      "page": 14,
+      "title": "字符串的展开",
+      "old": "P1200",
+      "correct": "P1098"
+    },
+    {
+      "page": 16,
+      "title": "排座椅",
+      "old": "P1098",
+      "correct": "P1056"
+    }
+  ],
+  "seed_questions": {
+    "P1056": {
+      "title": "[NOIP 2008 普及组] 排座椅",
+      "statement": "## 题目描述：\n上课的时候总会有一些同学和前后左右的人交头接耳，这是令小学班主任十分头疼的一件事情。不过，班主任小雪发现了一些有趣的现象，当同学们的座次确定下来之后，只有有限的 $D$ 对同学上课时会交头接耳。\n\n同学们在教室中坐成了 $M$ 行 $N$ 列，坐在第 $i$ 行第 $j$ 列的同学的位置是 $(i,j)$，为了方便同学们进出，在教室中设置了 $K$ 条横向的通道，$L$ 条纵向的通道。\n\n于是，聪明的小雪想到了一个办法，或许可以减少上课时学生交头接耳的问题：她打算重新摆放桌椅，改变同学们桌椅间通道的位置，因为如果一条通道隔开了 $2$ 个会交头接耳的同学，那么他们就不会交头接耳了。\n\n请你帮忙给小雪编写一个程序，给出最好的通道划分方案。在该方案下，上课时交头接耳的学生的对数最少。\n\n## 输入格式：\n第一行，有 $5$ 个用空格隔开的整数，分别是 $M,N,K,L,D(2 \\le N,M \\le 1000,0 \\le K<M,0 \\le L<N,0\\le D \\le 2000)$。\n\n接下来的 $D$ 行，每行有 $4$ 个用空格隔开的整数。第 $i$ 行的 $4$ 个整数 $X_i,Y_i,P_i,Q_i$，表示坐在位置 $(X_i,Y_i)$ 与 $(P_i,Q_i)$ 的两个同学会交头接耳（输入保证他们前后相邻或者左右相邻）。\n\n输入数据保证最优方案的唯一性。\n\n## 输出格式：\n共两行。  \n第一行包含 $K$ 个整数 $a_1,a_2,\\ldots,a_K$，表示第 $a_1$ 行和 $a_1+1$ 行之间、第 $a_2$ 行和 $a_2+1$ 行之间、…、第 $a_K$ 行和第 $a_K+1$ 行之间要开辟通道，其中 $a_i< a_{i+1}$，每两个整数之间用空格隔开（行尾没有空格）。\n\n第二行包含 $L$ 个整数 $b_1,b_2,\\ldots,b_L$，表示第 $b_1$ 列和 $b_1+1$ 列之间、第 $b_2$ 列和 $b_2+1$ 列之间、…、第 $b_L$ 列和第 $b_L+1$ 列之间要开辟通道，其中$b_i< b_{i+1}$，每两个整数之间用空格隔开（列尾没有空格）。\n\n## 说明：\n![](https://cdn.luogu.com.cn/upload/image_hosting/0z0p5x1i.png)\n\n上图中用符号\\*、※、+标出了 $3$ 对会交头接耳的学生的位置，图中 $3$ 条粗线的位置表示通道，图示的通道划分方案是唯一的最佳方案。\n\n2008 年普及组第二题\n\n## 资源限制：\n- 时间限制：1000 ms\n- 内存限制：125 MiB",
+      "samples": [
+        {
+          "input": "4 5 1 2 3\n4 2 4 3\n2 3 3 3\n2 5 2 4\n",
+          "output": "2\n2 4\n"
+        }
+      ]
+    },
+    "P3398": {
+      "title": "仓鼠找 sugar",
+      "statement": "## 题目描述：\n小仓鼠的和他的基（mei）友（zi）sugar 住在地下洞穴中，每个节点的编号为 $1\\sim n$。地下洞穴是一个树形结构。这一天小仓鼠打算从从他的卧室（$a$）到餐厅（$b$），而他的基友同时要从他的卧室（$c$）到图书馆（$d$）。他们都会走最短路径。现在小仓鼠希望知道，有没有可能在某个地方，可以碰到他的基友？\n\n\n小仓鼠那么弱，还要天天被 zzq 大爷虐，请你快来救救他吧！\n\n## 输入格式：\n第一行两个正整数 $n$ 和 $q$，表示这棵树节点的个数和询问的个数。\n\n接下来 $n-1$ 行，每行两个正整数 $u$ 和 $v$，表示节点 $u$ 到节点 $v$ 之间有一条边。\n\n接下来 $q$ 行，每行四个正整数 $a$、$b$、$c$ 和 $d$，表示节点编号，也就是一次询问，其意义如上。\n\n## 输出格式：\n对于每个询问，如果有公共点，输出大写字母 `Y`；否则输出`N`。\n\n## 说明：\n**本题时限 1s，内存限制 128M，因新评测机速度较为接近 NOIP 评测机速度，请注意常数问题带来的影响。**\n\n\n$20\\%$ 的数据 $n, q\\le200$。\n\n$40\\%$ 的数据 $n, q\\le 2\\times10^3$。\n\n$70\\%$ 的数据 $n, q\\le 5\\times10^4$。\n\n$100\\%$ 的数据 $1\\le n, q\\le10^5$。\n\n## 资源限制：\n- 时间限制：1000 ms\n- 内存限制：125 MiB",
+      "samples": [
+        {
+          "input": "5 5\n2 5\n4 2\n1 3\n1 4\n5 1 5 1\n2 2 1 4\n4 1 3 4\n3 1 1 5\n3 5 1 4",
+          "output": "Y\nN\nY\nY\nY"
+        }
+      ]
+    }
+  }
+}

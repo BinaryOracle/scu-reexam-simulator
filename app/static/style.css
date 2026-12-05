@@ -4472,7 +4472,9 @@ td .badge {
 /* Compact navigation and the interview stage keep attention on the question. */
 .sidebar-head { display: flex; align-items: center; gap: 8px; }
 .sidebar-head .brand { flex: 1; min-width: 0; }
-.sidebar-toggle { flex: none; width: 28px; height: 30px; padding: 0; border: 1px solid var(--line); font-size: 24px; background: #fffaf5; }
+.sidebar-toggle { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border: 1px solid #eadfd5; border-radius: 8px; color: #8f7164; background: #fffaf5; font-family: Arial, sans-serif; font-size: 20px; line-height: 1; cursor: pointer; transition: background-color .16s, border-color .16s, color .16s; }
+.sidebar-toggle:hover { border-color: #d8b8a5; color: var(--accent); background: #f8eee8; }
+.sidebar-toggle:focus-visible { outline: 3px solid rgb(163 91 69 / 22%); outline-offset: 2px; }
 .sidebar { transition: width .2s, padding .2s; }
 .main-shell { transition: margin-left .2s; }
 .sidebar-collapsed .sidebar { width: 76px; padding: 24px 12px; }
@@ -4619,7 +4621,7 @@ td .badge {
 @media (max-width: 850px) {
   .sidebar-head { gap: 4px; }
   .sidebar-head .brand { gap: 6px; }
-  .sidebar-toggle { width: 24px; }
+  .sidebar-toggle { width: 32px; height: 32px; }
   .interview-immersive .detail-title { display: none; }
   .interview-immersive .detail-title:has(.stage-announcement-button) { display: flex; }
   .interview-immersive .detail-title:has(.stage-announcement-button) h2,
@@ -5568,7 +5570,9 @@ td .badge {
 .contest-roster-heading h3 { margin: 0; color: var(--ink); font-size: 16px; }
 .contest-roster-count { flex: none; padding: 6px 10px; border-radius: 999px; background: #f3ede3; color: #704b3e; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .contest-roster > .field-help { margin: 7px 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.contest-roster-tools { display: grid; grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
+.contest-roster-tools { display: grid; grid-template-columns: minmax(190px, 270px) minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
+.contest-roster-package { min-width: 210px; min-height: 42px; padding: 0 12px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
+.contest-roster-package:focus { border-color: #a35b45; outline: 3px solid rgb(163 91 69 / 14%); }
 .contest-roster-search { min-width: 0; width: 100%; height: 42px; padding: 0 13px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
 .contest-roster-search:focus { border-color: #a35b45; outline: 3px solid rgb(163 91 69 / 14%); }
 .contest-roster-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
@@ -5664,27 +5668,27 @@ td .badge {
 .referral-rebate-state, .account-rebate-state { display: inline-flex; justify-content: center; min-width: 72px; padding: 6px 9px; border: 1px solid transparent; border-radius: 5px; font-size: 10px; white-space: nowrap; }
 .referral-rebate-state.pending, .account-rebate-state.pending { border-color: #c9e8d5; background: #edf8f1; color: #287a4e; }
 .referral-rebate-state.redeemed, .account-rebate-state.redeemed { border-color: #e2e0dc; background: #efeeeb; color: #77736d; }
-.referral-rebate-state.unset, .account-rebate-state.unset { color: var(--muted); }
+.referral-rebate-state.unset, .account-rebate-state.unset { border-color: #e2ded7; background: #fff; color: #766c62; }
 .account-purchase-service-cell { min-width: 150px; }
 .account-purchase-service-cell .account-service-select { width: 100%; min-width: 140px; padding: 7px 28px 7px 8px; font-size: 11px; }
-.account-rebate-state { margin-top: 7px; cursor: pointer; }
-.account-rebate-state:disabled { cursor: default; opacity: .7; }
-.account-rebate-state.pending { border-color: #c9e8d5; background: #edf8f1; color: #287a4e; }
-.account-rebate-state.redeemed { border-color: #e2e0dc; background: #efeeeb; color: #77736d; }
+.account-rebate-state { cursor: pointer; }
+.account-rebate-state:disabled { cursor: default; opacity: 1; }
 .account-referrer-cell { min-width: 100px; }
 .account-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px; padding: 20px 22px; }
 .account-toolbar > div:first-child { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .account-toolbar h2 { margin: 0; color: var(--ink); font-size: 16px; }
 .account-toolbar p { margin: 0; color: var(--muted); font-size: 11px; }
-.account-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto; align-items: center; gap: 8px; width: 100%; }
+.account-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: 8px; width: 100%; }
+.account-filter-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 .account-filters input, .account-filters select { width: 100%; max-width: none; min-width: 0; height: 40px; box-sizing: border-box; padding-inline: 10px; font-size: 11px; }
 .account-filters select { flex: initial; }
 .account-filters .button { min-height: 40px; padding-inline: 12px; white-space: nowrap; }
+.account-filters .account-filter-actions .button { width: auto; min-width: 112px; }
 .account-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #c5b6a7 #f4f0ea; }
 .account-table-wrap::-webkit-scrollbar { height: 8px; }
 .account-table-wrap::-webkit-scrollbar-track { background: #f4f0ea; }
 .account-table-wrap::-webkit-scrollbar-thumb { border: 2px solid #f4f0ea; border-radius: 8px; background: #c5b6a7; }
-.account-table { width: 1487px; min-width: 1487px; table-layout: fixed; white-space: normal; }
+.account-table { width: 1797px; min-width: 1797px; table-layout: fixed; white-space: normal; }
 .account-table th, .account-table td { padding: 14px 11px; vertical-align: middle; overflow-wrap: anywhere; }
 .account-table th { color: #8c7a6c; background: #f8f6f2; font-size: 10px; }
 .account-table tbody tr { border-bottom: 1px solid #eee9e3; transition: background-color .15s ease; }
@@ -5694,10 +5698,12 @@ td .badge {
 .account-table th:nth-child(3), .account-table td:nth-child(3) { width: 205px; }
 .account-table th:nth-child(4), .account-table td:nth-child(4) { width: 112px; }
 .account-table th:nth-child(5), .account-table td:nth-child(5) { width: 150px; }
-.account-table th:nth-child(6), .account-table td:nth-child(6) { width: 220px; }
-.account-table th:nth-child(7), .account-table td:nth-child(7) { width: 110px; }
-.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 150px; }
-.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 190px; }
+.account-table th:nth-child(6), .account-table td:nth-child(6) { width: 150px; }
+.account-table th:nth-child(7), .account-table td:nth-child(7) { width: 150px; }
+.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 220px; }
+.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 120px; }
+.account-table th:nth-child(10), .account-table td:nth-child(10) { width: 150px; }
+.account-table th:nth-child(11), .account-table td:nth-child(11) { width: 190px; }
 .account-table th:nth-child(-n+4), .account-table td:nth-child(-n+4) { position: sticky; z-index: 2; }
 .account-table th:nth-child(1), .account-table td:nth-child(1) { left: 0; }
 .account-table th:nth-child(2), .account-table td:nth-child(2) { left: 210px; }
@@ -5709,14 +5715,15 @@ td .badge {
 .account-name { min-width: 0; gap: 9px; }
 .account-name .avatar { flex: none; width: 34px; height: 34px; }
 .account-name strong { overflow-wrap: anywhere; }
+.account-contact-value { overflow-wrap: anywhere; color: var(--ink); font-size: 11px; }
+.account-referrer-empty { display: block; width: 100%; text-align: left; }
+.account-rebate-cell .account-rebate-state { margin: 0; }
 .account-purchase-service-cell { min-width: 0; }
 .account-service-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; min-width: 0; }
 .account-service-input { width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fffdfa; color: var(--ink); font-size: 11px; }
 .account-service-input:focus { border-color: #c58a6e; outline: 2px solid #c58a6e24; }
 .account-service-save { padding: 6px 8px !important; border: 1px solid #e8d8ca !important; border-radius: 5px; background: #fffaf4 !important; font-size: 10px !important; white-space: nowrap; }
 .account-service-save:disabled { opacity: .45; cursor: default; }
-.account-rebate-state { min-height: 28px; margin-top: 6px; padding: 5px 9px; cursor: pointer; }
-.account-rebate-state:disabled { cursor: default; opacity: .8; }
 .account-password-cell .password-control { min-width: 0; }
 .account-password-cell input { width: 74px; min-width: 0; }
 .account-permission-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
@@ -5730,7 +5737,7 @@ td .badge {
 @media (max-width: 1250px) {
   .account-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account-filters .button { width: 100%; }
-  .account-table { min-width: 1487px; }
+  .account-table { min-width: 1797px; }
 }
 @media (max-width: 1300px) {
   .account-table-wrap { overflow: visible; }
@@ -5740,7 +5747,9 @@ td .badge {
   .account-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .account-table td { display: grid; align-content: start; gap: 6px; width: auto !important; min-width: 0; padding: 10px 12px !important; border: 0; border-bottom: 1px solid #f1ece5; white-space: normal; overflow-wrap: anywhere; }
   .account-cell-label { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(6), .account-table td:nth-child(8), .account-table td:nth-child(9) { grid-column: 1 / -1; }
+  .account-table td.account-referrer-empty-cell { display: flex; flex-direction: column; align-items: stretch; }
+  .account-table td.account-referrer-empty-cell .account-cell-label { align-self: stretch; text-align: left; }
+  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
   .account-table td:last-child { border-bottom: 0; }
   .account-password-cell .password-control { display: flex; align-items: center; gap: 6px; }
   .account-password-cell input { width: auto; min-width: 0; flex: 1; }
@@ -5753,13 +5762,14 @@ td .badge {
 @media (max-width: 620px) {
   .account-toolbar { padding: 17px; }
   .account-filters { grid-template-columns: minmax(0, 1fr); }
+  .account-filters .account-filter-actions .button { flex: 1; min-width: 0; }
   .account-table-wrap { overflow: visible; }
   .account-table { display: block !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; table-layout: fixed; }
   .account-table thead { display: none; }
   .account-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; }
   .account-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
   .account-table td { min-width: 0; padding: 10px 12px !important; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(6), .account-table td:nth-child(8), .account-table td:nth-child(9) { grid-column: 1 / -1; }
+  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
   .account-service-input { font-size: 12px; }
   .account-table .table-actions .text-button { min-height: 34px; padding: 7px 8px !important; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .account-table .table-actions .text-button.danger { border-color: #ead1c7; background: #fff9f7; }

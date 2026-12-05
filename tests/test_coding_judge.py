@@ -56,3 +56,37 @@ def test_old_python_only_image_is_not_advertised_as_compiler(monkeypatch):
     monkeypatch.setattr(judge.shutil, 'which', lambda name: '/docker')
     monkeypatch.setattr(judge.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout='null'))
     assert judge.availability()['available'] is False
+
+
+@pytest.mark.parametrize('scenario,expected', [
+    ('missing_cli', 'docker_missing'),
+    ('unreachable', 'docker_unreachable'),
+    ('missing_image', 'image_missing'),
+    ('old_image', 'image_incompatible'),
+    ('timeout', 'probe_timeout'),
+    ('ready', 'ready'),
+])
+def test_judge_readiness_identifies_deployment_failure(monkeypatch, scenario, expected):
+    import subprocess
+    monkeypatch.setattr(judge, 'load_config', lambda: {'judge': {'image': 'custom-judge:2', 'cleanup_timeout_seconds': 2}})
+    monkeypatch.setattr(judge.shutil, 'which', lambda name: None if scenario == 'missing_cli' else '/usr/bin/docker')
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append(command)
+        assert kwargs['timeout'] == 2
+        if scenario == 'timeout':
+            raise subprocess.TimeoutExpired(command, 2)
+        if command[1] == 'info':
+            return SimpleNamespace(returncode=1 if scenario == 'unreachable' else 0, stdout='27.0', stderr='')
+        assert command[-1] == 'custom-judge:2'
+        labels = 'null' if scenario == 'old_image' else '{"scu.coding.languages":"cpp11,c,python3"}'
+        return SimpleNamespace(returncode=1 if scenario == 'missing_image' else 0, stdout=labels, stderr='')
+
+    monkeypatch.setattr(judge.subprocess, 'run', run)
+    result = judge.availability()
+    assert result['reason'] == expected
+    assert result['available'] is (scenario == 'ready')
+    assert result['languages'] == (['cpp11', 'c', 'python3'] if scenario == 'ready' else [])
+    if scenario in ('missing_cli', 'unreachable', 'timeout'):
+        assert len(commands) <= 1

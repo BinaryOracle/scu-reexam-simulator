@@ -13,10 +13,10 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261203-feishu-onboarding-v2';
-import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261124-oauth-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261204-package-delete-rules-v2';
 
 let accounts = [];
+let servicePackages = [];
 let usernameTarget = null;
 let savingUsername = false;
 let passwordTarget = null;
@@ -35,6 +35,27 @@ function accountCell(label, className = "") {
   const cell = el("td", "", className);
   cell.dataset.label = label;
   cell.append(el("span", label, "account-cell-label"));
+  return cell;
+}
+function accountPhoneEditor(user, label, className) {
+  const cell = accountCell(label, className);
+  const form = el("form", "", "password-control inline-feishu-mobile-form");
+  const input = el("input"); input.type = "tel"; input.maxLength = 16;
+  input.pattern = "(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})?";
+  input.value = user.feishu_mobile || user.wechat_contact || "";
+  input.placeholder = "未填写"; input.setAttribute("aria-label", `${user.username} 的${label}`);
+  const save = el("button", "保存", "text-button password-reveal-button"); save.type = "submit";
+  const isSynced = () => input.value.trim() === (user.feishu_mobile || "") && input.value.trim() === (user.wechat_contact || "");
+  save.disabled = isSynced();
+  input.addEventListener("input", () => { save.disabled = isSynced(); });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const phone = input.value.trim();
+    void saveUserFields(user, { feishu_mobile: phone, wechat_contact: phone }, `${user.username} 的微信和飞书手机号已同步保存。`)
+      .catch(error => notify(error.message, "error"));
+  });
+  form.append(input, save); cell.append(form);
   return cell;
 }
 function passwordControl(user) {
@@ -79,11 +100,29 @@ function passwordControl(user) {
 const categoryNames = { professional: "专业课", translation: "英文段落翻译", oral: "英文口语" };
 const subjectNames = { data_structures: "数据结构", operating_systems: "操作系统", computer_networks: "计算机网络" };
 
+function syncUserPackageFilter() {
+  const filter = $("userPackageSearch");
+  const selected = filter.value;
+  const options = [el("option", "全部套餐"), ...servicePackages.map((item) => {
+    const option = el("option", item.name);
+    option.value = String(item.id);
+    return option;
+  })];
+  options[0].value = "all";
+  filter.replaceChildren(...options);
+  filter.value = options.some((option) => option.value === selected) ? selected : "all";
+}
+
 export async function refreshUsers() {
   const revision = ++usersRevision;
-  const refreshed = await api("/admin/users");
+  const [refreshed, packages] = await Promise.all([
+    api("/admin/users"),
+    api("/admin/service-packages"),
+  ]);
   if (revision !== usersRevision) return;
   accounts = refreshed;
+  servicePackages = packages;
+  syncUserPackageFilter();
   $("userTotal").textContent = accounts.length;
   $("userActive").textContent = accounts.filter(
     (user) => user.is_active,
@@ -135,7 +174,6 @@ export async function refreshFeishuSettings() {
   const settings = await api('/admin/feishu-settings');
   if (revision !== feishuSettingsRevision || $('feishuAppId').readOnly) return;
   $('feishuAppId').value = settings.app_id || '';
-  $('feishuRedirectUri').value = settings.redirect_uri || '';
   $('feishuAppSecret').value = '';
   $('feishuAppSecret').placeholder = settings.app_secret_configured
     ? '••••••••••••••••（留空保持不变）' : '请输入飞书 App Secret';
@@ -148,7 +186,6 @@ export async function refreshFeishuSettings() {
     : `尚未配置 App Secret · 当前来源：${settings.credential_source}`;
   status.hidden = false;
   status.classList.remove('form-error');
-  await refreshFeishuOAuth();
 }
 let modelSettingsRevision = 0;
 function renderModelSettings(settings) {
@@ -323,24 +360,54 @@ async function exportQuestionBank() {
   const link = el("a"); link.href = url; link.download = "interview-question-bank.json";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function renderUsers() {
-  clearVisiblePasswords();
+function filteredUsers() {
   const query = $("userSearch").value.trim().toLocaleLowerCase();
   const emailQuery = $("userEmailSearch").value.trim().toLocaleLowerCase();
+  const feishuMobileQuery = $("userFeishuMobileSearch").value.trim().toLocaleLowerCase();
+  const wechatQuery = $("userWechatSearch").value.trim().toLocaleLowerCase();
   const referrerQuery = $("userReferrerSearch").value.trim().toLocaleLowerCase();
+  const packageId = $("userPackageSearch").value;
   const status = $("userStatus").value;
   const roleFilter = $("userRoleFilter").value;
   const rebateFilter = $("userRebateFilter").value;
-  const visible = accounts.filter(
+  return accounts.filter(
     (user) =>
       user.username.toLocaleLowerCase().includes(query) &&
       (user.email || "").toLocaleLowerCase().includes(emailQuery) &&
+      (user.feishu_mobile || "").toLocaleLowerCase().includes(feishuMobileQuery) &&
+      (user.wechat_contact || "").toLocaleLowerCase().includes(wechatQuery) &&
       (!referrerQuery || `${user.referrer_name || ""} ${user.referrer_email || ""}`.toLocaleLowerCase().includes(referrerQuery)) &&
+      (packageId === "all" || (user.package_purchases || []).some(purchase => String(purchase.package_id) === packageId)) &&
       (roleFilter === "all" || (roleFilter === "admin" ? user.is_admin : !user.is_admin)) &&
       (rebateFilter === "all" || user.rebate_status === (rebateFilter === "none" ? "unset" : rebateFilter)) &&
       (status === "all" ||
         (status === "active" ? user.is_active : !user.is_active)),
   );
+}
+async function exportUsers() {
+  const users = filteredUsers();
+  const response = await fetch("/api/admin/users/export", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${state.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ user_ids: users.map(user => user.id) }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) window.dispatchEvent(new Event("session-expired"));
+    if (response.status === 403) window.dispatchEvent(new Event("access-denied"));
+    throw new Error(result.detail || "用户表格导出失败，请稍后重试");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = el("a");
+  link.href = url;
+  link.download = `用户列表-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notify("已导出当前筛选的 Excel 用户列表；密码不会包含在文件中。", "info");
+}
+function renderUsers() {
+  clearVisiblePasswords();
+  const visible = filteredUsers();
   $("userCount").textContent = `${visible.length} / ${accounts.length} 位用户`;
   if (!visible.length) {
     $("userList").replaceChildren(
@@ -355,7 +422,7 @@ function renderUsers() {
   const wrap = el("div", "", "account-table-wrap");
   const table = document.createElement("table");
   table.className = "account-table";
-  table.append(el("caption", "账号、邀请者、套餐服务、返利、积分与状态", "sr-only"));
+  table.append(el("caption", "账号、联系方式、邀请者、套餐服务、积分与状态", "sr-only"));
   const head = document.createElement("thead");
   const tr = document.createElement("tr");
   for (const text of [
@@ -363,6 +430,8 @@ function renderUsers() {
     "密码",
     "功能权限",
     "账号状态",
+    "飞书手机号",
+    "微信手机号",
     "邀请者",
     "套餐服务",
     "返利",
@@ -401,7 +470,9 @@ function renderUsers() {
     );
     name.append(cell);
     const referrer = accountCell("邀请者", "account-referrer-cell");
-    referrer.append(el("span", user.referrer_name || "—", user.referrer_name ? "account-referrer-name" : "muted"));
+    const hasReferrer = Boolean(user.referrer_name || user.referrer_email);
+    referrer.classList.toggle("account-referrer-empty-cell", !hasReferrer);
+    referrer.append(el("span", user.referrer_name || "—", hasReferrer ? "account-referrer-name" : "muted account-referrer-empty"));
     if (user.referrer_email) referrer.append(el("small", user.referrer_email, "account-email-address"));
     const service = accountCell("套餐服务", "account-purchase-service-cell");
     const rebate = accountCell("返利", "account-rebate-cell");
@@ -411,16 +482,20 @@ function renderUsers() {
     } else {
       service.append(purchaseSummaryButton(user, () => openPurchaseDetails(user, { manage: true, onChange: refreshUsers })));
       const statusButton = button(rebateText(user.rebate_status), async () => {
-        const next = user.rebate_status !== "redeemed";
-        if (!await confirmAction(`将「${user.username}」当前有效购买记录的返利标记为${next ? "已兑换" : "待兑换"}。当前待兑换 ${(user.pending_rebate_fen / 100).toFixed(2)} 元，已兑换 ${(user.redeemed_rebate_fen / 100).toFixed(2)} 元；总返利 ${(user.rebate_total_fen / 100).toFixed(2)} 元。`, { title: "确认更新返利状态？", confirmText: next ? "标记已兑换" : "恢复待兑换" })) return;
-        const result = await api(`/admin/users/${user.id}/rebate`, { method: "PATCH", body: JSON.stringify({ redeemed: next }) });
+        if (user.rebate_status !== "pending") return;
+        if (!await confirmAction(`确认已向邀请者发放「${user.username}」的待兑换返利 ${(user.pending_rebate_fen / 100).toFixed(2)} 元？此前已兑换 ${(user.redeemed_rebate_fen / 100).toFixed(2)} 元，总返利 ${(user.rebate_total_fen / 100).toFixed(2)} 元。本操作仅记录兑换状态，不会自动转账。`, { title: "确认返利已兑换？", confirmText: "确认已兑换" })) return;
+        const result = await api(`/admin/users/${user.id}/rebate`, { method: "PATCH", body: JSON.stringify({ redeemed: true }) });
         Object.assign(user, result); renderUsers(); notify("返利状态已更新。");
       }, `account-rebate-state ${user.rebate_status}`);
-      statusButton.disabled = user.rebate_status === "unset";
+      statusButton.disabled = user.rebate_status !== "pending";
       statusButton.setAttribute("aria-label", `${user.username} 的返利：${rebateText(user.rebate_status)}`);
-      statusButton.title = statusButton.disabled ? "没有有效购买记录或邀请者" : "点击修改返利状态";
+      statusButton.title = user.rebate_status === "unset"
+        ? (hasReferrer ? "暂无有效套餐购买记录" : "未关联邀请者，暂不参与返利")
+        : user.rebate_status === "redeemed" ? "当前有效购买记录的返利已兑换" : "确认发放返利后，点击标记为已兑换";
       rebate.append(statusButton);
     }
+    const feishuMobile = accountPhoneEditor(user, "飞书手机号", "account-feishu-mobile-cell");
+    const wechatContact = accountPhoneEditor(user, "微信手机号", "account-wechat-contact-cell");
     const password = accountCell("密码", "account-password-cell");
     password.append(passwordControl(user));
     const email = el("span", user.email || "未绑定邮箱", "account-email-address");
@@ -507,7 +582,7 @@ function renderUsers() {
     );
     permissions.append(permissionGroup);
     if (user.is_admin) permissions.append(el("small", "全部功能已开通", "account-permission-note"));
-    row.append(name, password, permissions, active, referrer, service, rebate, pointsCell, actions);
+    row.append(name, password, permissions, active, feishuMobile, wechatContact, referrer, service, rebate, pointsCell, actions);
     body.append(row);
   }
   table.append(head, body);
@@ -673,6 +748,7 @@ async function submitPassword(event) {
 export function setupAdmin() {
   setupBackups();
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearVisiblePasswords(); });
+  $("exportUsers").addEventListener("click", () => void exportUsers().catch(error => notify(error.message, "error")));
   $("newUser").addEventListener("click", () => void openAccount().catch(error => notify(error.message, "error")));
   $("luoguAppOrigin").addEventListener("input", () => { luoguSettingsRevision++; $("luoguSettingsStatus").hidden = true; });
   $("luoguSettingsForm").addEventListener("submit", (event) => {
@@ -703,7 +779,6 @@ export function setupAdmin() {
     }).finally(() => { save.disabled = false; origin.readOnly = false; });
   });
   $("feishuAppId").addEventListener("input", () => { feishuSettingsRevision++; $("feishuSettingsStatus").hidden = true; });
-  setupFeishuOAuth();
   $("feishuAppSecret").addEventListener("input", () => { feishuSettingsRevision++; $("feishuSettingsStatus").hidden = true; });
   $("feishuSettingsForm").addEventListener("submit", event => {
     event.preventDefault();
@@ -720,7 +795,7 @@ export function setupAdmin() {
     autoInvite.disabled = departmentId.disabled = employeeType.disabled = true; status.hidden = true;
     void api('/admin/feishu-settings', {
       method: 'PATCH',
-      body: JSON.stringify({ app_id: appId.value.trim(), redirect_uri: $('feishuRedirectUri').value.trim(),
+      body: JSON.stringify({ app_id: appId.value.trim(),
         auto_invite_users: autoInvite.checked, onboarding_department_id: departmentId.value.trim(),
         onboarding_employee_type: Number(employeeType.value), ...(secret.value ? { app_secret: secret.value } : {}) }),
     }).then(settings => {
@@ -733,15 +808,14 @@ export function setupAdmin() {
       status.textContent = settings.app_secret_configured
         ? `飞书凭证已保存 · 当前来源：${settings.credential_source}` : 'App ID 已保存；App Secret 尚未配置。';
       status.hidden = false; status.classList.remove('form-error');
-      notify('飞书授权凭证已保存。');
-      void refreshFeishuOAuth();
+      notify('飞书组织邀请设置已保存。');
     }).catch(error => {
       status.textContent = error.message; status.hidden = false; status.classList.add('form-error');
     }).finally(() => { save.disabled = false; appId.readOnly = false; secret.readOnly = false;
       autoInvite.disabled = departmentId.disabled = employeeType.disabled = false; });
   });
   $("clearFeishuAppSecret").addEventListener("click", async () => {
-    if (!await confirmAction('清除后台保存的飞书 App Secret 后，服务端将回退到环境变量中的 FEISHU_APP_SECRET。若环境变量也未配置，飞书文档授权将无法使用。', {
+    if (!await confirmAction('清除后台保存的飞书 App Secret 后，服务端将回退到环境变量中的 FEISHU_APP_SECRET。若环境变量也未配置，飞书组织邀请将无法使用。', {
       title: '清除飞书 App Secret？', confirmText: '清除 Secret', danger: true,
     })) return;
     const control = $("clearFeishuAppSecret");
@@ -754,7 +828,6 @@ export function setupAdmin() {
       status.textContent = `后台保存的 Secret 已清除 · 当前来源：${settings.credential_source}`;
       status.hidden = false; status.classList.remove('form-error');
       notify('后台保存的飞书 App Secret 已清除。');
-      await refreshFeishuOAuth();
     } catch (error) {
       status.textContent = error.message; status.hidden = false; status.classList.add('form-error');
     } finally { control.disabled = false; }
@@ -817,6 +890,8 @@ export function setupAdmin() {
   questionEditorBaseline = questionEditorState();
   $("userSearch").addEventListener("input", renderUsers);
   $("userEmailSearch").addEventListener("input", renderUsers);
+  $("userWechatSearch").addEventListener("input", renderUsers);
+  $("userPackageSearch").addEventListener("change", renderUsers);
   $("userReferrerSearch").addEventListener("input", renderUsers);
   $("userRoleFilter").addEventListener("change", renderUsers);
   $("userRebateFilter").addEventListener("change", renderUsers);

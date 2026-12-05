@@ -242,9 +242,9 @@ def test_public_outline_retains_chapter_ids_and_only_the_members_own_progress(cl
     lid = section['lessons'][0]['id']
     preview = client.get(f'/api/courses/public/{cid}', headers=alice).json()
     assert preview['sections'][0]['id'] == section['id']
-    assert 'progress' not in preview['sections'][0]['lessons'][0]
+    assert preview['sections'][0]['lessons'][0]['progress'] == {'completed': False}
     assert 'items' not in preview['sections'][0]['lessons'][0]
-    # Public courses are readable without enrollment; their outline still omits lesson media and progress.
+    # Public outlines omit lesson media and default to incomplete until enrollment.
     assert client.get(f'/api/courses/lessons/{lid}', headers=alice).status_code == 200
     assert client.post(f'/api/courses/{cid}/enroll', headers=alice).status_code == 200
     assert client.put(f'/api/courses/lessons/{lid}/progress', headers=alice,
@@ -411,6 +411,8 @@ def test_course_lesson_includes_safe_recording_status_for_its_live_item(client):
             "INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'recording','private-pending.mp4')",
             (live_id,)).lastrowid
 
+    from app.routes.live import private_path
+    private_path('recordings', 'private-ready.mp4').write_bytes(b'ready recording')
     published = {key: course[key] for key in ('title', 'description', 'access_mode', 'host_id', 'member_ids')}
     published['publication_status'] = 'published'
     assert client.patch(f"/api/courses/{course['id']}", headers=admin, json=published).status_code == 200
@@ -445,6 +447,14 @@ def test_markdown_live_preview_matches_lesson_rendering_and_requires_admin(clien
     assert client.post('/api/courses/markdown/preview', json={'markdown': markdown}).status_code == 401
     with connect() as db:
         assert db.execute('SELECT COUNT(*) FROM course_assets').fetchone()[0] == before
+
+
+def test_course_code_fold_names_the_reference_and_discloses_the_pdf_excerpt():
+    from app.services.course_learning import render_lesson_markdown
+
+    html = render_lesson_markdown('::: code\n```cpp\nint main() {}\n```\n:::')
+    assert '参考代码' in html
+    assert '书中原代码' not in html
 
 
 def test_course_markdown_document_renders_safe_html_for_enrolled_learners(client):
@@ -900,6 +910,11 @@ def test_private_course_assets_ticket_range_and_revoked_enrollment(client):
     assert ranged.status_code == 206
     assert ranged.content == b'2345'
     assert ranged.headers['content-type'].startswith('video/mp4')
+    assert ranged.headers['cache-control'].startswith('private, max-age=')
+    assert 'must-revalidate' not in ranged.headers['cache-control']
+    assert int(ranged.headers['cache-control'].split('max-age=')[1].split(',')[0]) > 60
+    assert ranged.headers.get('etag')
+    assert ranged.headers.get('last-modified')
     assert client.get(ticket_url).content == b'0123456789'
     publish['publication_status'] = 'archived'
     assert client.patch(f'/api/courses/{course_id}', headers=admin, json=publish).status_code == 200
@@ -908,3 +923,405 @@ def test_private_course_assets_ticket_range_and_revoked_enrollment(client):
         bob_id = client.get('/api/me', headers=bob).json()['id']
         assert not db.execute('SELECT 1 FROM live_members WHERE course_id=? AND user_id=?',
                               (course_id, bob_id)).fetchone()
+
+
+def test_live_replay_watch_position_is_saved_restored_and_isolated(client):
+    from app.db import connect
+    admin, alice, bob = login(client, 'manager'), login(client, 'alice'), login(client, 'bob')
+    course = create_ready_course(client, admin, '直播回放续播')
+    created = client.post(f"/api/courses/sections/{course['sections'][0]['id']}/live", headers=admin,
+                          json={'title': '直播回放课时', 'starts_at': 123, 'position': 1})
+    assert created.status_code == 201, created.text
+    lesson = created.json()['sections'][0]['lessons'][1]
+    lid, live_id = lesson['id'], lesson['items'][0]['live_lesson_id']
+    with connect() as db:
+        db.execute("UPDATE live_lessons SET status='ended' WHERE id=?", (live_id,))
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'ready','replay-progress.mp4')", (live_id,)).lastrowid
+    for user in (alice, bob):
+        assert client.post(f"/api/courses/{course['id']}/enroll", headers=user).status_code == 200
+    saved = client.put(f'/api/courses/lessons/{lid}/progress', headers=alice,
+                       json={'position_seconds': 42, 'completed': False})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()['position_seconds'] == 42
+    assert client.get(f'/api/courses/lessons/{lid}', headers=alice).json()['progress']['position_seconds'] == 42
+    assert client.get(f'/api/courses/lessons/{lid}', headers=bob).json()['progress']['position_seconds'] == 0
+    assert client.put(f'/api/courses/lessons/{lid}/progress', headers=alice,
+                      json={'position_seconds': 75, 'completed': True}).status_code == 200
+    assert client.get(f'/api/courses/lessons/{lid}', headers=alice).json()['progress']['completed'] == 1
+    assert client.delete(f'/api/live/recordings/{rid}', headers=admin).status_code == 200
+    assert client.put(f'/api/courses/lessons/{lid}/progress', headers=alice,
+                      json={'position_seconds': 80}).status_code == 422
+
+
+def test_progress_rejects_pending_failed_and_other_lessons_recordings(client):
+    from app.db import connect
+    admin, alice = login(client, 'manager'), login(client, 'alice')
+    course = create_ready_course(client, admin, '不可播放录播进度')
+    section_id = course['sections'][0]['id']
+    first = course['sections'][0]['lessons'][0]
+    document_id = first['id']
+    session = client.post(f'/api/courses/lessons/{document_id}/live', headers=admin,
+                          json={'starts_at': 1}).json()
+    other = client.post(f'/api/courses/sections/{section_id}/live', headers=admin,
+                        json={'title': '其他课时回放', 'starts_at': 1, 'position': 1}).json()['sections'][0]['lessons'][1]
+    with connect() as db:
+        for status in ('starting', 'recording', 'processing', 'failed', 'cancelled'):
+            db.execute('INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,?,?)', (session['id'], status, status+'.mp4'))
+        db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'ready','other.mp4')", (other['items'][0]['live_lesson_id'],))
+    assert client.post(f"/api/courses/{course['id']}/enroll", headers=alice).status_code == 200
+    response = client.put(f'/api/courses/lessons/{document_id}/progress', headers=alice,
+                          json={'position_seconds': 30})
+    assert response.status_code == 422
+    assert response.json()['detail'] == '该课时没有可保存进度的视频'
+
+
+def test_live_content_can_be_replaced_without_losing_history_or_returning_after_restart(client):
+    from app.db import connect, initialize
+    from app.routes.live import private_path
+
+    admin, alice = login(client, 'manager'), login(client, 'alice')
+    course = create_ready_course(client, admin, '替换直播')
+    lid = course['sections'][0]['lessons'][0]['id']
+    first = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1})
+    assert first.status_code == 201, first.text
+    old_id = first.json()['id']
+    with connect() as db:
+        db.execute("UPDATE live_lessons SET status='ended' WHERE id=?", (old_id,))
+        db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'ready','retained.mp4')", (old_id,))
+        db.execute("INSERT INTO live_materials(lesson_id,name,path,size) VALUES (?,'讲义','retained.pdf',4)", (old_id,))
+        item_id = db.execute('SELECT id FROM course_lesson_items WHERE live_lesson_id=?', (old_id,)).fetchone()[0]
+    for kind, name in [('recordings', 'retained.mp4'), ('materials', 'retained.pdf')]:
+        private_path(kind, name).write_bytes(b'keep')
+    assert client.delete(f'/api/courses/lesson-items/{item_id}', headers=admin).status_code == 200
+    assert client.post(f'/api/courses/lessons/{lid}/live', headers=alice, json={'starts_at': 2}).status_code == 403
+    replacement = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 2})
+    assert replacement.status_code == 201, replacement.text
+    new_id = replacement.json()['id']
+    assert new_id != old_id and replacement.json()['status'] == 'scheduled'
+    initialize()
+    initialize()
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM course_lessons WHERE course_id=?', (course['id'],)).fetchone()[0] == 1
+        assert db.execute('SELECT course_lesson_id FROM live_lessons WHERE id=?', (old_id,)).fetchone()[0] is None
+        assert db.execute('SELECT COUNT(*) FROM live_recordings WHERE lesson_id=?', (old_id,)).fetchone()[0] == 1
+        assert db.execute('SELECT COUNT(*) FROM live_materials WHERE lesson_id=?', (old_id,)).fetchone()[0] == 1
+    for kind, name in [('recordings', 'retained.mp4'), ('materials', 'retained.pdf')]:
+        assert private_path(kind, name).read_bytes() == b'keep'
+    assert client.delete(f'/api/live/lessons/{old_id}', headers=admin).status_code == 200
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=admin)
+    assert detail.status_code == 200
+    assert [item['live_lesson_id'] for item in detail.json()['items'] if item['kind'] == 'live'] == [new_id]
+    assert any(item['kind'] == 'document' for item in detail.json()['items'])
+
+
+def test_startup_repairs_previously_removed_live_association_without_restoring_catalog(client):
+    from app.db import connect, initialize
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '旧关联修复')
+    lid = course['sections'][0]['lessons'][0]['id']
+    old = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()
+    with connect() as db:
+        # The previous implementation removed the catalog item and kept the unique association.
+        db.execute('DELETE FROM course_lesson_items WHERE live_lesson_id=?', (old['id'],))
+        db.execute('ALTER TABLE live_lessons DROP COLUMN catalog_detached')
+        db.execute('PRAGMA user_version=47')
+    initialize()
+    replacement = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 2})
+    assert replacement.status_code == 201, replacement.text
+    assert replacement.json()['id'] != old['id']
+    initialize()
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM course_lessons WHERE course_id=?', (course['id'],)).fetchone()[0] == 1
+        assert not db.execute('SELECT 1 FROM course_lesson_items WHERE live_lesson_id=?', (old['id'],)).fetchone()
+
+
+def test_live_content_cannot_be_unlinked_during_broadcast_or_unfinished_recording(client):
+    from app.db import connect
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '安全移除直播')
+    lid = course['sections'][0]['lessons'][0]['id']
+    session = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()
+    with connect() as db:
+        item_id = db.execute('SELECT id FROM course_lesson_items WHERE live_lesson_id=?', (session['id'],)).fetchone()[0]
+        db.execute("UPDATE live_lessons SET status='live' WHERE id=?", (session['id'],))
+    assert client.delete(f'/api/courses/lesson-items/{item_id}', headers=admin).status_code == 409
+    with connect() as db:
+        db.execute("UPDATE live_lessons SET status='ended' WHERE id=?", (session['id'],))
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'starting','pending.mp4')", (session['id'],)).lastrowid
+    for status in ('starting', 'recording', 'stopping', 'unknown', 'processing'):
+        with connect() as db:
+            db.execute('UPDATE live_recordings SET status=? WHERE id=?', (status, rid))
+        blocked = client.delete(f'/api/courses/lesson-items/{item_id}', headers=admin)
+        assert blocked.status_code == 409, (status, blocked.text)
+    with connect() as db:
+        assert db.execute('SELECT course_lesson_id FROM live_lessons WHERE id=?', (session['id'],)).fetchone()[0] == lid
+        db.execute("UPDATE live_recordings SET status='ready' WHERE id=?", (rid,))
+    assert client.delete(f'/api/courses/lesson-items/{item_id}', headers=admin).status_code == 200
+
+
+def test_readding_live_repairs_legacy_association_without_restarting(client):
+    from app.db import connect
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '不重启替换直播')
+    lid = course['sections'][0]['lessons'][0]['id']
+    old = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()
+    with connect() as db:
+        db.execute('DELETE FROM course_lesson_items WHERE live_lesson_id=?', (old['id'],))
+    replacement = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 2})
+    assert replacement.status_code == 201, replacement.text
+    with connect() as db:
+        row = db.execute('SELECT course_lesson_id,catalog_detached FROM live_lessons WHERE id=?', (old['id'],)).fetchone()
+        assert tuple(row) == (None, 1)
+
+
+def test_detached_live_history_does_not_inherit_lesson_preview_access(client):
+    admin, alice = login(client, 'manager'), login(client, 'alice')
+    course = create_ready_course(client, admin, '预览关联撤销', access_mode='roster')
+    lesson = course['sections'][0]['lessons'][0]
+    lid = lesson['id']
+    preview = client.patch(f'/api/courses/lessons/{lid}', headers=admin, json={
+        'title': lesson['title'], 'position': lesson['position'], 'preview_enabled': True})
+    assert preview.status_code == 200, preview.text
+    old = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()
+    assert client.get(f"/api/live/lessons/{old['id']}", headers=alice).status_code == 200
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=admin).json()
+    item = next(item for item in detail['items'] if item['kind'] == 'live')
+    assert client.delete(f"/api/courses/lesson-items/{item['id']}", headers=admin).status_code == 200
+    assert client.get(f"/api/live/lessons/{old['id']}", headers=alice).status_code == 404
+    assert client.get(f"/api/live/lessons/{old['id']}", headers=admin).status_code == 200
+
+
+def test_unmapped_legacy_live_session_still_migrates_once(client):
+    from app.db import connect, initialize
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '旧直播映射')
+    with connect() as db:
+        old_id = db.execute("INSERT INTO live_lessons(course_id,title,starts_at) VALUES (?,'旧直播',1)", (course['id'],)).lastrowid
+    initialize()
+    initialize()
+    with connect() as db:
+        row = db.execute('SELECT course_lesson_id,catalog_detached FROM live_lessons WHERE id=?', (old_id,)).fetchone()
+        assert row['course_lesson_id'] is not None and row['catalog_detached'] == 0
+        assert db.execute('SELECT COUNT(*) FROM course_lesson_items WHERE live_lesson_id=?', (old_id,)).fetchone()[0] == 1
+        assert db.execute('SELECT COUNT(*) FROM course_lessons WHERE course_id=?', (course['id'],)).fetchone()[0] == 2
+
+
+def test_lesson_supports_multiple_live_sessions_and_independent_removal(client):
+    from app.db import connect, initialize
+
+    admin, alice = login(client, 'manager'), login(client, 'alice')
+    course = create_ready_course(client, admin, '多场直播课时')
+    lid = course['sections'][0]['lessons'][0]['id']
+    sessions = []
+    for index in range(3):
+        created = client.post(f'/api/courses/lessons/{lid}/live', headers=admin,
+                              json={'title': f'第{index+1}场直播', 'starts_at': index+1})
+        assert created.status_code == 201, created.text
+        assert created.json()['title'] == f'第{index+1}场直播'
+        sessions.append(created.json()['id'])
+    assert len(set(sessions)) == 3
+    assert client.post(f'/api/courses/lessons/{lid}/live', headers=alice, json={'starts_at': 4}).status_code == 403
+    assert client.post(f"/api/courses/{course['id']}/enroll", headers=alice).status_code == 200
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=alice).json()
+    assert [item['live_lesson_id'] for item in detail['items'] if item['kind']=='live'] == sessions
+    with connect() as db:
+        db.execute("UPDATE live_lessons SET status='live' WHERE id=?", (sessions[-1],))
+    assert client.delete(f'/api/courses/lessons/{lid}', headers=admin).status_code == 409
+    middle = next(item for item in detail['items'] if item.get('live_lesson_id') == sessions[1])
+    assert client.delete(f"/api/courses/lesson-items/{middle['id']}", headers=admin).status_code == 200
+    initialize()
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=alice).json()
+    assert [item['live_lesson_id'] for item in detail['items'] if item['kind']=='live'] == [sessions[0], sessions[2]]
+    assert [item['position'] for item in detail['items']] == list(range(len(detail['items'])))
+    with connect() as db:
+        assert db.execute('SELECT course_lesson_id FROM live_lessons WHERE id=?', (sessions[1],)).fetchone()[0] is None
+        assert db.execute('SELECT COUNT(*) FROM course_lessons WHERE course_id=?', (course['id'],)).fetchone()[0] == 1
+
+
+def test_deleting_or_renaming_live_session_keeps_its_course_lesson_and_other_content(client):
+    from app.db import connect
+
+    admin, alice = login(client, 'manager'), login(client, 'alice')
+    course = create_ready_course(client, admin, '独立管理直播内容')
+    lesson = course['sections'][0]['lessons'][0]
+    lid = lesson['id']
+    first = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()
+    changed = client.patch(f"/api/live/lessons/{first['id']}", headers=admin,
+                          json={'title': '第一次答疑', 'description': '直播说明', 'starts_at': 2})
+    assert changed.status_code == 200, changed.text
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=admin).json()
+    assert detail['title'] == lesson['title']
+    assert detail['description'] == lesson['description']
+    second = client.post(f'/api/courses/lessons/{lid}/live', headers=admin,
+                         json={'title': '第二次答疑', 'starts_at': 3})
+    assert second.status_code == 201, second.text
+    assert client.post(f"/api/courses/{course['id']}/enroll", headers=alice).status_code == 200
+    assert client.put(f'/api/courses/lessons/{lid}/progress', headers=alice,
+                      json={'completed': True}).status_code == 200
+    assert client.delete(f"/api/live/lessons/{first['id']}", headers=admin).status_code == 200
+    detail = client.get(f'/api/courses/lessons/{lid}', headers=alice)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()['progress']['completed'] == 1
+    assert [item['live_lesson_id'] for item in detail.json()['items'] if item['kind']=='live'] == [second.json()['id']]
+    assert any(item['kind']=='document' for item in detail.json()['items'])
+    assert [item['position'] for item in detail.json()['items']] == list(range(len(detail.json()['items'])))
+    with connect() as db:
+        assert not db.execute('SELECT 1 FROM course_lesson_items WHERE live_lesson_id=?', (first['id'],)).fetchone()
+
+
+def test_deleting_only_live_content_keeps_empty_lesson_for_reuse(client):
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '保留空课时')
+    unit = client.post(f"/api/courses/sections/{course['sections'][0]['id']}/live", headers=admin,
+                       json={'title': '直播课', 'starts_at': 1, 'position': 1}).json()['sections'][0]['lessons'][1]
+    session_id = unit['items'][0]['live_lesson_id']
+    assert client.delete(f'/api/live/lessons/{session_id}', headers=admin).status_code == 200
+    empty = client.get(f"/api/courses/lessons/{unit['id']}", headers=admin)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()['items'] == []
+    assert client.post(f"/api/courses/lessons/{unit['id']}/live", headers=admin, json={'starts_at': 2}).status_code == 201
+
+
+def test_deleting_live_session_waits_for_recording_to_finish(client):
+    from app.db import connect
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '删除录制保护')
+    lid = course['sections'][0]['lessons'][0]['id']
+    live_id = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()['id']
+    with connect() as db:
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'stopping','stop.mp4')", (live_id,)).lastrowid
+    assert client.delete(f'/api/live/lessons/{live_id}', headers=admin).status_code == 409
+    assert any(item['kind']=='live' for item in client.get(f'/api/courses/lessons/{lid}', headers=admin).json()['items'])
+    with connect() as db:
+        db.execute("UPDATE live_recordings SET status='failed' WHERE id=?", (rid,))
+    assert client.delete(f'/api/live/lessons/{live_id}', headers=admin).status_code == 200
+
+
+def test_upgrade_replaces_single_live_constraint_without_changing_existing_records(client):
+    from app.db import connect, initialize, SCHEMA_VERSION
+
+    admin = login(client, 'manager')
+    course = create_ready_course(client, admin, '多直播升级')
+    lid = course['sections'][0]['lessons'][0]['id']
+    live_id = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 1}).json()['id']
+    with connect() as db:
+        db.execute('DROP INDEX live_sessions_by_course_lesson')
+        db.execute('CREATE UNIQUE INDEX live_lessons_course_lesson ON live_lessons(course_lesson_id) WHERE course_lesson_id IS NOT NULL')
+        db.execute('PRAGMA user_version=48')
+    initialize()
+    initialize()
+    second = client.post(f'/api/courses/lessons/{lid}/live', headers=admin, json={'starts_at': 2})
+    assert second.status_code == 201, second.text
+    with connect() as db:
+        assert db.execute('PRAGMA user_version').fetchone()[0] == SCHEMA_VERSION
+        assert db.execute('SELECT course_lesson_id FROM live_lessons WHERE id=?', (live_id,)).fetchone()[0] == lid
+        assert db.execute('SELECT COUNT(*) FROM live_lessons WHERE course_lesson_id=?', (lid,)).fetchone()[0] == 2
+        assert db.execute('SELECT COUNT(*) FROM course_lessons WHERE course_id=?', (course['id'],)).fetchone()[0] == 1
+
+
+def test_course_document_upload_has_no_application_size_limit(client):
+    admin = login(client, 'manager')
+    course = client.post('/api/courses', headers=admin, json={
+        'title': '大文件资料', 'publication_status': 'draft', 'access_mode': 'public'
+    }).json()
+    lesson = client.post(f"/api/courses/sections/{course['sections'][0]['id']}/lessons", headers=admin,
+                         json={'title': '资料课时', 'position': 0}).json()
+    content = b'%PDF-' + b'x' * (25 * 1024 * 1024)
+    response = client.post(f"/api/courses/lessons/{lesson['id']}/assets?kind=document", headers=admin,
+                           files={'file': ('large.pdf', content, 'application/pdf')})
+    assert response.status_code == 201, response.text
+    assert response.json()['size'] == len(content)
+
+
+def test_course_document_pdf_preview_is_inline_and_authorized(client):
+    admin, outsider = login(client, 'manager'), login(client, 'bob')
+    course = create_ready_course(client, admin, 'PDF 预览', access_mode='roster')
+    asset_id = course['sections'][0]['lessons'][0]['items'][0]['asset']['id']
+    response = client.get(f'/api/courses/assets/{asset_id}/preview', headers=admin)
+    assert response.status_code == 200
+    assert response.content.startswith(b'%PDF-')
+    assert response.headers['content-type'] == 'application/pdf'
+    assert response.headers['content-disposition'].startswith('inline;')
+    assert client.get(f'/api/courses/assets/{asset_id}/preview', headers=outsider).status_code == 404
+
+
+def test_course_word_preview_converts_to_pdf(client, monkeypatch):
+    import subprocess
+    from pathlib import Path
+    from app.routes import courses as course_routes
+
+    admin = login(client, 'manager')
+    course = client.post('/api/courses', headers=admin, json={
+        'title': 'Word 预览', 'publication_status': 'draft', 'access_mode': 'public'
+    }).json()
+    lesson = client.post(f"/api/courses/sections/{course['sections'][0]['id']}/lessons", headers=admin,
+                         json={'title': '文档课时', 'position': 0}).json()
+    asset = client.post(f"/api/courses/lessons/{lesson['id']}/assets?kind=document", headers=admin,
+                        files={'file': ('notes.docx', b'PK-word', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')}).json()
+    monkeypatch.setattr(course_routes.shutil, 'which', lambda _: '/usr/bin/soffice')
+
+    conversions = []
+
+    def convert(command, **kwargs):
+        conversions.append(command)
+        output = Path(command[command.index('--outdir') + 1]) / f'{Path(command[-1]).stem}.pdf'
+        output.write_bytes(b'%PDF-converted')
+        return subprocess.CompletedProcess(command, 0, b'', b'')
+
+    monkeypatch.setattr(course_routes.subprocess, 'run', convert)
+    response = client.get(f"/api/courses/assets/{asset['id']}/preview", headers=admin)
+    assert response.status_code == 200
+    assert response.content == b'%PDF-converted'
+    assert response.headers['content-type'] == 'application/pdf'
+    repeated = client.get(f"/api/courses/assets/{asset['id']}/preview", headers=admin)
+    assert repeated.status_code == 200
+    assert repeated.content == b'%PDF-converted'
+    assert len(conversions) == 1
+    source = Path(conversions[0][-1])
+    source.write_bytes(b'PK-word-updated')
+    updated = client.get(f"/api/courses/assets/{asset['id']}/preview", headers=admin)
+    assert updated.status_code == 200
+    assert len(conversions) == 2
+    cached = list((source.parents[1] / 'preview-cache').glob(f"{asset['id']}-*.pdf"))
+    assert len(cached) == 1
+    assert client.delete(f"/api/courses/assets/{asset['id']}", headers=admin).status_code == 200
+    assert not cached[0].exists()
+
+
+def test_course_office_preview_renders_pages_individually(client, monkeypatch):
+    import fitz
+    import subprocess
+    from pathlib import Path
+    from app.routes import courses as course_routes
+
+    admin = login(client, 'manager')
+    course = client.post('/api/courses', headers=admin, json={
+        'title': '分页预览', 'publication_status': 'draft', 'access_mode': 'public'
+    }).json()
+    lesson = client.post(f"/api/courses/sections/{course['sections'][0]['id']}/lessons", headers=admin,
+                         json={'title': '文档课时', 'position': 0}).json()
+    asset = client.post(f"/api/courses/lessons/{lesson['id']}/assets?kind=document", headers=admin,
+                        files={'file': ('slides.pptx', b'PK-slide', 'application/vnd.openxmlformats-officedocument.presentationml.presentation')}).json()
+    source_pdf = fitz.open()
+    source_pdf.new_page()
+    source_pdf.new_page()
+    pdf_bytes = source_pdf.tobytes()
+    source_pdf.close()
+    monkeypatch.setattr(course_routes.shutil, 'which', lambda _: '/usr/bin/soffice')
+
+    def convert(command, **kwargs):
+        output = Path(command[command.index('--outdir') + 1]) / f'{Path(command[-1]).stem}.pdf'
+        output.write_bytes(pdf_bytes)
+        return subprocess.CompletedProcess(command, 0, b'', b'')
+
+    monkeypatch.setattr(course_routes.subprocess, 'run', convert)
+    first = client.get(f"/api/courses/assets/{asset['id']}/preview/pages/1", headers=admin)
+    assert first.status_code == 200
+    assert first.content.startswith(b'\x89PNG\r\n\x1a\n')
+    assert first.headers['x-page-count'] == '2'
+    assert client.get(f"/api/courses/assets/{asset['id']}/preview/pages/3", headers=admin).status_code == 404

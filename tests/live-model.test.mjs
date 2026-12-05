@@ -47,3 +47,11 @@ test('keeps ended lessons fresh until recordings finish',()=>{
   assert.equal(needsLessonUpdates({status:'ended',recordings:[]}),false);
   assert.equal(needsLessonUpdates({status:'live',recordings:[]}),true);
 });
+
+test('replay groups keep playable videos first and hide failed attempts from learners',async()=>{
+  const {recordingGroups}=await import('../app/static/live-model.mjs');
+  const rows=[{id:1,status:'failed'},{id:2,status:'ready'},{id:3,status:'processing'},{id:4,status:'cancelled'}];
+  assert.deepEqual(recordingGroups(rows,false),{ready:[rows[1]],pending:[rows[2]],history:[]});
+  assert.deepEqual(recordingGroups(rows,true).history,[rows[0],rows[3]]);
+  assert.equal(rows[0].id,1);
+});

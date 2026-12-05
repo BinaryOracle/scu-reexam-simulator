@@ -78,12 +78,12 @@ export function editCodingQuestion({ question = {}, stages, admin = false, save,
   dialog.addEventListener('close',()=>markdownEditor.dispose(),{once:true});
   add("参考代码语言", "reference_language", question.reference_language || "cpp11", { options: [["cpp11","C++11"],["c","C"],["python3","Python 3"]] });
   add("题目状态", "active", question.active === false ? "false" : "true", { options: [["true","启用"],["false","停用"]] });
-  const reference = codingField("书中原代码（Markdown）", "reference_code", question.reference_code || "", { type: "textarea", rows: 9 });
+  const reference = codingField("参考代码（Markdown）", "reference_code", question.reference_code || "", { type: "textarea", rows: 9 });
   fields.reference_code = reference.input;
   fields.reference_code.maxLength = 200000;
   fields.reference_code.id = `coding-reference-code-${crypto.randomUUID()}`;
   const referenceWrap = el("div", "", "coding-field coding-span-all");
-  const referenceLabel = el("label", "书中原代码（Markdown）");
+  const referenceLabel = el("label", "参考代码（Markdown）");
   referenceLabel.htmlFor = fields.reference_code.id;
   const referenceMarkdownEditor = questionMarkdownEditor(fields.reference_code, {
     onBusy: value => setMarkdownBusy("reference", value),

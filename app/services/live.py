@@ -7,7 +7,8 @@ from app.services import live_media as media
 
 
 def manage(course, user):
-    return bool(user['is_admin'] and (user['is_superadmin'] or course['owner_id'] == user['id']))
+    """Return whether an administrator can manage a course regardless of its creator."""
+    return bool(user['is_admin'])
 
 
 def course(db, cid, user):
@@ -89,6 +90,6 @@ def lesson_view(db, row, parent, user):
     return {**row, 'course_title': parent['title'], 'is_host': parent['host_id'] == user['id'],
             'can_manage': manage(parent, user), 'configured': media.configured(),
             'materials': [dict(item) for item in db.execute('SELECT id,name,size FROM live_materials WHERE lesson_id=?', (row['id'],))],
-            'recordings': [{**dict(item), 'error': recording_error_message(item['error']), 'url': f"/api/live/recordings/{item['id']}/file" if item['status'] == 'ready' else None}
-                           for item in db.execute('SELECT id,status,error FROM live_recordings WHERE lesson_id=? ORDER BY id', (row['id'],))],
+            'recordings': [{**dict(item), 'error': recording_error_message(item['error']) if parent['host_id'] == user['id'] or manage(parent, user) else '', 'url': f"/api/live/recordings/{item['id']}/file" if item['status'] == 'ready' else None}
+                           for item in db.execute('SELECT id,status,error,quality FROM live_recordings WHERE lesson_id=? ORDER BY id', (row['id'],))],
             'recording_status': recording_status(db, row['id'])}

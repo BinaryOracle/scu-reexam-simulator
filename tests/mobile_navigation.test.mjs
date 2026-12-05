@@ -44,3 +44,9 @@ test("reveals either clipped edge without moving an already visible navigation i
   context.revealActiveNavigation();
   assert.deepEqual(scrolls, [26, -10]);
 });
+
+test("sidebar collapse control centers its icon and has a clear keyboard focus state", () => {
+  assert.match(styleSource, /\.sidebar-toggle\s*\{[^}]*display:\s*grid;[^}]*place-items:\s*center;[^}]*width:\s*34px;[^}]*height:\s*34px/s);
+  assert.match(styleSource, /\.sidebar-toggle:focus-visible\s*\{[^}]*outline:/s);
+  assert.match(styleSource, /\.sidebar-toggle:hover\s*\{[^}]*background:/s);
+});

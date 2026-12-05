@@ -72,6 +72,7 @@ export function mountCourseReader({layout,nav,content,host=content,title}){
   const reading=content.querySelector('.course-study-reading');
   if(reading){
     const header=el('header','','course-reading-heading');const heading=reading.querySelector('h2');
+    const edits=reading.querySelector('.course-reading-edit-actions');if(edits)actions.prepend(edits);
     if(heading)header.append(heading);header.append(actions);reading.prepend(header);
   }else{const tools=el('div','','course-reader-media-tools');tools.append(actions);content.prepend(tools);}
   nav.id='course-study-catalog';toggle.setAttribute('aria-controls',nav.id);

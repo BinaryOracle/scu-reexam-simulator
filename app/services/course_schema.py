@@ -133,13 +133,22 @@ def initialize_course_learning(db):
     if 'course_lesson_id' not in live_columns:
         db.execute('''ALTER TABLE live_lessons ADD COLUMN course_lesson_id INTEGER
             REFERENCES course_lessons(id) ON DELETE SET NULL''')
-    db.execute('CREATE UNIQUE INDEX IF NOT EXISTS live_lessons_course_lesson ON live_lessons(course_lesson_id) WHERE course_lesson_id IS NOT NULL')
+    db.execute('DROP INDEX IF EXISTS live_lessons_course_lesson')
+    db.execute('CREATE INDEX IF NOT EXISTS live_sessions_by_course_lesson ON live_lessons(course_lesson_id) WHERE course_lesson_id IS NOT NULL')
+    if 'catalog_detached' not in live_columns:
+        db.execute('ALTER TABLE live_lessons ADD COLUMN catalog_detached INTEGER NOT NULL DEFAULT 0 CHECK(catalog_detached IN (0,1))')
+    # Repair entries removed by earlier releases while retaining live history and files.
+    db.execute("""UPDATE live_lessons SET course_lesson_id=NULL,catalog_detached=1
+        WHERE course_lesson_id IS NOT NULL AND status!='live'
+        AND NOT EXISTS (SELECT 1 FROM course_lesson_items i WHERE i.live_lesson_id=live_lessons.id)
+        AND NOT EXISTS (SELECT 1 FROM live_recordings r WHERE r.lesson_id=live_lessons.id
+            AND r.status NOT IN ('ready','failed','cancelled'))""")
 
     for course in db.execute('SELECT id FROM live_courses ORDER BY id'):
         db.execute('''INSERT OR IGNORE INTO course_sections(course_id,title,position)
             VALUES (?, '直播课程内容', 0)''', (course['id'],))
     for live in db.execute('''SELECT * FROM live_lessons
-        WHERE course_lesson_id IS NULL ORDER BY course_id,starts_at,id''').fetchall():
+        WHERE course_lesson_id IS NULL AND catalog_detached=0 ORDER BY course_id,starts_at,id''').fetchall():
         section = db.execute('SELECT id FROM course_sections WHERE course_id=? AND position=0',
                               (live['course_id'],)).fetchone()
         position = db.execute('SELECT COUNT(*) FROM course_lessons WHERE section_id=?',

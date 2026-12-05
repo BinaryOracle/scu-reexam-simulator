@@ -3,11 +3,15 @@ import secrets
 import time
 import os
 import io
+import hashlib
 import re
+import shutil
+import subprocess
+import tempfile
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field, StrictBool, StrictInt, ConfigDict
 from PIL import Image, UnidentifiedImageError
 from app.db import connect
@@ -18,6 +22,8 @@ from app.services import live, points
 
 router = APIRouter(prefix='/api/courses', tags=['courses'])
 DOCUMENT_TYPES = {'.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/markdown',
+                  '.doc': 'application/msword', '.ppt': 'application/vnd.ms-powerpoint',
+                  '.xls': 'application/vnd.ms-excel',
                   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
                   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -82,6 +88,7 @@ class MarkdownWrite(BaseModel):
 
 class LiveSessionWrite(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
+    title: str | None = Field(default=None, min_length=1, max_length=100)
     starts_at: float = Field(ge=0, le=4102444800)
 
 
@@ -96,6 +103,16 @@ def asset_path(name):
     if path.parent != base or not name:
         raise HTTPException(404, '课程文件不存在')
     return path
+
+
+def _office_preview_cache(asset_id, source):
+    """Return the private cached PDF path keyed by the current source version."""
+    stat = source.stat()
+    key = hashlib.sha256(
+        f'{asset_id}:{source.name}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()
+    directory = Path(load_config()['course_media']['directory']).resolve() / 'preview-cache'
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return directory, directory / f'{asset_id}-{key}.pdf'
 
 
 def validate_markdown_images(db, course_id, lesson_id, markdown):
@@ -114,9 +131,6 @@ def _markdown_asset(db, lesson_id, course_id, user, payload):
     content = payload.markdown.encode('utf-8')
     if not payload.markdown.strip():
         raise HTTPException(422, 'Markdown 正文不能为空')
-    maximum = load_config()['course_media']['document_max_mb'] * 1024 * 1024
-    if len(content) > maximum:
-        raise HTTPException(413, 'Markdown 正文超过课程资料大小限制')
     validate_markdown_images(db, course_id, lesson_id, payload.markdown)
     name = (payload.name or '课程正文').strip().replace('\\', '-').replace('/', '-')
     if not name:
@@ -180,7 +194,13 @@ def _save_course(db, payload, user, course_id=None):
             raise HTTPException(422, '积分课程须设置有效的访问开始日期和结束日期') from error
         if start > end:
             raise HTTPException(422, '访问结束日期不能早于开始日期')
-    live.validate_people(db, [host_id, *payload.member_ids], user)
+    preserved_admin_ids = set()
+    if course_id is not None and not user['is_superadmin']:
+        preserved_admin_ids = {row['id'] for row in db.execute('''SELECT DISTINCT u.id FROM users u
+            WHERE u.is_admin=1 AND (u.id=(SELECT host_id FROM live_courses WHERE id=?) OR u.id IN
+                (SELECT user_id FROM live_members WHERE course_id=?))''', (course_id, course_id))}
+    live.validate_people(db, [uid for uid in [host_id, *payload.member_ids]
+                              if uid not in preserved_admin_ids], user)
     if course_id is None:
         validate_markdown_images(db, None, None, payload.description)
         cover_kind, cover_value = _preset_cover(payload)
@@ -261,9 +281,7 @@ def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'
                 c.cover_kind,c.cover_value,c.cover_asset_id,c.points_price,c.points_access_start_date,
                 c.points_access_end_date,
                 u.username host_name FROM live_courses c JOIN users u ON u.id=c.host_id
-                WHERE c.publication_status='published' AND (c.access_mode IN ('public','points') OR EXISTS (
-                    SELECT 1 FROM course_lessons l JOIN course_sections s ON s.id=l.section_id
-                    WHERE l.course_id=c.id AND l.preview_enabled=1 AND s.preview_enabled=1))
+                WHERE c.publication_status='published'
                 AND instr(lower(c.title),lower(?))>0 ORDER BY c.id DESC''', (q.strip(),)).fetchall()
         elif scope == 'mine':
             rows = db.execute('''SELECT DISTINCT c.*,u.username host_name FROM live_courses c
@@ -286,12 +304,12 @@ def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'
             rows = db.execute('''SELECT DISTINCT c.*,u.username host_name FROM live_courses c
                 JOIN users u ON u.id=c.host_id LEFT JOIN live_members m ON m.course_id=c.id
                 LEFT JOIN course_self_enrollments e ON e.course_id=c.id
-                WHERE (m.user_id=? OR e.user_id=? OR (?=1 AND (?=1 OR c.owner_id=?)))
+                WHERE (m.user_id=? OR e.user_id=? OR (?=1))
                 AND instr(lower(c.title),lower(?))>0
                 ORDER BY CASE WHEN ?='mine' THEN COALESCE((SELECT MAX(p.updated) FROM course_progress p
                     JOIN course_lessons l ON l.id=p.lesson_id WHERE l.course_id=c.id AND p.user_id=?),0)
                     ELSE c.id END DESC,c.id DESC''',
-                (user['id'], user['id'], user['is_admin'], user['is_superadmin'], user['id'], q.strip(),
+                (user['id'], user['id'], user['is_admin'], q.strip(),
                  scope, user['id'])).fetchall()
             if scope == 'managed':
                 rows = [row for row in rows if live.manage(row, user)]
@@ -347,8 +365,7 @@ def public_course_preview(course_id: int, user=Depends(current_user)):
         else:
             for section in preview['sections']:
                 for lesson in section['lessons']:
-                    if lesson['can_preview']:
-                        lesson['progress'] = {'completed': False}
+                    lesson['progress'] = {'completed': False}
             preview['progress_summary'] = {'total': preview['lesson_count'], 'completed': 0, 'percent': 0}
         return preview
 
@@ -364,9 +381,16 @@ def create_course(payload: CourseWrite, user=Depends(administrator)):
 
 
 @router.get('/{course_id}')
-def get_course(course_id: int, user=Depends(current_user)):
+def get_course(course_id: int, include_content: bool = Query(default=True), user=Depends(current_user)):
     with connect() as db:
-        return courses.course_detail(db, course_id, user)
+        return courses.course_detail(db, course_id, user, include_content=include_content)
+
+
+@router.get('/{course_id}/outline')
+def get_reading_outline(course_id: int, user=Depends(current_user)):
+    """Load lightweight reader navigation without enumerating course files."""
+    with connect() as db:
+        return courses.reading_outline(db, course_id, user)
 
 
 @router.patch('/{course_id}')
@@ -435,15 +459,13 @@ async def upload_course_cover(course_id: int, file: UploadFile = File(...), user
 
 @router.get('/{course_id}/cover')
 def course_cover(course_id: int, user=Depends(current_user)):
-    """Serve a private course cover after checking course access."""
+    """Serve published course covers to catalog visitors; restrict unpublished covers."""
     with connect() as db:
         row = db.execute('SELECT * FROM live_courses WHERE id=?', (course_id,)).fetchone()
         if not row:
             raise HTTPException(404, '课程不存在')
         course = dict(row)
-        public_preview_allowed = course['publication_status'] == 'published' and (course['access_mode'] in ('public', 'points') or db.execute('''
-            SELECT 1 FROM course_lessons l JOIN course_sections s ON s.id=l.section_id
-            WHERE l.course_id=? AND l.preview_enabled=1 AND s.preview_enabled=1''', (course_id,)).fetchone())
+        public_preview_allowed = course['publication_status'] == 'published'
         if not public_preview_allowed:
             course = courses.require_access(db, course_id, user)
         if course.get('cover_kind') != 'upload' or not course.get('cover_asset_id'):
@@ -619,6 +641,9 @@ def delete_course(course_id: int, user=Depends(administrator)):
     try:
         for path in files:
             path.unlink(missing_ok=True)
+            if path.parent == (media_root / 'recordings').resolve():
+                from app.services import replay_optimizer
+                replay_optimizer.remove(path)
     except OSError as error:
         raise HTTPException(503, '课程记录已删除，但私有文件清理失败，请联系管理员清理存储') from error
     return {'ok': True}
@@ -726,10 +751,9 @@ def delete_lesson(lesson_id: int, user=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         lesson, _ = courses.require_lesson(db, lesson_id, user, manager=True)
-        live_row = db.execute('SELECT id,status FROM live_lessons WHERE course_lesson_id=?', (lesson_id,)).fetchone()
-        if live_row and live_row['status'] == 'live':
+        if db.execute("SELECT 1 FROM live_lessons WHERE course_lesson_id=? AND status='live'", (lesson_id,)).fetchone():
             raise HTTPException(409, '请先结束直播')
-        if live_row:
+        if db.execute('SELECT 1 FROM live_lessons WHERE course_lesson_id=?', (lesson_id,)).fetchone():
             raise HTTPException(409, '请先在直播课次管理中删除关联课次，再删除此课时')
         if db.execute('SELECT 1 FROM course_assets WHERE lesson_id=?', (lesson_id,)).fetchone():
             raise HTTPException(409, '请先移除课时中的视频和文档')
@@ -749,6 +773,7 @@ def delete_lesson(lesson_id: int, user=Depends(administrator)):
 def delete_lesson_item(item_id: int, user=Depends(administrator)):
     """Remove one content entry from a lesson while preserving its source record."""
     with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
         item = db.execute('''
             SELECT i.*, l.course_id, l.id AS lesson_id
             FROM course_lesson_items i
@@ -758,7 +783,8 @@ def delete_lesson_item(item_id: int, user=Depends(administrator)):
         if not item:
             raise HTTPException(404, '课时内容不存在')
         courses.require_lesson(db, item['lesson_id'], user, manager=True)
-        db.execute('BEGIN IMMEDIATE')
+        if item['kind'] == 'live' and item['live_lesson_id']:
+            courses.detach_live_session(db, item['live_lesson_id'])
         db.execute('DELETE FROM course_lesson_items WHERE id=?', (item_id,))
         courses.compact_positions(db, 'course_lesson_items', 'lesson_id', item['lesson_id'])
         return {'ok': True}
@@ -782,7 +808,7 @@ async def upload_asset(lesson_id: int, kind: str = Query(pattern='^(video|docume
         allowed = VIDEO_TYPES if kind == 'video' else DOCUMENT_TYPES
         if suffix not in allowed or len(file.filename or '') > 200:
             raise HTTPException(422, '不支持的文件格式')
-        maximum = load_config()['course_media'][f'{kind}_max_mb'] * 1024 * 1024
+        maximum = load_config()['course_media']['video_max_mb'] * 1024 * 1024 if kind == 'video' else None
         storage_name = secrets.token_hex(24) + suffix
         path = asset_path(storage_name)
         size = 0
@@ -791,7 +817,7 @@ async def upload_asset(lesson_id: int, kind: str = Query(pattern='^(video|docume
                 path.chmod(0o600)
                 while chunk := await file.read(65536):
                     size += len(chunk)
-                    if size > maximum:
+                    if maximum is not None and size > maximum:
                         raise HTTPException(413, '文件超过课程上传大小限制')
                     output.write(chunk)
             if not size:
@@ -814,7 +840,7 @@ async def upload_asset(lesson_id: int, kind: str = Query(pattern='^(video|docume
 
 
 async def _store_markdown_image(file, course_id, lesson_id, user):
-    maximum = min(load_config()['course_media']['document_max_mb'] * 1024 * 1024, 5 * 1024 * 1024)
+    maximum = 5 * 1024 * 1024
     try:
         content = await file.read(maximum + 1)
     finally:
@@ -919,6 +945,9 @@ def delete_asset(asset_id: int, user=Depends(administrator)):
         courses.compact_positions(db, 'course_lesson_items', 'lesson_id', asset['lesson_id'])
     try:
         path.unlink(missing_ok=True)
+        cache_directory = Path(load_config()['course_media']['directory']).resolve() / 'preview-cache'
+        for cached in cache_directory.glob(f'{asset_id}-*.pdf'):
+            cached.unlink(missing_ok=True)
     except OSError as error:
         raise HTTPException(503, '文件记录已移除，但私有文件清理失败，请联系管理员清理存储') from error
     return {'ok': True}
@@ -938,6 +967,112 @@ def asset_file(asset_id: int, user=Depends(current_user)):
             raise HTTPException(404, '课程文件不可用，请联系管理员')
         return FileResponse(path, media_type=asset['mime_type'], filename=asset['original_name'],
                             headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+@router.get('/assets/{asset_id}/preview')
+def preview_asset(asset_id: int, user=Depends(current_user)):
+    with connect() as db:
+        asset = db.execute('SELECT * FROM course_assets WHERE id=?', (asset_id,)).fetchone()
+        if not asset:
+            raise HTTPException(404, '课程资料不存在')
+        courses.require_lesson_asset(db, asset['lesson_id'], user)
+        if asset['kind'] != 'document':
+            raise HTTPException(404, '该课程资料不支持预览')
+        path = asset_path(asset['storage_name'])
+        if not path.is_file():
+            raise HTTPException(404, '课程资料不可用，请联系管理员')
+        suffix = Path(asset['original_name']).suffix.lower()
+        inline_types = {'.pdf': 'application/pdf', '.txt': 'text/plain', '.png': 'image/png',
+                        '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+                        '.xls': DOCUMENT_TYPES['.xls'], '.xlsx': DOCUMENT_TYPES['.xlsx']}
+        if suffix in inline_types:
+            return FileResponse(path, media_type=inline_types[suffix], filename=asset['original_name'],
+                                content_disposition_type='inline', headers={
+                                    'Cache-Control': 'private, no-store',
+                                    'X-Content-Type-Options': 'nosniff',
+                                    'Content-Security-Policy': "default-src 'none'; sandbox"})
+        if suffix not in {'.doc', '.docx', '.ppt', '.pptx'}:
+            raise HTTPException(415, '该文件格式暂不支持在线预览，请下载后查看')
+        config = load_config()['presentation']
+        converter = shutil.which(config['converter'])
+        if converter is None:
+            raise HTTPException(503, 'Office 文档预览服务未安装，请联系管理员配置 LibreOffice')
+        cache_directory, cached_pdf = _office_preview_cache(asset_id, path)
+        if cached_pdf.is_file():
+            return FileResponse(cached_pdf, media_type='application/pdf', filename='课程资料预览.pdf',
+                                content_disposition_type='inline', headers={
+                                    'Cache-Control': 'private, no-store',
+                                    'X-Content-Type-Options': 'nosniff'})
+        directory = Path(tempfile.mkdtemp(prefix='.course-preview-', dir=cache_directory))
+        profile = None
+        try:
+            profile = tempfile.TemporaryDirectory(prefix='course-office-profile-')
+            environment = os.environ.copy()
+            if config['fontconfig_file']:
+                environment['FONTCONFIG_FILE'] = config['fontconfig_file']
+            try:
+                result = subprocess.run([converter, f'-env:UserInstallation={Path(profile.name).as_uri()}',
+                    '--headless', '--convert-to', 'pdf', '--outdir', str(directory), str(path)],
+                    capture_output=True, timeout=config['timeout_seconds'], check=False, env=environment)
+            except subprocess.TimeoutExpired as error:
+                raise HTTPException(504, '文档转换预览超时，请下载文件后查看') from error
+            except OSError as error:
+                raise HTTPException(503, '无法启动文档预览服务，请联系管理员') from error
+            converted = directory / f'{path.stem}.pdf'
+            if result.returncode or not converted.is_file():
+                raise HTTPException(422, '该 Office 文档无法转换预览，请下载文件后查看')
+            os.replace(converted, cached_pdf)
+            profile.cleanup()
+            profile = None
+            for stale in cache_directory.glob(f'{asset_id}-*.pdf'):
+                if stale != cached_pdf:
+                    stale.unlink(missing_ok=True)
+            return FileResponse(cached_pdf, media_type='application/pdf', filename='课程资料预览.pdf',
+                                content_disposition_type='inline', headers={
+                                    'Cache-Control': 'private, no-store',
+                                    'X-Content-Type-Options': 'nosniff'})
+        except BaseException:
+            if profile is not None:
+                profile.cleanup()
+            raise
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+
+
+@router.get('/assets/{asset_id}/preview/pages/{page_number}')
+def preview_asset_page(asset_id: int, page_number: int,
+                       scale: float = Query(default=1.35, ge=0.5, le=4, allow_inf_nan=False),
+                       user=Depends(current_user)):
+    """Render a PDF/Office page at the requested resolution, capped at 4096 pixels per side."""
+    import fitz
+
+    with connect() as db:
+        asset = db.execute('SELECT * FROM course_assets WHERE id=?', (asset_id,)).fetchone()
+        if not asset:
+            raise HTTPException(404, '课程资料不存在')
+        courses.require_lesson_asset(db, asset['lesson_id'], user)
+        suffix = Path(asset['original_name']).suffix.lower()
+        if asset['kind'] != 'document' or suffix not in {'.pdf', '.doc', '.docx', '.ppt', '.pptx'}:
+            raise HTTPException(415, '该文件暂不支持分页预览')
+        source_path = asset_path(asset['storage_name'])
+        if not source_path.is_file():
+            raise HTTPException(404, '课程资料不可用，请联系管理员')
+    pdf_path = source_path if suffix == '.pdf' else preview_asset(asset_id, user).path
+    try:
+        with fitz.open(pdf_path) as document:
+            if page_number < 1 or page_number > document.page_count:
+                raise HTTPException(404, '课程资料页码不存在')
+            page = document.load_page(page_number - 1)
+            raster_scale = min(scale, 4096 / max(page.rect.width, page.rect.height))
+            image = page.get_pixmap(matrix=fitz.Matrix(raster_scale, raster_scale), alpha=False).tobytes('png')
+            return Response(image, media_type='image/png', headers={
+                'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+                'X-Page-Count': str(document.page_count),
+                'X-Page-Width': str(page.rect.width), 'X-Page-Height': str(page.rect.height)})
+    except HTTPException:
+        raise
+    except (OSError, ValueError, RuntimeError) as error:
+        raise HTTPException(422, '该文档页面暂时无法渲染，请下载文件后查看') from error
 
 
 @router.get('/assets/{asset_id}/markdown', response_class=HTMLResponse)
@@ -966,9 +1101,6 @@ def update_markdown_asset(asset_id: int, payload: MarkdownWrite, user=Depends(ad
     content = payload.markdown.encode('utf-8')
     if not payload.markdown.strip():
         raise HTTPException(422, 'Markdown 正文不能为空')
-    maximum = load_config()['course_media']['document_max_mb'] * 1024 * 1024
-    if len(content) > maximum:
-        raise HTTPException(413, 'Markdown 正文超过课程资料大小限制')
     original_name = None
     if payload.name is not None:
         name = payload.name.strip().replace('\\', '-').replace('/', '-')
@@ -1055,8 +1187,11 @@ def playback_file(token: str):
         path = asset_path(row['storage_name'])
         if not path.is_file():
             raise HTTPException(404, '课程视频不可用，请联系管理员')
+        cache_ttl = max(0, int(row['expires'] - time.time()))
         return FileResponse(path, media_type=row['mime_type'], headers={
-            'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+            'Cache-Control': f'private, max-age={cache_ttl}, no-transform', 'Accept-Ranges': 'bytes',
+            'X-Accel-Buffering': 'no',
+            'X-Content-Type-Options': 'nosniff'})
 
 
 @router.get('/lessons/{lesson_id}')
@@ -1071,13 +1206,18 @@ def get_lesson(lesson_id: int, user=Depends(current_user)):
 @router.post('/lessons/{lesson_id}/live', status_code=201)
 def create_live_session(lesson_id: int, payload: LiveSessionWrite, user=Depends(administrator)):
     with connect() as db:
-        lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
-        existing = db.execute('SELECT id FROM live_lessons WHERE course_lesson_id=?', (lesson_id,)).fetchone()
-        if existing:
-            raise HTTPException(409, '本课时已关联直播课次')
         db.execute('BEGIN IMMEDIATE')
+        lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
+        stale_sessions = db.execute('''SELECT l.id FROM live_lessons l WHERE l.course_lesson_id=?
+            AND NOT EXISTS (SELECT 1 FROM course_lesson_items i WHERE i.live_lesson_id=l.id)''',
+            (lesson_id,)).fetchall()
+        for session in stale_sessions:
+            courses.detach_live_session(db, session['id'])
+        title = payload.title.strip() if payload.title is not None else lesson['title']
+        if not title:
+            raise HTTPException(422, '请填写直播名称')
         live_id = db.execute('''INSERT INTO live_lessons(course_id,title,description,starts_at,course_lesson_id)
-            VALUES (?,?,?,?,?)''', (course['id'], lesson['title'], lesson['description'],
+            VALUES (?,?,?,?,?)''', (course['id'], title, lesson['description'],
                                      payload.starts_at, lesson_id)).lastrowid
         position = db.execute('SELECT COUNT(*) FROM course_lesson_items WHERE lesson_id=?', (lesson_id,)).fetchone()[0]
         db.execute('''INSERT INTO course_lesson_items(lesson_id,kind,position,live_lesson_id)
@@ -1110,8 +1250,12 @@ def create_live_course_unit(section_id: int, payload: LiveCourseUnitWrite, user=
 def save_progress(lesson_id: int, payload: ProgressWrite, user=Depends(current_user)):
     with connect() as db:
         courses.require_lesson(db, lesson_id, user)
-        has_video = db.execute('''SELECT 1 FROM course_lesson_items i JOIN course_assets a ON a.id=i.asset_id
-            WHERE i.lesson_id=? AND i.kind='video' LIMIT 1''', (lesson_id,)).fetchone()
+        has_video = db.execute('''SELECT 1 FROM course_lesson_items i
+            WHERE i.lesson_id=? AND (
+                (i.kind='video' AND EXISTS (SELECT 1 FROM course_assets a WHERE a.id=i.asset_id)) OR
+                (i.kind='live' AND EXISTS (SELECT 1 FROM live_recordings r
+                    WHERE r.lesson_id=i.live_lesson_id AND r.status='ready'))
+            ) LIMIT 1''', (lesson_id,)).fetchone()
         has_content = db.execute('''SELECT 1 FROM course_lesson_items i
             LEFT JOIN course_assets a ON a.id=i.asset_id
             LEFT JOIN live_lessons l ON l.id=i.live_lesson_id

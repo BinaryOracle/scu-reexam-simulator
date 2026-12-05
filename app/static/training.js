@@ -1,7 +1,7 @@
 /** Daily practice cards, sequential review, favorites and private contributions. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, confirmAction, badge } from './ui.js?v=20261114-ui-v17';
-import { selectField, pagination, questionContent, questionEditor, referenceAnswer, passageContext, questionPreview, importDialog, clearLearningMedia } from './training-ui.js?v=20261121-question-markdown-v1';
+import { selectField, pagination, questionContent, questionEditor, referenceAnswer, passageContext, questionPreview, importDialog, clearLearningMedia } from './training-ui.js?v=20261205-workbook-pinch-v2';
 import { mountLeaderboard } from './leaderboard.js?v=20261122-points-display-v1';
 let generation = 0, homeData = null, session = null, reviewingCardId = null, roundReviewMode = false;
 let listRequest = 0;
@@ -137,7 +137,7 @@ function renderHome(root) {
   const categories = el('div', '', 'learning-categories');
   categories.classList.toggle('learning-categories-ai', section === 'written_ai');
   for (const [index, item] of scoped.entries()) {
-    const control = button('', () => { collection = item.id; render(); }, 'learning-category');
+    const control = button('', () => { collection = collection === item.id ? '' : item.id; render(); }, 'learning-category');
     control.dataset.collection = item.id;
     control.classList.toggle('selected', collection === item.id); control.setAttribute('aria-pressed', String(collection === item.id));
     control.append(el('span', String(index + 1).padStart(2, '0'), 'learning-category-number'), el('h3', item.name),
@@ -296,10 +296,13 @@ function renderSession(root) {
     panel.append(el('p', card.mastery?.status === 'again' ? '自评：还需练习' : card.mastery?.status === 'known' ? '自评：已掌握' : '回顾中 · 已完成', 'learning-review-status'));
     const answerSlot = el('div', '', 'learning-review-answer-slot');
     if (card.category !== 'oral' && card.available) {
-      const reveal = button(card.category === 'translation' ? '查看参考译文' : '查看参考答案', () => {
+      const reveal = el('button', card.category === 'translation' ? '查看参考译文' : '查看参考答案', 'button secondary');
+      reveal.type = 'button';
+      reveal.addEventListener('click', () => {
+        if (reveal.disabled) return;
         reveal.disabled = true; reveal.textContent = '参考答案已展开';
         panel.insertBefore(referenceAnswer(card), footer);
-      }, 'button secondary');
+      });
       answerSlot.append(reveal);
     }
     footer.append(answerSlot);

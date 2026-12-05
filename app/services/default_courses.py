@@ -91,7 +91,7 @@ def practice_questions(db, catalog):
     exercises = json.loads((CONTENT_DIRECTORY / 'exercises.json').read_text(encoding='utf-8'))
     statements = json.loads((CONTENT_DIRECTORY / 'leetcode-statements.json').read_text(encoding='utf-8'))
     db.execute('''INSERT INTO coding_stages(id,title,description,position)
-        SELECT ?,'算法入门课程','对应 PDF 讲义中的力扣中国区习题。',COALESCE(MAX(position),-1)+1
+        SELECT ?,'算法第一课：从读懂题目到独立解题','用典型题目练习读题分析、算法选择与代码实现。',COALESCE(MAX(position),-1)+1
         FROM coding_stages WHERE true ON CONFLICT(id) DO NOTHING''', (PRACTICE_STAGE,))
     occurrences = {}
     for section in catalog['sections']:

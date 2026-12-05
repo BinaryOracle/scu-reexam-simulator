@@ -27,6 +27,11 @@ def initialize_coding(db):
             reviewed_at REAL,version INTEGER NOT NULL DEFAULT 1,content_version INTEGER NOT NULL DEFAULT 1,
             active INTEGER NOT NULL DEFAULT 1,
             deleted INTEGER NOT NULL DEFAULT 0,created REAL NOT NULL,updated REAL NOT NULL)''',
+        '''CREATE TABLE IF NOT EXISTS coding_stage_questions(
+            stage_id TEXT NOT NULL REFERENCES coding_stages(id) ON DELETE CASCADE,
+            question_id INTEGER NOT NULL REFERENCES coding_questions(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position>=0),PRIMARY KEY(stage_id,question_id))''',
+        'CREATE INDEX IF NOT EXISTS coding_stage_questions_question ON coding_stage_questions(question_id)',
         'CREATE INDEX IF NOT EXISTS coding_questions_stage ON coding_questions(stage_id,deleted,active,visibility,position)',
         'CREATE INDEX IF NOT EXISTS coding_questions_owner ON coding_questions(owner_user_id,review_status)',
         '''CREATE TABLE IF NOT EXISTS coding_submissions(

@@ -77,6 +77,24 @@ docker build -t scu-judge:1 -f deploy/linux/judge.Dockerfile judge
 
 应以 `scu` 用户实际运行 C++11、C、Python 3 样例，并验证 PPT 转换。镜像可见、进程 active 和首页 HTTP 200 不能代替这些功能验收。网站部署不代表公网直播、真实 ASR/TTS 调用或多人负载已通过验收。
 
+网站提示「本地运行暂不可用」时，先在应用账号下检查；准备镜像脚本读取 `SCU_CONFIG` 的 `[judge].image`，也可通过第一个参数显式指定镜像名。以下命令使用与 `scu.service` 一致的配置、账号及临时目录，检查不会修改数据库：
+
+```sh
+cd /srv/scu/current
+sudo -u scu env SCU_CONFIG=/etc/scu/config.toml TMPDIR=/srv/scu/data/judge-tmp \
+  .venv/bin/python -m scripts.check_judge --run
+```
+
+输出 `docker_missing` 表示应用账号找不到 Docker CLI；`docker_unreachable` 表示 Docker 未运行或该账号无权连接 socket；`image_missing` 表示配置镜像无法读取；`image_incompatible` 表示镜像缺少所需编译语言；`probe_timeout` 表示 Docker 检查超时。以 root 检查 Docker 成功，不能证明 `scu` 账号具有相同权限。`--run` 会实际运行三种语言和 LeetCode 494 函数样例，失败时退出码为 1；出现 bind mount 错误时检查 `TMPDIR`、目录权限及 systemd `PrivateTmp`，不能改用宿主机执行用户代码。
+
+根据诊断修复 Docker 或构建配置中的镜像后，重新执行检查；修改服务账号用户组或 systemd 环境后需重启 `scu` 服务。镜像修复完成后刷新写题页，以更新运行按钮状态。
+
+```sh
+sudo -u scu env SCU_CONFIG=/etc/scu/config.toml sh scripts/prepare_judge.sh
+sudo -u scu env SCU_CONFIG=/etc/scu/config.toml TMPDIR=/srv/scu/data/judge-tmp \
+  .venv/bin/python -m scripts.check_judge --run
+```
+
 ## 公网直播媒体服务
 
 本机 Docker Compose 配置不适用于这台 1 GB 内存的公网机。可从 LiveKit 官方 [v1.13.11 Linux release](https://github.com/livekit/livekit/releases/tag/v1.13.11) 安装原生 SFU，Redis 只绑定回环地址；应用连接 `127.0.0.1:7880`，浏览器走现有 IP TLS 证书和 Nginx `/livekit/` WebSocket 路径。先校验 release checksum，再把 `livekit-server`、`configure_live.py`、`scu-livekit.service` 和 `renew_live_tls.sh` 放到服务器 `/tmp/`，以 root 执行：

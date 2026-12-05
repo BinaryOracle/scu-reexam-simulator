@@ -179,6 +179,11 @@ function renderHome() {
     actions.append(control);
   }
   hero.append(actions); root.append(hero);
+  const packages = el('div', '', 'home-package-entry');
+  const packageCopy = el('div');
+  packageCopy.append(el('strong', '找到适合你的备考服务'), el('p', '查看套餐内容，留下飞书手机号，咨询更适合你的学习方案。'));
+  packages.append(packageCopy, button('浏览服务套餐 →', () => navigate('packageStore'), 'button secondary'));
+  root.append(packages);
   const content = el("div"); root.append(content);
   const token = state.token, revision = ++homeRevision;
   content.append(el("p", "正在加载备考内容…", "muted"));

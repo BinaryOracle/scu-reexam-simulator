@@ -125,7 +125,6 @@ test('local screen capture is not recursively previewed in the classroom stage',
   room.SDK={Track:{Source:{ScreenShare:'screen_share',Camera:'camera'}}};
   room.audioNodes=new Map();room.mountedTracks=new Map();room.stageMedia={replaceChildren(){},append(){}};
   room.stageFallback={};room.stageTitle={};room.stageCaption={};room.stageName={};room.stageRecovery={};
-  room.strip={children:[{dataset:{identity:'1'},lastElementChild:{},classList:{toggle(){}}}]};
   delete room.renderMedia;
   await assert.doesNotReject(async()=>room.renderMedia());
   assert.equal(attached,0);assert.equal(room.localScreen,true);assert.equal(room.stageMain,undefined);
@@ -232,8 +231,8 @@ test('host reconciles a starting recorder and exposes stop after missed callback
 });
 test('recording action cannot start duplicate requests and applies accepted state immediately',async()=>{
   let release;let requests=0;const room=await harness(async()=>{requests++;await new Promise(resolve=>{release=resolve;});return {status:'starting'};});
-  room.record=recordButton();room.recordingStatus='idle';room.pollOnce=async()=>{};
-  const pending=room.recording();await Promise.resolve();const second=room.recording();
+  room.record=recordButton();room.recordingStatus='idle';room.pollOnce=async()=>{};room.chooseRecordingQuality=async()=> '720p';
+  const pending=room.recording();await new Promise(resolve=>setImmediate(resolve));const second=room.recording();
   assert.equal(requests,1);release();await Promise.all([pending,second]);
   assert.equal(room.record.lastChild.textContent,'取消录制');assert.equal(room.record.disabled,false);
 });
@@ -241,4 +240,31 @@ test('a stale classroom poll cannot replace the accepted recording action state'
  const room=await harness(async()=>state());room.isHost=true;room.record=recordButton();
  room.recordingStatus='starting';room.recordingBusy=true;
  await room.pollState();assert.equal(room.recordingStatus,'starting');
+});
+
+test('an idle stage explains the next action for hosts and learners',async()=>{
+  const room=await harness(async()=>state());delete room.updateStageStatus;
+  room.stageFallback={classList:{toggle(){}}};room.stageRecovery={};room.stageTitle={};
+  room.isHost=true;room.updateStageStatus();assert.match(room.stageTitle.textContent,/准备就绪/);assert.match(room.stageCaption.textContent,/下方.*共享屏幕/);
+  room.isHost=false;room.updateStageStatus();assert.match(room.stageTitle.textContent,/等待课堂画面/);
+});
+
+test('the sender stage distinguishes capture from confirmed outbound video',async()=>{
+  const room=await harness(async()=>state());delete room.updateStageStatus;
+  room.stageFallback={classList:{toggle(){}}};room.stageRecovery={};room.stageTitle={};room.localScreen=true;
+  room.updateStageStatus();assert.match(room.stageTitle.textContent,/正在建立共享/);
+  room.shareHealth={sent:true};room.updateStageStatus();assert.match(room.stageTitle.textContent,/正在共享屏幕/);assert.match(room.stageCaption.textContent,/切换到/);
+});
+
+test('cancelling recording settings never starts a recorder',async()=>{
+  let calls=0;const room=await harness(async()=>{calls++;});
+  room.recordingStatus='idle';room.chooseRecordingQuality=async()=>null;
+  await room.recording();assert.equal(calls,0);assert.equal(room.recordingBusy,false);
+});
+
+test('leaving while selecting recording quality prevents a late start',async()=>{
+  let calls=0,resolveChoice;const room=await harness(async()=>{calls++;});
+  room.recordingStatus='idle';room.chooseRecordingQuality=()=>new Promise(resolve=>resolveChoice=resolve);
+  const pending=room.recording();room.closed=true;resolveChoice('1080p');await pending;
+  assert.equal(calls,0);
 });

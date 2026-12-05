@@ -6,11 +6,12 @@ import { writeAppRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 import { createCodeDrafts, saveDraftOnShortcut } from "./code-drafts.mjs?v=20261121-drafts-v7";
 import { hasCodeDraft } from "./draft-compat.mjs?v=20261121-cache-compat-v2";
 import { createLayoutStore, mountWorkspaceLayout } from "./workspace-layout.mjs?v=20261121-workspace-v7";
-import { editCodingQuestion, codingDialog } from "./coding-form.mjs?v=20261121-reference-markdown-v1";
+import { editCodingQuestion, codingDialog } from "./coding-form.mjs?v=20261203-reference-code-label-v1";
 import { judgePlatform, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 import { codingQuestionId, filterCodingQuestions, codingDraftKey, acceptsCodingStatus } from "./coding-model.mjs?v=20261115-coding-v1";
 import { renderSubmissionDetails } from "./submission-details.mjs?v=20261121-judge-platforms-v2";
 import { mountLeaderboard } from "./leaderboard.js?v=20261122-points-display-v1";
+import { createSubmissionFeedback, renderRemoteResult } from "./remote-result.mjs?v=20261204-feedback-v1";
 
 let revision = 0;
 let requestRemoteSubmit;
@@ -33,6 +34,7 @@ let page = 1;
 let disposeLayout;
 let searchTimer;
 let recordTarget;
+let remoteFeedback;
 const drafts = createCodeDrafts(() => window.localStorage);
 const pending = new Map();
 const terminal = new Set(["Accepted", "Wrong Answer", "Runtime Error", "Compile Error", "Time Limit Exceeded", "Memory Limit Exceeded", "Output Limit Exceeded", "Judge Error", "System Error", "Submission Failed"]);
@@ -42,6 +44,7 @@ const active = (request, userId) => revision === request && state.user?.id === u
 
 /** Stop workspace listeners and invalidate requests when leaving the practice view. */
 export function clearCoding() {
+  remoteFeedback?.clear(); remoteFeedback = null;
   document.body.classList.remove("coding-immersive");
   revision++; listRevision++; recordsRevision++;
   clearTimeout(searchTimer); disposeLayout?.(); disposeLayout = null;
@@ -52,6 +55,7 @@ export function clearCoding() {
 
 /** Restore the selected question from browser history or refresh the practice dashboard. */
 export async function refreshCoding() {
+  remoteFeedback?.clear(); remoteFeedback = null;
   const request = ++revision;
   const userId = state.user?.id;
   if (!userId || !$("codingContent")) return;
@@ -132,7 +136,7 @@ function renderHome() {
   if (mode === "roadmap") {
     const roadmap = el("nav", "", "coding-roadmap"); roadmap.setAttribute("aria-label", "由易到难的学习阶段");
     for (const [index, stage] of home.stages.entries()) {
-      const card = button("", () => { stageId = String(stage.id); topic = ""; renderHome(); return refreshList(); }, `coding-stage ${String(stage.id) === stageId ? "selected" : ""}`);
+      const card = button("", () => { stageId = stageId === String(stage.id) ? "" : String(stage.id); topic = ""; renderHome(); return refreshList(); }, `coding-stage ${String(stage.id) === stageId ? "selected" : ""}`);
       card.setAttribute("aria-pressed", String(String(stage.id) === stageId));
       card.disabled = !home.can_coding;
       const top = el("div", "", "coding-stage-top"); top.append(el("span", String(index + 1).padStart(2, "0"), "coding-stage-number"), badge(stage.total && stage.solved >= stage.total ? "已完成" : `${stage.solved}/${stage.total}`, stage.total && stage.solved >= stage.total ? "green" : "gray"));
@@ -309,7 +313,7 @@ function renderWorkspace(question, request, userId) {
   else if (sourceInfo) {
     for (const source of sourceInfo.occurrences || []) content.append(el("p", `${source.file} · 第 ${source.page} 页${source.section ? ` · ${source.section}` : ""}`, "coding-source-info"));
     if (sourceInfo.pdf_reference_code) {
-      const pdf = el("details", "", "coding-reference coding-book-code"); pdf.append(el("summary", "书中原代码 · PDF 摘录"));
+      const pdf = el("details", "", "coding-reference coding-book-code"); pdf.append(el("summary", "参考代码 · PDF 摘录"));
       pdf.addEventListener("toggle", () => {
         if (!pdf.open || pdf.querySelector("pre")) return;
         pdf.append(el("p", "PDF 原文摘录，可能缺少上下文或完整输入输出，未经执行验证。", "muted"), el("pre", sourceInfo.pdf_reference_code));
@@ -318,7 +322,7 @@ function renderWorkspace(question, request, userId) {
   }
   if (question.content_notice) content.append(el("p", question.content_notice, "sample-unavailable"));
   if (question.reference_code) {
-    const reference = el("details", "", "coding-reference coding-book-code"); reference.append(el("summary", "书中原代码 · 建议完成后再查看"));
+    const reference = el("details", "", "coding-reference coding-book-code"); reference.append(el("summary", "参考实现 · 建议完成后再查看"));
     reference.addEventListener("toggle", () => {
       if (!reference.open || reference.querySelector(".markdown-content, pre")) return;
       reference.append(el("p", sourceInfo?.reference_note || "来源参考代码可能是算法片段；提交评测前请补齐输入输出和完整程序。", "muted"));
@@ -372,7 +376,9 @@ function renderWorkspace(question, request, userId) {
     update();
   }); update(); area.append(numbers, input);
   const footer = el("div", "", "editor-footer");
+  let execution = 0;
   const run = button("运行测试用例", async () => {
+    const operation = ++execution; feedback.clear();
     if (!input.value.trim()) { runResult.replaceChildren(el("span", "请先输入代码，再运行。", "coding-form-error")); activateResults(); return; }
     if (!testCases.length) testCases.push({ input: "", output: "" });
     runResult.replaceChildren(el("span", `正在运行 ${testCases.length} 个测试用例…`, "muted")); activateResults();
@@ -380,22 +386,31 @@ function renderWorkspace(question, request, userId) {
       const evaluated = await api(`/coding/questions/${question.id}/run`, { method: "POST", body: JSON.stringify({
         language: language.value, source: input.value, cases: testCases.map(({ input: testInput, output }) => ({ input: testInput, output }))
       }) });
-      if (!active(request, userId)) return;
+      if (!active(request, userId) || operation !== execution) return;
       renderRunResult(runResult, evaluated);
     } catch (error) {
-      if (active(request, userId)) runResult.replaceChildren(el("span", error.message, "coding-form-error"));
+      if (active(request, userId) && operation === execution) runResult.replaceChildren(el("span", error.message, "coding-form-error"));
     }
   }, "button secondary coding-run-button");
   const runResult = el("div", "", "submission-result coding-run-result"); runResult.setAttribute("role", "status"); runResult.setAttribute("aria-live", "polite");
   let activateResults = () => {};
+  const feedback = createSubmissionFeedback({
+    render: (result, options) => renderRemoteResult(runResult, result, options),
+    activate: () => activateResults(),
+    isActive: () => active(request, userId) && runResult.isConnected,
+  });
+  remoteFeedback = feedback;
   const submit = button(`提交 ${platformLabel} 评测 →`, async () => {
     if (!input.value.trim()) { notify("请先输入代码，再提交评测。", "error"); return; }
+    ++execution;
+    const attempt = feedback.start(platformLabel);
     const source = input.value; const lang = language.value;
     let remotePayload = null; let submissionId = null;
     try {
       let response = await api(`/coding/questions/${question.id}/submissions`, { method: "POST", body: JSON.stringify({ language: lang, source }) });
       if (state.user?.id !== userId) return;
       submissionId = response.id;
+      feedback.bind(attempt, response.id); feedback.update(response);
       if (response.judge_mode === "luogu") {
         pending.set(response.id, { userId, questionId: question.id, remoteProblemId: response.remote_problem_id, platform: response.remote_platform });
         try {
@@ -404,8 +419,13 @@ function renderWorkspace(question, request, userId) {
         } catch (error) {
           if (state.user?.id !== userId) return;
           const current = await api(`/coding/submissions/${response.id}`);
+          feedback.update(current);
           if (!current.remote_submission_id) {
-            try { await saveRemote(response.id, { remote_submission_id: "", status: "Submission Failed", detail: error.message }); }
+            try {
+              const failed = await saveRemote(response.id, { remote_submission_id: "", status: "Submission Failed", detail: error.message });
+              feedback.update(failed);
+              if (terminal.has(failed.status)) pending.delete(response.id);
+            }
             catch { /* A concurrent extension result may have bound the record; preserve that server result. */ }
           }
           throw error;
@@ -416,14 +436,17 @@ function renderWorkspace(question, request, userId) {
         response = await saveRemote(response.id, remotePayload);
       }
       if (!active(request, userId)) return;
+      feedback.update(response);
       await loadRecords(question.id, request, userId);
     } catch (error) {
       if (active(request, userId)) {
+        feedback.fail(attempt, error.message, { received: Boolean(remotePayload?.remote_submission_id) });
         notify(error.message, "error");
         if (remotePayload?.remote_submission_id && submissionId) {
           try {
-            await saveRemote(submissionId, remotePayload);
+            const recovered = await saveRemote(submissionId, remotePayload);
             if (!active(request, userId)) return;
+            feedback.update(recovered);
             await loadRecords(question.id, request, userId);
           } catch (syncError) { notify(syncError.message, "error"); }
         }
@@ -676,6 +699,7 @@ async function saveRemote(id, payload) {
 }
 window.addEventListener("scu-luogu-status", event => {
   const data = event.detail; const userId = state.user?.id; const token = state.token;
+  const feedback = remoteFeedback;
   if (!userId || !acceptsCodingStatus(data)) return;
   const sameSession = () => state.user?.id === userId && state.token === token;
   void (async () => {
@@ -684,6 +708,7 @@ window.addEventListener("scu-luogu-status", event => {
     pending.set(data.submission_id, { userId, questionId: owned.question_id, remoteProblemId: owned.remote_problem_id, platform: owned.remote_platform });
     const saved = await saveRemote(data.submission_id, data);
     if (!sameSession()) return;
+    feedback?.update(saved);
     if (terminal.has(saved.status)) pending.delete(data.submission_id);
     if (selectedQuestion?.id === owned.question_id) await loadRecords(owned.question_id, revision, userId);
     else if (!$("coding")?.hidden && !selectedQuestion) await refreshCoding();

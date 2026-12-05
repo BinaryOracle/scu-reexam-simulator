@@ -1,6 +1,6 @@
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, badge, emptyState, notify, confirmAction, renderPagination } from "./ui.js?v=20261114-ui-v17";
-import { codingField, codingDialog, editCodingQuestion } from "./coding-form.mjs?v=20261121-reference-markdown-v1";
+import { codingField, codingDialog, editCodingQuestion } from "./coding-form.mjs?v=20261203-reference-code-label-v1";
 import { judgePlatform } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
 let revision = 0;
@@ -26,18 +26,17 @@ export async function refreshCodingAdmin() {
   if (!user || !root) return;
   root.replaceChildren(el("p", "正在载入带刷管理…", "coding-loading"));
   try {
-    const [stageResult, settings] = await Promise.all([api("/admin/coding/stages"), api("/admin/coding/settings")]);
+    const stageResult = await api("/admin/coding/stages");
     if (!valid(turn, user)) return;
     stages = stageResult.items;
     const header = el("div", "", "coding-admin-heading"); header.append(el("div", "算法带刷管理", "section-title"));
     if (tab === "questions") header.append(button("＋ 新增题目", () => editQuestion(), "button primary"));
     const tabs = el("div", "", "coding-mode-tabs");
-    for (const [key, label] of [["questions","题库管理"],["reviews","投稿审核"],["stages","学习阶段"],["settings","奖励规则"]]) {
+    for (const [key, label] of [["questions","题库管理"],["reviews","投稿审核"],["stages","学习阶段"]]) {
       const control = button(label, () => { tab = key; page = 1; return refreshCodingAdmin(); }, `button ${tab === key ? "primary" : "secondary"}`); control.setAttribute("aria-pressed", String(tab === key)); tabs.append(control);
     }
     const content = el("div"); content.id = "codingAdminPanel"; root.replaceChildren(header, tabs, content);
     if (tab === "stages") renderStages(content, turn, user);
-    else if (tab === "settings") renderSettings(content, settings, turn, user);
     else { renderQuestionControls(content); await loadQuestions(turn, user); }
   } catch (error) { if (valid(turn, user)) root.replaceChildren(emptyState("管理页面加载失败", error.message), button("重试", refreshCodingAdmin)); }
 }
@@ -146,16 +145,4 @@ function editStage(stage, turn, user) {
     } catch (failure) { if (dialog.isConnected) error.textContent = failure.message; }
     finally { save.disabled = false; }
   });
-}
-function renderSettings(content, settings, turn, user) {
-  const panel = el("form", "", "panel coding-settings"); panel.append(el("h3", "投稿奖励规则"), el("p", "仅统计首次审核通过的投稿。新规则只影响后续通过的题目，不重复发奖；管理员不获得奖励。", "muted"));
-  const count = codingField("每通过多少道题发奖", "questions_per_reward", settings.questions_per_reward, { type: "number", min: 1, required: true });
-  const credits = codingField("每次奖励的积分", "credits_per_reward", settings.credits_per_reward, { type: "number", min: 1, required: true });
-  const save = el("button", "保存奖励规则", "button primary"); save.type = "submit"; const message = el("p", "", "coding-form-error"); message.setAttribute("role", "status"); panel.append(count.wrap, credits.wrap, save, message);
-  panel.addEventListener("submit", async event => {
-    event.preventDefault(); if (save.disabled) return; save.disabled = true;
-    try { await api("/admin/coding/settings", { method: "PUT", body: JSON.stringify({ questions_per_reward: Number(count.input.value), credits_per_reward: Number(credits.input.value) }) }); if (valid(turn, user)) notify("奖励规则已保存。"); }
-    catch (failure) { if (valid(turn, user)) message.textContent = failure.message; } finally { save.disabled = false; }
-  });
-  content.append(panel, el("p", "每日打卡积分由“卡密与积分 → 积分奖励规则”统一设置；每满 7 天按连续周数递增。同一天重复打卡不会重复发奖。", "coding-settings-note"));
 }

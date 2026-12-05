@@ -1,0 +1,52 @@
+/* Feedback stays inside the results pane and never intercepts editor controls. */
+.remote-result-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 100px;
+  padding: 18px 22px;
+  border: 1px solid #dfe6ef;
+  border-radius: 12px;
+  background: #f5f8fc;
+  color: #35567d;
+  overflow: hidden;
+}
+.remote-result-card[data-tone="success"] { background: #f0f9f4; border-color: #cee7d9; color: #246a49; }
+.remote-result-card[data-tone="wrong"] { background: #fff8f1; border-color: #eedecb; color: #8c5633; }
+.remote-result-card[data-tone="error"] { background: #fff4f2; border-color: #efd6d0; color: #9a4037; }
+.remote-result-emblem { position: relative; flex: 0 0 72px; height: 72px; display: grid; place-items: center; pointer-events: none; }
+.remote-result-symbol { display: block; font-size: 40px; line-height: 1; transform-origin: 50% 85%; }
+.remote-result-copy { min-width: 0; display: grid; gap: 7px; }
+.remote-result-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .04em; opacity: .8; }
+.remote-result-title { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.remote-result-title .badge { color: inherit; background: none; padding: 0; font-size: inherit; line-height: inherit; }
+.remote-result-title .badge::before { display: none; }
+.remote-result-hint { margin: 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.remote-result-count { margin: 4px 0 0; font-size: 13px; font-weight: 650; color: var(--ink); }
+.remote-result-detail { margin: 0; padding: 14px 16px; border-radius: 9px; background: #f6f5f3; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.remote-result-particles { position: absolute; inset: 0; pointer-events: none; }
+.remote-result-spark { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: var(--spark-color); opacity: 0; }
+.remote-result-explosion { position: absolute; font-size: 48px; opacity: 0; }
+.effect-fireworks.is-animated .remote-result-symbol { animation: verdict-celebrate 650ms ease-out 2; }
+.effect-fireworks.is-animated .remote-result-spark { animation: verdict-firework 1.1s ease-out 2; }
+.effect-flower.is-animated .remote-result-symbol { animation: verdict-wilt 1.6s ease-in-out both; }
+.effect-bomb.is-animated .remote-result-symbol { animation: verdict-bomb 800ms ease-in both; }
+.effect-bomb.is-animated .remote-result-explosion { animation: verdict-explosion 1.3s ease-out both; }
+.effect-bomb.is-animated .remote-result-spark { animation: verdict-firework 650ms 550ms ease-out both; background: #d99843; }
+@keyframes verdict-celebrate { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.15) rotate(-8deg); } }
+@keyframes verdict-firework {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(-10px) scale(.5); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(-34px) scale(.25); }
+}
+@keyframes verdict-wilt { from { transform: rotate(-15deg) translateY(-5px); filter: saturate(1.6); } to { transform: rotate(12deg) translateY(3px); filter: saturate(.65); } }
+@keyframes verdict-bomb { 0%, 25% { transform: rotate(-8deg); } 40% { transform: rotate(10deg); } 60% { transform: scale(1.15); } 80% { opacity: 0; transform: scale(.2); } 100% { opacity: 1; transform: scale(.85); } }
+@keyframes verdict-explosion { 0%, 42% { opacity: 0; transform: scale(.2); } 58% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (max-width: 600px) {
+  .remote-result-card { gap: 12px; padding: 14px; }
+  .remote-result-emblem { flex-basis: 54px; height: 64px; }
+  .remote-result-title { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .remote-result-emblem.is-animated * { animation: none !important; }
+}

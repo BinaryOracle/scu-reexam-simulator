@@ -7,7 +7,7 @@ from app.config import load_config
 from app.db import connect
 from app.services.credits import ADMIN_CREDITS
 
-PUBLIC_USER_FIELDS = 'id,username,email,is_admin,is_superadmin,is_active,interview_credits,points,can_interview,can_exam,can_practice,can_training,can_coding'
+PUBLIC_USER_FIELDS = 'id,username,email,feishu_mobile,is_admin,is_superadmin,is_active,interview_credits,points,can_interview,can_exam,can_practice,can_training,can_coding'
 FLAGS = ('is_admin', 'is_superadmin', 'is_active')
 
 
@@ -27,6 +27,7 @@ def public_user(row, *, admin_view=False):
     training = bool(row['is_admin'] or row['can_training'] or legacy_grant)
     coding = bool(row['is_admin'] or row['can_coding'] or legacy_grant)
     return {'id': row['id'], 'username': row['username'], 'email': row['email'],
+            'feishu_mobile': row['feishu_mobile'],
             'can_training': training,
             'can_coding': coding,
             'can_practice': bool(training and coding),

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pathlib import Path
 from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
 from app.config import load_config
 from app.db import allocate_user_id, connect
@@ -62,6 +62,43 @@ class AccountUpdate(BaseModel):
     can_practice: StrictBool | None = None
     interview_credits: Annotated[StrictInt, Field(ge=0, le=1000000)] | None = None
     points: Annotated[StrictInt, Field(ge=0, le=1000000000)] | None = None
+    feishu_mobile: str | None = Field(default=None, max_length=16)
+    wechat_contact: str | None = Field(default=None, max_length=16)
+
+    @field_validator('feishu_mobile')
+    @classmethod
+    def validate_feishu_mobile(cls, value):
+        """Normalize an optional phone used for Feishu organization invitations."""
+        if value is None:
+            return None
+        value = value.strip()
+        if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
+            raise ValueError('请输入 11 位手机号或含国际区号的手机号')
+        return value
+
+    @field_validator('wechat_contact')
+    @classmethod
+    def validate_wechat_contact(cls, value):
+        """Keep the administrator-editable WeChat phone in the phone format."""
+        if value is None:
+            return None
+        value = value.strip()
+        if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
+            raise ValueError('请输入 11 位手机号或含国际区号的手机号')
+        return value
+
+
+class UserExport(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    user_ids: list[StrictInt] = Field(max_length=20000)
+
+    @field_validator('user_ids')
+    @classmethod
+    def unique_user_ids(cls, value):
+        """Reject duplicate account ids in a spreadsheet export request."""
+        if len(value) != len(set(value)):
+            raise ValueError('用户列表包含重复账号')
+        return value
 
 
 class PasswordReset(BaseModel):
@@ -309,21 +346,106 @@ def update_model_settings(payload: ModelSettingsUpdate):
 def users(actor=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN')
-        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(','))
+        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(',')) + ',u.wechat_contact'
         from app.services import service_packages
         totals = service_packages.summaries(db)
-        return [{**public_user(row, admin_view=True), 'password_available': bool(row['password_ciphertext']),
-                 'referrer_name': row['referrer_name'], 'referrer_email': row['referrer_email'], **totals[row['id']]}
+        package_purchases = service_packages.purchases_by_user(db)
+        return [{**public_user(row, admin_view=True), 'wechat_contact': row['wechat_contact'],
+                 'password_available': bool(row['password_ciphertext']),
+                 'referrer_name': row['referrer_name'], 'referrer_email': row['referrer_email'],
+                 'package_purchases': package_purchases.get(row['id'], []), **totals[row['id']]}
                 for row in db.execute(f'''SELECT {user_fields},u.password_ciphertext,
                     COALESCE(r.username,'') AS referrer_name,COALESCE(r.email,'') AS referrer_email
                     FROM users u LEFT JOIN users r ON r.id=u.referrer_id
                     WHERE (? OR u.is_admin=0) ORDER BY u.id DESC''', (actor['is_superadmin'],))]
 
 
+@router.post('/users/export')
+def export_users(payload: UserExport, actor=Depends(administrator)):
+    """Export selected accounts and package purchases as a formatted Excel workbook."""
+    import unicodedata
+    from io import BytesIO
+    import xlsxwriter
+
+    selected = set(payload.user_ids)
+    rows = [row for row in users(actor) if row['id'] in selected]
+    from app.services import service_packages
+    with connect() as db:
+        packages = service_packages.catalog(db)
+    purchases_by_id = {
+        user['id']: {purchase['package_id']: purchase for purchase in user['package_purchases']}
+        for user in rows
+    }
+    columns = [
+        ('用户名', lambda user: user['username']),
+        ('邮箱', lambda user: user.get('email') or ''),
+        ('角色', lambda user: '管理员' if user['is_admin'] else '普通用户'),
+        ('账号状态', lambda user: '已启用' if user['is_active'] else '已停用'),
+        ('飞书手机号', lambda user: user.get('feishu_mobile') or ''),
+        ('微信手机号', lambda user: user.get('feishu_mobile') or user.get('wechat_contact') or ''),
+        ('邀请者用户名', lambda user: user.get('referrer_name') or ''),
+        ('邀请者邮箱', lambda user: user.get('referrer_email') or ''),
+        ('返利状态', lambda user: {'pending': '待兑换', 'redeemed': '已兑换'}.get(user['rebate_status'], '未兑换')),
+        ('待兑换返利（元）', lambda user: (user.get('pending_rebate_fen') or 0) / 100),
+        ('已兑换返利（元）', lambda user: (user.get('redeemed_rebate_fen') or 0) / 100),
+        ('积分', lambda user: user.get('points') or 0),
+        ('模拟面试剩余次数', lambda user: '不限' if user['is_admin'] else user.get('interview_credits') or 0),
+        ('每日训练权限', lambda user: '已开启' if user.get('can_training') else '未开启'),
+        ('算法带刷权限', lambda user: '已开启' if user.get('can_coding') else '未开启'),
+    ]
+    for package in packages:
+        columns.append((package['name'], lambda user, pid=package['id']: (
+            purchases_by_id[user['id']][pid]['price_fen'] / 100
+            if pid in purchases_by_id[user['id']] else ''
+        )))
+
+    output = BytesIO()
+    workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+    sheet = workbook.add_worksheet('用户列表')
+    header = workbook.add_format({
+        'bold': True, 'font_color': '#FFFFFF', 'bg_color': '#286C68',
+        'align': 'center', 'valign': 'vcenter', 'text_wrap': True,
+        'border': 1, 'border_color': '#D5E4E1',
+    })
+    centered = workbook.add_format({
+        'align': 'center', 'valign': 'vcenter', 'text_wrap': True,
+        'border': 1, 'border_color': '#E8ECEB',
+    })
+    sheet.set_row(0, 30)
+    for column_index, (label, _) in enumerate(columns):
+        sheet.write_string(0, column_index, label, header)
+    for row_index, user in enumerate(rows, start=1):
+        sheet.set_row(row_index, 24)
+        for column_index, (_, value_for) in enumerate(columns):
+            value = value_for(user)
+            if isinstance(value, str):
+                sheet.write_string(row_index, column_index, value, centered)
+            else:
+                sheet.write_number(row_index, column_index, value, centered)
+
+    def display_width(value):
+        return sum(2 if unicodedata.east_asian_width(char) in 'WF' else 1 for char in str(value))
+
+    for column_index, (label, value_for) in enumerate(columns):
+        longest = max([display_width(label), *(display_width(value_for(user)) for user in rows)])
+        sheet.set_column(column_index, column_index, min(max(longest + 3, 16), 60), centered)
+    sheet.autofilter(0, 0, len(rows), len(columns) - 1)
+    sheet.freeze_panes(1, 0)
+    workbook.close()
+    return Response(
+        content=output.getvalue(),
+        media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': 'attachment; filename="users.xlsx"', 'Cache-Control': 'no-store'},
+    )
+
+
 @router.get('/contest-participants')
 def eligible_contest_users():
     with connect() as db:
-        return [dict(row) for row in db.execute('SELECT id,username,email,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
+        from app.services.service_packages import active_package_ids_by_user
+        package_ids = active_package_ids_by_user(db)
+        return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute(
+            'SELECT id,username,email,feishu_mobile,wechat_contact,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
 
 
 @router.get('/contests/{cid}/participants')
@@ -420,7 +542,14 @@ def create_user(payload: AccountCreate, actor=Depends(administrator)):
 def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
     changes = payload.model_dump(exclude_unset=True)
     if not changes or any(value is None for value in changes.values()):
-        raise HTTPException(422, '请提供有效的管理角色、面试次数或账号状态')
+        raise HTTPException(422, '请提供有效的账号管理信息')
+    phone_fields = {'feishu_mobile', 'wechat_contact'} & changes.keys()
+    if phone_fields:
+        if len(phone_fields) == 2 and changes['feishu_mobile'] != changes['wechat_contact']:
+            raise HTTPException(422, '微信手机号和飞书手机号必须保持一致')
+        phone = changes[next(iter(phone_fields))]
+        changes['feishu_mobile'] = phone
+        changes['wechat_contact'] = phone
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         old = managed_user(db, uid, actor)
