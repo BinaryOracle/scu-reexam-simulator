@@ -5,7 +5,8 @@ import { filterRosterUsers, toggleFilteredRosterSelection } from "./roster-selec
 
 let selected = new Set();
 let users = [];
-let packageParticipantIds = new Set();
+let packages = [];
+let selectedPackages = new Set();
 let query = "";
 let loaded = false;
 let turn = 0;
@@ -14,6 +15,7 @@ let legacy = false;
 
 function render() {
   const root = $("contestParticipants"); root.replaceChildren(); root.className = "full-width contest-roster";
+  const packageParticipantIds = new Set(users.filter(user => (user.package_ids || []).some(id => selectedPackages.has(id))).map(user => user.id));
   const heading = el("div", "", "contest-roster-heading");
   const count = el("span", `手动指定 ${selected.size} 位 · 套餐自动授权 ${packageParticipantIds.size} 位`, "contest-roster-count"); heading.append(el("h3", "参赛权限"), count); root.append(heading);
   root.append(el("p", legacy ? "历史比赛原为所有用户开放；本次保存后按手动名单和套餐权益授权。管理员默认可查看和管理比赛。" : "手动指定名单与套餐权益均可进入比赛；套餐授权无需在此重复勾选。", "field-help"));
@@ -56,15 +58,35 @@ function render() {
   batchButton = button("选择筛选结果", () => { toggleFilteredRosterSelection(selected, filtered()); draw(); }, "text-button");
   actions.append(batchButton);
   tools.append(search, actions);
-  root.append(tools, list); draw();
+  root.append(tools, list);
+  const packageSection = el("section", "", "contest-package-access");
+  packageSection.append(el("h4", "套餐服务授权", "contest-package-access-heading"));
+  packageSection.append(el("p", "选择套餐后，拥有该套餐的用户会自动获得本场比赛权限；移除套餐购买记录后，权限会自动失效。", "field-help"));
+  const packageList = el("div", "", "contest-package-list");
+  if (!packages.length) packageList.append(el("p", "暂无套餐服务。", "muted"));
+  for (const item of packages) {
+    const option = el("label", "", `contest-package-option${selectedPackages.has(item.id) ? " is-selected" : ""}`);
+    const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.value = item.id; checkbox.checked = selectedPackages.has(item.id);
+    checkbox.addEventListener("change", () => { if (checkbox.checked) selectedPackages.add(item.id); else selectedPackages.delete(item.id); render(); });
+    const copy = el("span", "", "contest-package-copy");
+    copy.append(el("strong", item.name), el("small", item.enabled ? "已启用" : "已下架 · 现有持有用户仍可参赛"));
+    option.append(checkbox, copy); packageList.append(option);
+  }
+  packageSection.append(packageList); root.append(packageSection); draw();
 }
 
 export async function loadContestRoster(cid = null) {
-  const current = ++turn, token = state.token; owner = token; loaded = false; selected.clear(); packageParticipantIds.clear(); query = ""; legacy = false; render();
+  const current = ++turn, token = state.token; owner = token; loaded = false; selected.clear(); selectedPackages.clear(); packages = []; query = ""; legacy = false; render();
   try {
-    const [accounts, roster] = await Promise.all([api("/admin/contest-participants"), cid ? api(`/admin/contests/${cid}/participants`) : Promise.resolve({ participant_ids: [] })]);
+    const [accounts, roster, catalog] = await Promise.all([
+      api("/admin/contest-participants"),
+      cid ? api(`/admin/contests/${cid}/participants`) : Promise.resolve({ participant_ids: [], package_ids: [], available_packages: [] }),
+      api("/admin/service-packages"),
+    ]);
     if (current !== turn || token !== state.token) return false;
-    users = accounts; selected = new Set(roster.participant_ids); packageParticipantIds = new Set(roster.package_participant_ids || []); legacy = Boolean(roster.legacy_open); loaded = true; render();
+    users = accounts; selected = new Set(roster.participant_ids); selectedPackages = new Set(roster.package_ids || []);
+    packages = cid ? roster.available_packages || [] : catalog;
+    legacy = Boolean(roster.legacy_open); loaded = true; render();
     return true;
   } catch (error) {
     if (current !== turn || token !== state.token) return false;
@@ -72,10 +94,14 @@ export async function loadContestRoster(cid = null) {
     throw error;
   }
 }
-export function resetContestRoster() { turn++; selected.clear(); packageParticipantIds.clear(); query = ""; legacy = false; loaded = false; render(); }
+export function resetContestRoster() { turn++; selected.clear(); selectedPackages.clear(); packages = []; query = ""; legacy = false; loaded = false; render(); }
 export function contestParticipantIds() {
   if (!loaded || owner !== state.token) throw new Error("参赛名单尚未加载完成，请展开比赛表单后重试");
   return [...selected];
+}
+export function contestPackageIds() {
+  if (!loaded || owner !== state.token) throw new Error("套餐列表尚未加载完成，请展开比赛表单后重试");
+  return [...selectedPackages];
 }
 export function setupContestRoster() {
   $("contestForm").closest("details").addEventListener("toggle", () => {

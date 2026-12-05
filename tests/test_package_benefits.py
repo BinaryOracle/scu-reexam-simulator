@@ -13,7 +13,7 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     with connect() as db:
         db.execute('UPDATE users SET can_training=0,can_coding=0,can_practice=0,can_interview=0,can_exam=0 WHERE id=?', (bid,))
     benefits = {'modules': ['training', 'coding', 'interview', 'exam'], 'gift_points': 21,
-                'course_ids': [paid['id'], private['id']], 'contest_ids': [], 'feishu_resources': []}
+                'course_ids': [paid['id'], private['id']], 'feishu_resources': []}
     package = create_package(client, manager, benefits=benefits)
     assert package['benefits'] == benefits
     path = f'/api/admin/users/{bid}/package-purchases'
@@ -32,6 +32,7 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     package_student = next(row for row in managed_course['enrollment_summary']['students'] if row['id'] == bid)
     assert package_student['source'] == '套餐授权'
     assert package_student['started'] is False
+    assert any(row['id'] == package['id'] for row in managed_course['package_access_packages'])
     mine = client.get('/api/courses?scope=mine', headers=bob).json()['items']
     assert {paid['id'], private['id']} <= {row['id'] for row in mine}
     from datetime import date, timedelta
@@ -59,35 +60,42 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 200
 
 
-def test_package_purchase_automatically_grants_contest_access_and_revokes_with_membership(client):
+def test_contest_package_selection_grants_existing_package_members(client):
     import time
     manager, _, bob, bid = setup_accounts(client)
     now = time.time()
+    package = create_package(client, manager)
     contest = client.post('/api/admin/contests', headers=manager, json={
         'title': '套餐专属模拟赛', 'starts': now - 10, 'ends': now + 3600,
+        'package_ids': [package['id']],
         'problems': [{'title': '加法', 'statement': '计算 A+B', 'remote_problem_id': 'P1001'}],
     })
     assert contest.status_code == 200, contest.text
     cid = contest.json()['id']
-    package = create_package(client, manager, benefits={'contest_ids': [cid]})
     path = f'/api/admin/users/{bid}/package-purchases'
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
     purchase = client.post(path, headers=manager, json={'package_id': package['id']})
     assert purchase.status_code == 201, purchase.text
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 200
     purchase_id = purchase.json()['items'][0]['id']
-    benefits = client.get(f'{path}/{purchase_id}/benefits', headers=manager).json()
-    assert any(grant['kind'] == 'contest' and grant['target'] == str(cid) for grant in benefits['grants'])
-    assert client.get('/api/admin/contests', headers=manager).json()[0]['id'] == cid
     roster = client.get(f'/api/admin/contests/{cid}/participants', headers=manager).json()
     assert roster['participant_ids'] == []
+    assert roster['package_ids'] == [package['id']]
     assert roster['package_participant_ids'] == [bid]
-    assert 'package_ids' not in client.get('/api/admin/contest-participants', headers=manager).json()[0]
+    assert any(item['id'] == package['id'] and item['name'] == package['name']
+               for item in roster['available_packages'])
+    contest_payload = {'title': '套餐专属模拟赛', 'starts': now - 10, 'ends': now + 3600,
+                       'participant_ids': [], 'package_ids': []}
+    updated = client.put(f'/api/admin/contests/{cid}', headers=manager, json=contest_payload)
+    assert updated.status_code == 200, updated.text
+    assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
+    contest_payload['package_ids'] = [package['id']]
+    assert client.put(f'/api/admin/contests/{cid}', headers=manager, json=contest_payload).status_code == 200
     assert client.delete(f'{path}/{purchase_id}', headers=manager).status_code == 204
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
 
 
-def test_package_contest_benefits_reject_unknown_contests(client):
+def test_package_benefits_do_not_configure_contest_access(client):
     manager, *_ = setup_accounts(client)
     response = client.post('/api/admin/service-packages', headers=manager, json={
         'name': '无效比赛权益', 'price_yuan': '10', 'benefits': {'contest_ids': [999999]},
@@ -95,7 +103,7 @@ def test_package_contest_benefits_reject_unknown_contests(client):
     assert response.status_code == 422
 
 
-def test_package_rejects_unowned_courses_and_bad_resources(client):
+def test_package_accepts_admin_managed_courses_and_rejects_invalid_benefits(client):
     manager, alice, _, _ = setup_accounts(client)
     other_course = create_ready_course(client, manager, '其他管理员课程')
     from app.db import connect
@@ -103,8 +111,11 @@ def test_package_rejects_unowned_courses_and_bad_resources(client):
         alice_id = client.get('/api/me', headers=alice).json()['id']
         db.execute('UPDATE live_courses SET owner_id=? WHERE id=?', (alice_id, other_course['id']))
     base = {'name': '套餐', 'price_yuan': '10'}
+    response = client.post('/api/admin/service-packages', headers=manager,
+                           json={**base, 'benefits': {'course_ids': [other_course['id']]}})
+    assert response.status_code == 201, response.text
     for benefits in ({'modules': ['unknown']}, {'gift_points': True}, {'gift_points': -1},
-                     {'course_ids': [999999]}, {'course_ids': [other_course['id']]},
+                     {'course_ids': [999999]},
                      {'feishu_resources': [{'url': 'https://evil.example/docx/abc', 'permission': 'view'}]},
                      {'feishu_resources': [{'url': 'https://my.feishu.cn/docx/abc?password=secret', 'permission': 'view'}]},
                      {'feishu_resources': [{'url': 'https://my.feishu.cn/docx/abc', 'permission': 'owner'}]}):

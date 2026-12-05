@@ -49,7 +49,7 @@ def save_package(db, pid, fields, actor=None):
         if source in values:
             values[target] = int(values.pop(source) * 100)
     if 'benefits' in values:
-        from app.services.package_benefits import Benefits, validate_contests, validate_courses
+        from app.services.package_benefits import Benefits, validate_courses
         try:
             benefits = Benefits.model_validate(values['benefits']).model_dump(mode='json')
         except Exception as error:
@@ -58,7 +58,6 @@ def save_package(db, pid, fields, actor=None):
                 raise HTTPException(422, error.errors(include_input=False, include_context=False)) from error
             raise
         validate_courses(db, benefits, actor)
-        validate_contests(db, benefits)
         values['benefits'] = json.dumps(benefits, ensure_ascii=False)
     values['updated'] = time.time()
     if pid is None:

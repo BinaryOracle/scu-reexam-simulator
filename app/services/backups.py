@@ -17,7 +17,7 @@ MODULES = (
     {'id': 'question_bank', 'name': '面试题库与题目图片', 'description': '面试题库、训练与算法题共用的图片引用',
      'tables': ('question_bank', 'question_markdown_images', 'question_markdown_image_refs')},
     {'id': 'contests', 'name': '上机考试', 'description': '比赛、题目、提交和参赛关系',
-     'tables': ('contests', 'problems', 'submissions', 'contest_participants', 'package_contest_grants')},
+     'tables': ('contests', 'problems', 'submissions', 'contest_participants', 'contest_service_packages')},
     {'id': 'training', 'name': '每日训练', 'description': '训练题库、练习进度、签到与投稿奖励',
      'tables': ('training_collections', 'training_questions', 'training_favorites', 'training_sessions',
                 'training_session_cards', 'training_sequential_progress', 'training_daily_activity',

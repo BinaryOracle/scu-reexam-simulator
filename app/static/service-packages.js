@@ -119,7 +119,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
         el('small', rebateText(data.rebate_status === 'unset' ? 'unset' : item.redeemed ? 'redeemed' : 'pending')));
       row.append(identity, price, rate, rebate);
       if (manage) row.append(button('移除', async () => {
-        if (!await confirmAction(`移除「${item.package_name}」后，该记录将不再计入金额与返利汇总。已发放的模块、积分、课程等权益不会自动撤销。`, { title: '移除套餐服务记录？', confirmText: '确认移除', danger: true })) return;
+        if (!await confirmAction(`移除「${item.package_name}」后，该记录将不再计入金额与返利汇总。对应套餐的课程和比赛自动权限将失效；独立手动授权保留，已发放的模块权限和积分保留。`, { title: '移除套餐服务记录？', confirmText: '确认移除', danger: true })) return;
         if (!dialog.open || token !== state.token) return;
         await api(`${base}/${item.id}`, { method: 'DELETE' });
         notify('套餐服务记录已移除。'); await changed();
@@ -253,11 +253,6 @@ function openPackageEditor(item = null) {
   const courseList = el('div', '', 'package-course-list'); courseList.append(el('p', '正在加载课程…', 'package-course-empty')); courseList.setAttribute('role', 'group'); courseList.setAttribute('aria-label', '套餐默认开放课程');
   courseLabel.append(courseHeading, courseList);
   const courseHelp = el('p', '积分课程按配置的开放起止日期授权；私域课程会加入用户课程库。选择当前管理员可管理的已发布课程。', 'package-help');
-  const contestLabel = el('div', '', 'package-benefit-field package-course-field');
-  const contestHeading = el('span', '自动开放的上机比赛（可多选）', 'package-course-label');
-  const contestList = el('div', '', 'package-course-list'); contestList.append(el('p', '正在加载比赛…', 'package-course-empty')); contestList.setAttribute('role', 'group'); contestList.setAttribute('aria-label', '套餐自动开放的上机比赛');
-  contestLabel.append(contestHeading, contestList);
-  const contestHelp = el('p', '登记用户购买本套餐后，会自动获得所选比赛的进入和赛后查看权限；无需再从参赛名单中筛选套餐用户。', 'package-help');
   const resourceList = el('div', '', 'package-feishu-resources');
   function addFeishuResource(resource = {}) {
     const row = el('div', '', 'package-feishu-resource');
@@ -268,7 +263,7 @@ function openPackageEditor(item = null) {
   for (const resource of originalBenefits.feishu_resources || []) addFeishuResource(resource);
   const addResource = button('添加飞书文档或目录', () => addFeishuResource(), 'button package-add-resource');
   const feishuHelp = el('p', '套餐启用时系统仅根据用户填写的飞书手机号发送组织邀请，不执行文档授权，也不检查用户是否接受邀请。支持含国际区号的海外手机号，无需邮箱。请先将资料分享给组织群聊；应用需配置手机号查询权限与通讯录范围。', 'package-help');
-  benefitPanel.append(moduleGrid, giftLabel, courseLabel, courseHelp, contestLabel, contestHelp, resourceList, addResource, feishuHelp);
+  benefitPanel.append(moduleGrid, giftLabel, courseLabel, courseHelp, resourceList, addResource, feishuHelp);
   const markdown = el('textarea'); markdown.value = item?.description || ''; markdown.maxLength = 50000;
   markdown.rows = 10; markdown.placeholder = '## 套餐内容\n\n- 服务内容\n- 适合人群\n- 服务说明';
   markdown.setAttribute('aria-label', '套餐详情 Markdown');
@@ -335,27 +330,11 @@ function openPackageEditor(item = null) {
     }
     courseOptionsLoaded = true;
   }).catch(() => { courseList.replaceChildren(el('p', '课程列表暂时无法加载，请关闭后重新打开套餐编辑。', 'package-course-empty package-benefit-error')); });
-  let contestOptionsLoaded = false;
-  void api('/admin/contests').then(contests => {
-    if (!dialog.open || token !== state.token) return;
-    const selected = new Set(originalBenefits.contest_ids || []);
-    contestList.replaceChildren();
-    if (!contests.length) contestList.append(el('p', '暂无上机比赛可选。', 'package-course-empty'));
-    for (const contest of contests) {
-      const option = el('label', '', `package-course-option${selected.has(contest.id) ? ' is-selected' : ''}`);
-      const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.value = contest.id; checkbox.checked = selected.has(contest.id);
-      checkbox.addEventListener('change', () => option.classList.toggle('is-selected', checkbox.checked));
-      const copy = el('span', '', 'package-course-copy');
-      copy.append(el('strong', contest.title, 'package-course-title'), el('small', '购买本套餐后自动获得参赛权限', 'package-course-meta'));
-      option.append(checkbox, copy); contestList.append(option);
-    }
-    contestOptionsLoaded = true;
-  }).catch(() => { contestList.replaceChildren(el('p', '比赛列表暂时无法加载，请关闭后重新打开套餐编辑。', 'package-course-empty package-benefit-error')); });
   form.addEventListener('submit', event => {
     event.preventDefault(); if (!form.reportValidity()) return;
     void run(async () => {
       await api(item ? `/admin/service-packages/${item.id}` : '/admin/service-packages', {
-        method: item ? 'PATCH' : 'POST', body: JSON.stringify({ name: name.value.trim(), price_yuan: price.value, rebate_percent: rate.value, description: markdown.value, benefits: { modules: Object.entries(moduleInputs).filter(([, checkbox]) => checkbox.checked).map(([key]) => key), gift_points: Number(giftPoints.value || 0), course_ids: courseOptionsLoaded ? [...courseList.querySelectorAll('input:checked')].map(option => Number(option.value)) : (originalBenefits.course_ids || []), contest_ids: contestOptionsLoaded ? [...contestList.querySelectorAll('input:checked')].map(option => Number(option.value)) : (originalBenefits.contest_ids || []), feishu_resources: [...resourceList.children].map(row => ({ name: row.children[0].value.trim(), url: row.children[1].value.trim(), permission: 'view' })) } }),
+        method: item ? 'PATCH' : 'POST', body: JSON.stringify({ name: name.value.trim(), price_yuan: price.value, rebate_percent: rate.value, description: markdown.value, benefits: { modules: Object.entries(moduleInputs).filter(([, checkbox]) => checkbox.checked).map(([key]) => key), gift_points: Number(giftPoints.value || 0), course_ids: courseOptionsLoaded ? [...courseList.querySelectorAll('input:checked')].map(option => Number(option.value)) : (originalBenefits.course_ids || []), feishu_resources: [...resourceList.children].map(row => ({ name: row.children[0].value.trim(), url: row.children[1].value.trim(), permission: 'view' })) } }),
       });
       if (token !== state.token) return;
       if (dialog.open) dialog.close(); notify('套餐已保存。');

@@ -281,6 +281,11 @@ def course_detail(db, course_id, user, *, include_content=True):
             'is_self_enrolled': bool(db.execute('SELECT 1 FROM course_self_enrollments WHERE course_id=? AND user_id=?',
                                                 (course_id, user['id'])).fetchone())})
     if detail['can_manage'] and include_content:
+        detail['package_access_packages'] = [{**dict(row), 'enabled': bool(row['enabled'])}
+            for row in db.execute('''SELECT p.id,p.name,p.enabled FROM service_packages p
+                WHERE EXISTS (SELECT 1 FROM json_each(p.benefits,'$.course_ids') item
+                    WHERE CAST(item.value AS INTEGER)=?)
+                ORDER BY p.enabled DESC,p.name COLLATE NOCASE,p.id''', (course_id,))]
         detail['member_ids'] = [row[0] for row in db.execute(
             'SELECT user_id FROM live_members WHERE course_id=?', (course_id,))]
         if course['access_mode'] == 'public':

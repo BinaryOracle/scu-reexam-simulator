@@ -147,10 +147,12 @@ class Contest(ContestInfo):
     judge_mode: str = Field(default='luogu', pattern='^(docker|luogu)$')
     problems: list[Problem] = Field(min_length=1, max_length=50)
     participant_ids: list[Annotated[StrictInt, Field(ge=1)]] = Field(default_factory=list, max_length=10000)
+    package_ids: list[Annotated[StrictInt, Field(ge=1)]] = Field(default_factory=list, max_length=500)
 class ContestUpdate(ContestInfo):
     judge_mode: str = Field(default='luogu', pattern='^(docker|luogu)$')
     problems: list[Problem] | None = Field(default=None, min_length=1, max_length=50)
     participant_ids: list[Annotated[StrictInt, Field(ge=1)]] | None = Field(default=None, max_length=10000)
+    package_ids: list[Annotated[StrictInt, Field(ge=1)]] | None = Field(default=None, max_length=500)
 class Answer(BaseModel):
     transcript: str = Field(max_length=20000)
 class InterviewTitle(BaseModel):
@@ -611,6 +613,7 @@ def create_contest(payload: Contest, user=Depends(administrator)):
         db.execute('INSERT INTO contests(id,title,starts,ends,judge_mode,show_ranking,ranking_rule) VALUES (?,?,?,?,?,?,?)',
             (iid,payload.title,payload.starts,payload.ends,payload.judge_mode,int(payload.show_ranking),payload.ranking_rule))
         contest_access.set_participants(db, iid, payload.participant_ids)
+        contest_access.set_packages(db, iid, payload.package_ids)
         problem_ids = []
         seen = set()
         for problem in payload.problems:
@@ -676,6 +679,8 @@ def update_contest(cid: int, payload: ContestUpdate, user=Depends(administrator)
             raise HTTPException(400, '不能切换历史比赛的评测模式')
         if payload.participant_ids is not None:
             contest_access.set_participants(db, cid, payload.participant_ids)
+        if payload.package_ids is not None:
+            contest_access.set_packages(db, cid, payload.package_ids)
         existing = list(db.execute('SELECT * FROM problems WHERE contest_id=?', (cid,)))
         ids = [row['id'] for row in existing]
         if payload.problems is not None:

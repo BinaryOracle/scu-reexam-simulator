@@ -24,7 +24,7 @@ import { createCodeDrafts, saveDraftOnShortcut } from "./code-drafts.mjs?v=20261
 import { hasCodeDraft } from "./draft-compat.mjs?v=20261121-cache-compat-v2";
 import { createLayoutStore, mountWorkspaceLayout } from "./workspace-layout.mjs?v=20261121-workspace-v7";
 import { openContestRecords, closeContestRecords } from "./contest-records.js?v=20261122-contest-record-drilldown-v1";
-import { loadContestRoster, resetContestRoster, contestParticipantIds, setupContestRoster } from "./contest-roster.js?v=20261205-package-entitlements-v1";
+import { loadContestRoster, resetContestRoster, contestParticipantIds, contestPackageIds, setupContestRoster } from "./contest-roster.js?v=20261205-contest-package-assignment-v1";
 import { judgePlatform, judgePlatformOptions, judgeProblemUrl, judgeRecordUrl, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
 let contests = [];
@@ -1492,7 +1492,7 @@ export async function createContest() {
   const editing = editingContestId !== null;
   const body = { title: $("contestTitle").value.trim(), starts, ends,
     show_ranking: $("showRanking").checked, ranking_rule: $("rankingRule").value,
-    participant_ids: contestParticipantIds() };
+    participant_ids: contestParticipantIds(), package_ids: contestPackageIds() };
   if (editing) {
     body.judge_mode = editingContestJudgeMode;
     if (editingContestJudgeMode === "luogu") body.problems = selectedContestProblems;

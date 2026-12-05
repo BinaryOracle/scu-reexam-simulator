@@ -5,9 +5,9 @@ from fastapi import HTTPException
 def can_access(db, contest, user):
     return bool(user['is_admin'] or contest['access_mode'] == 'all' or db.execute(
         '''SELECT 1 WHERE EXISTS (SELECT 1 FROM contest_participants WHERE contest_id=? AND user_id=?)
-            OR EXISTS (SELECT 1 FROM package_contest_grants g
-                JOIN service_package_purchases p ON p.benefit_source_id=g.purchase_id AND p.user_id=g.user_id
-                WHERE g.contest_id=? AND g.user_id=? AND p.removed IS NULL)''',
+            OR EXISTS (SELECT 1 FROM contest_service_packages cp
+                JOIN service_package_purchases p ON p.package_id=cp.package_id
+                WHERE cp.contest_id=? AND p.user_id=? AND p.removed IS NULL)''',
         (contest['id'], user['id'], contest['id'], user['id'])).fetchone())
 
 
@@ -29,3 +29,14 @@ def set_participants(db, cid, ids):
     db.execute('DELETE FROM contest_participants WHERE contest_id=?', (cid,))
     db.executemany('INSERT INTO contest_participants(contest_id,user_id) VALUES (?,?)', ((cid, uid) for uid in ids))
     db.execute("UPDATE contests SET access_mode='selected' WHERE id=?", (cid,))
+
+
+def set_packages(db, cid, package_ids):
+    """Replace the package services that automatically grant entry to this contest."""
+    package_ids = set(package_ids)
+    for package_id in package_ids:
+        if not db.execute('SELECT 1 FROM service_packages WHERE id=?', (package_id,)).fetchone():
+            raise HTTPException(422, '参赛套餐包含不存在的套餐，请刷新后重试')
+    db.execute('DELETE FROM contest_service_packages WHERE contest_id=?', (cid,))
+    db.executemany('INSERT INTO contest_service_packages(contest_id,package_id) VALUES (?,?)',
+                   ((cid, package_id) for package_id in package_ids))

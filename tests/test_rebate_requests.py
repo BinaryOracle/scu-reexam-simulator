@@ -185,5 +185,5 @@ def test_schema_upgrade_and_backup_keep_rebate_requests(client, monkeypatch):
     response = restore(client, owner, archive)
     assert response.status_code == 200, response.text
     with connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 56
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 57
         assert db.execute('SELECT contact FROM rebate_requests WHERE id=?', (iid,)).fetchone()[0] == 'my_wechat'

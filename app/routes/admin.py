@@ -442,15 +442,10 @@ def export_users(payload: UserExport, actor=Depends(administrator)):
 @router.get('/contest-participants')
 def eligible_contest_users():
     with connect() as db:
-        return [dict(row) for row in db.execute(
+        from app.services.service_packages import active_package_ids_by_user
+        package_ids = active_package_ids_by_user(db)
+        return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute(
             'SELECT id,username,email,feishu_mobile,wechat_contact,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
-
-
-@router.get('/contests')
-def manageable_contests():
-    """List contest targets that administrators may grant through service packages."""
-    with connect() as db:
-        return [dict(row) for row in db.execute('SELECT id,title,starts,ends FROM contests ORDER BY starts DESC,id DESC')]
 
 
 @router.get('/contests/{cid}/participants')
@@ -462,10 +457,15 @@ def contest_roster(cid: int):
         ids = [row[0] for row in db.execute('SELECT user_id FROM contest_participants WHERE contest_id=? ORDER BY user_id', (cid,))]
         if contest['access_mode'] == 'all':
             ids = [row[0] for row in db.execute('SELECT id FROM users WHERE is_admin=0')]
-        package_ids = [row[0] for row in db.execute('''SELECT DISTINCT g.user_id FROM package_contest_grants g
-            JOIN service_package_purchases p ON p.benefit_source_id=g.purchase_id AND p.user_id=g.user_id
-            WHERE g.contest_id=? AND p.removed IS NULL ORDER BY g.user_id''', (cid,))]
-        return {'participant_ids': ids, 'package_participant_ids': package_ids,
+        package_ids = [row[0] for row in db.execute(
+            'SELECT package_id FROM contest_service_packages WHERE contest_id=? ORDER BY package_id', (cid,))]
+        automatic_ids = [row[0] for row in db.execute('''SELECT DISTINCT p.user_id FROM contest_service_packages cp
+            JOIN service_package_purchases p ON p.package_id=cp.package_id AND p.removed IS NULL
+            WHERE cp.contest_id=? ORDER BY p.user_id''', (cid,))]
+        packages = [dict(row) for row in db.execute('''SELECT id,name,enabled FROM service_packages
+            ORDER BY enabled DESC,name COLLATE NOCASE,id''')]
+        return {'participant_ids': ids, 'package_ids': package_ids,
+                'package_participant_ids': automatic_ids, 'available_packages': packages,
                 'legacy_open': contest['access_mode'] == 'all'}
 
 

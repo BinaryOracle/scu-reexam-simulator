@@ -5570,7 +5570,7 @@ td .badge {
 .contest-roster-heading h3 { margin: 0; color: var(--ink); font-size: 16px; }
 .contest-roster-count { flex: none; padding: 6px 10px; border-radius: 999px; background: #f3ede3; color: #704b3e; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .contest-roster > .field-help { margin: 7px 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.contest-roster-tools { display: grid; grid-template-columns: minmax(190px, 270px) minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
+.contest-roster-tools { display: grid; grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
 .contest-roster-package { min-width: 210px; min-height: 42px; padding: 0 12px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
 .contest-roster-package:focus { border-color: #a35b45; outline: 3px solid rgb(163 91 69 / 14%); }
 .contest-roster-search { min-width: 0; width: 100%; height: 42px; padding: 0 13px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
@@ -5591,6 +5591,22 @@ td .badge {
 .contest-roster-user-copy small { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .contest-roster-user-state { color: #8a5b45; font-size: 11px; font-weight: 650; }
 .contest-roster-list > .muted { grid-column: 1 / -1; margin: 0; padding: 24px 16px; text-align: center; }
+.contest-package-access { margin-top: 16px; padding: 15px 16px; border: 1px solid #e8dfd3; border-radius: 9px; background: #fffdf8; }
+.contest-package-access-heading { margin: 0; color: var(--ink); font-size: 14px; }
+.contest-package-access > .field-help { margin: 5px 0 12px; }
+.contest-package-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.contest-package-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid #e5ded3; border-radius: 8px; background: #fff; cursor: pointer; }
+.contest-package-option.is-selected { border-color: #bd806d; background: #fbf3eb; }
+.contest-package-option input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #9a4d3b; }
+.contest-package-copy { display: grid; gap: 3px; min-width: 0; }
+.contest-package-copy strong { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.contest-package-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.course-package-access-summary { margin-top: 16px; padding: 15px 16px; border: 1px solid #e7ded2; border-radius: 9px; background: #fffdf8; }
+.course-package-access-summary > strong { color: var(--ink); font-size: 14px; }
+.course-package-access-summary > p { margin: 5px 0 12px; }
+.course-package-access-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-package-access-chip { padding: 6px 10px; border: 1px solid #d9e4dc; border-radius: 999px; background: #f2f8f2; color: #426b4d; font-size: 12px; font-weight: 650; }
+.course-package-access-chip.is-disabled { border-color: #e5ddd2; background: #f5f1eb; color: #85796b; }
 .announcement-reminder-setting { display: grid !important; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 3px 10px !important; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: #fffdf8; }
 .announcement-reminder-setting input { grid-row: 1 / span 2; width: 17px; height: 17px; margin: 2px 0 0; accent-color: #9a4d3b; }
 .announcement-reminder-setting > span:first-of-type { color: var(--ink); font-size: 13px; font-weight: 650; }
