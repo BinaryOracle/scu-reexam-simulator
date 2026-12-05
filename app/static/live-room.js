@@ -2,7 +2,7 @@
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,confirmAction,modal,materialList,field} from './live-ui.js?v=2';
 import {elapsed,orderedMembers,recordingText,recordingControl} from './live-model.mjs?v=20261202-classroom-playback-v1';
-import {presenceActivities} from './live-activity.mjs?v=20261205-host-activity-v1';
+import {positionWithinBounds,presenceActivities} from './live-activity.mjs?v=20261205-host-activity-v5';
 import {mountVideo} from './live-video.mjs?v=20261116-frames-v1';
 import {createFullscreenControl} from './live-fullscreen.mjs?v=20261201-fullscreen-control-v1';
 const paths={mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',camera:'M16 8l6-4v16l-6-4M2 5h14v14H2z',screen:'M3 3h18v14H3zM8 22h8m-4-5v5M8 9l4-4 4 4m-4-4v9',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 5-3 7-7 7-3 0-5-2-7-5L3 12a2 2 0 0 1 3-2l2 2z',chat:'M3 3h18v14H9l-6 4V3zM7 7h10M7 11h7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',files:'M4 3h6l2 3h8v15H4zM8 11h8M8 15h6',like:'M7 10l5-8c2 0 3 2 2 5l-1 3h7l-2 12H7V10ZM2 10h5v12H2z',record:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8h8v8H8z',exit:'M9 5H3v14h6m6-14 7 7-7 7m-8-7h15',expand:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'};
@@ -28,7 +28,7 @@ export class Classroom {
     this.body=el('div','','live-room-body');this.media=el('div','','live-room-media');this.stage=el('div','','live-main-stage');this.stageMedia=el('div','','live-stage-media');
     this.stageFallback=el('div','','live-stage-fallback');const mark=icon('screen');mark.classList.add('live-stage-symbol');this.stageTitle=el('h2',this.lesson.title);this.stageCaption=el('p','等待主持人共享屏幕，或开启摄像头。');this.stageRecovery=button('重新连接画面',()=>this.recoverStage(),'button live-stage-recovery');this.stageRecovery.hidden=true;this.stageFallback.setAttribute('role','status');this.stageFallback.append(mark,this.stageTitle,this.stageCaption,this.stageRecovery);
     this.stageName=el('span','','live-stage-name');this.stageName.hidden=true;this.stage.append(this.stageFallback,this.stageMedia,this.stageName);
-    if(this.isHost){this.activityPanel=el('aside','','live-host-activity');this.activityPanel.setAttribute('aria-label','课堂实时动态');const activityHeading=el('div','','live-host-activity-heading');activityHeading.append(el('strong','课堂动态'),el('span','实时','live-host-activity-live'));this.activityList=el('div','','live-host-activity-list');this.activityList.setAttribute('role','log');this.activityList.setAttribute('aria-live','polite');this.activityList.setAttribute('aria-label','学员聊天和互动申请');this.activityPanel.append(activityHeading,this.activityList);this.stage.append(this.activityPanel);}
+    if(this.isHost){this.activityPanel=el('aside','','live-host-activity');this.activityPanel.setAttribute('aria-label','课堂实时动态');const activityHeading=el('div','','live-host-activity-heading');activityHeading.append(el('strong','课堂动态'),el('span','实时','live-host-activity-live'));this.activityPin=button('置顶到桌面',()=>this.openActivityPictureInPicture(),'live-activity-pin');this.activityPin.title='让课堂动态悬浮在其他页面和应用上方';this.activityHeading=activityHeading;this.activityList=el('div','','live-host-activity-list');this.activityList.setAttribute('role','log');this.activityList.setAttribute('aria-live','polite');this.activityList.setAttribute('aria-label','学员聊天和互动申请');this.activityPanel.append(activityHeading,this.activityList);activityHeading.append(this.activityPin);this.bindActivityPanel();if(!window.documentPictureInPicture?.requestWindow){this.activityPin.disabled=true;this.activityPin.title='桌面置顶小窗需要使用最新版 Chrome。';}}
     this.media.append(this.stage);
     this.audioSink=el('div','','live-audio-sink');this.audioSink.hidden=true;this.media.append(this.audioSink);
     this.sidebar=el('aside','','live-room-sidebar');this.sidebar.setAttribute('aria-label','课堂互动');
@@ -48,10 +48,56 @@ export class Classroom {
     const interaction=el('div','','live-control-group');this.share=control('screen','共享屏幕',()=>this.toggleShare());this.raise=control('hand','举手',()=>this.raiseHand());interaction.append(this.share);if(!this.isHost)interaction.append(this.raise);
     const panels=el('div','','live-control-group');this.comment=control('chat','评论',()=>this.panelOpen&&this.tab==='chat'?this.togglePanel(false):this.openPanel('chat'));this.memberControl=control('people','成员',()=>this.openPanel('members'));this.fileControl=control('files','资料',async()=>{this.openPanel('files');await this.refreshMaterials();});this.like=control('like','点赞',async()=>{const result=await api(`/live/lessons/${this.lesson.id}/like`,{method:'POST'});this.like.lastChild.textContent=`点赞 ${result.likes}`;this.like.classList.remove('live-liked');requestAnimationFrame(()=>this.like.classList.add('live-liked'));});panels.append(this.comment,this.memberControl,this.fileControl,this.like);
     const ending=el('div','','live-control-group live-end-controls');if(this.isHost){this.record=control('record','开始录制',()=>this.recording());ending.append(this.record);}ending.append(control('exit','离开',()=>this.leave(),'live-leave'));if(this.isHost)ending.append(button('结束课堂',()=>this.end(),'button live-end-button'));
-    footer.append(devices,interaction,panels,ending);this.shell.append(header,this.banner,this.body,footer);this.openPanel('chat');if(window.matchMedia('(max-width:800px)').matches)this.togglePanel(false);
+    footer.append(devices,interaction,panels,ending);this.shell.append(header,this.banner,this.body,footer);if(this.activityPanel)this.shell.append(this.activityPanel);this.openPanel('chat');if(window.matchMedia('(max-width:800px)').matches)this.togglePanel(false);
     tabs.addEventListener('keydown',event=>{const keys=Object.keys(this.tabs);const current=keys.findIndex(key=>this.tabs[key]===event.target);if(current<0)return;let next;if(event.key==='ArrowRight')next=(current+1)%keys.length;else if(event.key==='ArrowLeft')next=(current+keys.length-1)%keys.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=keys.length-1;else return;event.preventDefault();this.openPanel(keys[next]);this.tabs[keys[next]].focus();});
     this.clockTimer=setInterval(()=>{this.clock.textContent=elapsed((Date.now()-this.created)/1000);},1000);
     this.beforeUnload=event=>{if(!this.closed){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',this.beforeUnload);this.pageHide=()=>this.dispose({leave:false});window.addEventListener('pagehide',this.pageHide);
+  }
+  bindActivityPanel(){
+    this.activityPosition=null;
+    this.activityPointerDown=event=>{
+      if(this.activityPipWindow)return;
+      if(event.button!==0||event.target.closest('button'))return;
+      const shell=this.shell.getBoundingClientRect();const panel=this.activityPanel.getBoundingClientRect();
+      const position=positionWithinBounds(panel.left-shell.left,panel.top-shell.top,panel.width,panel.height,{width:shell.width,height:shell.height});
+      this.activityPosition=position;this.activityPanel.style.left=`${position.left}px`;this.activityPanel.style.top=`${position.top}px`;this.activityPanel.style.right='auto';this.activityPanel.style.bottom='auto';
+      this.activityDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,...position};this.activityHeading.setPointerCapture(event.pointerId);event.preventDefault();
+    };
+    this.activityPointerMove=event=>{
+      if(this.activityPipWindow)return;
+      const drag=this.activityDrag;if(!drag||event.pointerId!==drag.pointerId)return;
+      const shell=this.shell.getBoundingClientRect();const panel=this.activityPanel.getBoundingClientRect();
+      const position=positionWithinBounds(drag.left+event.clientX-drag.x,drag.top+event.clientY-drag.y,panel.width,panel.height,{width:shell.width,height:shell.height});
+      this.activityPosition=position;this.activityPanel.style.left=`${position.left}px`;this.activityPanel.style.top=`${position.top}px`;
+    };
+    this.activityPointerUp=event=>{if(this.activityDrag?.pointerId===event.pointerId)this.activityDrag=null;};
+    this.activityHeading.addEventListener('pointerdown',this.activityPointerDown);this.activityHeading.addEventListener('pointermove',this.activityPointerMove);this.activityHeading.addEventListener('pointerup',this.activityPointerUp);this.activityHeading.addEventListener('pointercancel',this.activityPointerUp);
+    this.activityResizeObserver=new ResizeObserver(()=>{
+      const shell=this.shell.getBoundingClientRect();const panel=this.activityPanel.getBoundingClientRect();
+      const left=this.activityPosition?.left??panel.left-shell.left;const top=this.activityPosition?.top??panel.top-shell.top;
+      const position=positionWithinBounds(left,top,panel.width,panel.height,{width:shell.width,height:shell.height});
+      this.activityPosition=position;this.activityPanel.style.left=`${position.left}px`;this.activityPanel.style.top=`${position.top}px`;this.activityPanel.style.right='auto';this.activityPanel.style.bottom='auto';
+    });this.activityResizeObserver.observe(this.activityPanel);this.activityResizeObserver.observe(this.shell);
+  }
+  async openActivityPictureInPicture(){
+    if(this.activityPipWindow||!window.documentPictureInPicture?.requestWindow)return;
+    let request;
+    try{request=window.documentPictureInPicture.requestWindow({width:360,height:280});}
+    catch(error){notify('无法打开桌面置顶小窗，请使用最新版 Chrome 并从课堂页面点击重试。','error');return;}
+    try{
+      const pipWindow=await request;
+      if(this.closed){pipWindow.close();return;}
+      this.activityPipWindow=pipWindow;this.activityResizeObserver.disconnect();
+      const stylesheet=pipWindow.document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('/static/live.css?v=20261205-host-activity-v3',window.location.href).href;pipWindow.document.head.append(stylesheet);
+      pipWindow.document.documentElement.classList.add('live-activity-pip');pipWindow.document.title='课堂动态 · 知序';pipWindow.document.body.append(this.activityPanel);
+      this.activityPin.hidden=true;
+      pipWindow.addEventListener('pagehide',()=>this.restoreActivityPictureInPicture(pipWindow),{once:true});
+    }catch(error){notify('浏览器没有打开桌面置顶小窗，请允许弹出课堂小窗后重试。','error');}
+  }
+  restoreActivityPictureInPicture(pipWindow=this.activityPipWindow){
+    if(!pipWindow||this.activityPipWindow!==pipWindow)return;
+    this.activityPipWindow=null;this.shell.append(this.activityPanel);this.activityPin.hidden=false;
+    if(!this.closed){this.activityResizeObserver.observe(this.activityPanel);this.activityResizeObserver.observe(this.shell);}
   }
   async connect(){
     const SDK=await loadSDK();if(this.closed)return;this.SDK=SDK;
@@ -334,6 +380,8 @@ export class Classroom {
   async finishExit(){if(this.closed)return;this.dispose({leave:true});await this.onExit();}
   dispose({leave=true}={}){
     if(this.closed)return;this.closed=true;clearTimeout(this.pollTimer);clearInterval(this.clockTimer);cancelAnimationFrame(this.mediaFrame);window.removeEventListener('beforeunload',this.beforeUnload);window.removeEventListener('pagehide',this.pageHide);
+    if(this.activityPipWindow){const pipWindow=this.activityPipWindow;this.restoreActivityPictureInPicture(pipWindow);pipWindow.close();}
+    if(this.activityHeading){this.activityHeading.removeEventListener('pointerdown',this.activityPointerDown);this.activityHeading.removeEventListener('pointermove',this.activityPointerMove);this.activityHeading.removeEventListener('pointerup',this.activityPointerUp);this.activityHeading.removeEventListener('pointercancel',this.activityPointerUp);this.activityResizeObserver?.disconnect();}
     this.fullscreenControl?.dispose();
     this.room?.disconnect(true);for(const timer of this.screenTrackWaiters?.values()||[])clearTimeout(timer);this.screenTrackWaiters?.clear();for(const track of this.mountedTracks.values())track.detach();this.audioNodes.clear();this.stagePlayback?.dispose();
     if(document.fullscreenElement===this.shell)void document.exitFullscreen().catch(()=>{});

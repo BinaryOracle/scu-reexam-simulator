@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { presenceActivities } from '../app/static/live-activity.mjs';
+import { positionWithinBounds, presenceActivities } from '../app/static/live-activity.mjs';
 
 test('host activity feed records new hand and share requests once per request transition', () => {
   const first = presenceActivities(new Map(), [
@@ -26,4 +26,9 @@ test('host activity feed records new hand and share requests once per request tr
     { user_id: 3, username: '学员乙', request_share: true },
   ]);
   assert.deepEqual(repeated.activities.map(({ type }) => type), ['hand', 'share']);
+});
+
+test('floating activity panel position stays inside the classroom viewport while dragging or resizing', () => {
+  assert.deepEqual(positionWithinBounds(280, 170, 220, 150, { width: 500, height: 300 }), { left: 268, top: 138 });
+  assert.deepEqual(positionWithinBounds(-30, -20, 220, 150, { width: 500, height: 300 }), { left: 12, top: 12 });
 });

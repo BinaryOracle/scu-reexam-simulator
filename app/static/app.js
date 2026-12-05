@@ -1,4 +1,4 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-roster-search-toggle-v2";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-host-desktop-activity-v2";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {

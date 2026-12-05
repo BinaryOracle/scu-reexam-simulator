@@ -11,3 +11,13 @@ export function presenceActivities(previous, members) {
   }
   return { activities, next };
 }
+
+/** Keep a floating classroom panel within the visible classroom area. */
+export function positionWithinBounds(left, top, width, height, bounds, margin = 12) {
+  const maxLeft = Math.max(margin, bounds.width - width - margin);
+  const maxTop = Math.max(margin, bounds.height - height - margin);
+  return {
+    left: Math.min(maxLeft, Math.max(margin, left)),
+    top: Math.min(maxTop, Math.max(margin, top)),
+  };
+}

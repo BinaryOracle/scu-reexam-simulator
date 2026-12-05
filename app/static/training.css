@@ -46,9 +46,9 @@
 .contribution-admin-row:nth-child(even){background:#faf7f1}
 .contribution-admin-row strong{overflow-wrap:anywhere}
 .learning-setup .form-error:empty{display:none}
-.learning-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:14px;margin-top:16px}
+.learning-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:14px;margin-top:16px}
 .learning-settings-form .learning-field{min-width:0}
-.learning-settings-form>.button{min-height:43px}
+.learning-settings-form>.button{grid-column:1/-1;justify-self:end;min-height:42px;margin-top:2px;padding:9px 20px}
 .learning-collections-list{max-height:min(360px,55vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 @media(max-width:1000px){.learning-admin-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.learning-admin-filters>input{min-height:43px}.learning-admin-filters>.button{width:100%}}
 @media(max-width:620px){.learning-admin-filters,.learning-settings-form{grid-template-columns:1fr;gap:10px}.learning-admin-filters>.button,.learning-settings-form>.button{width:100%}.contribution-admin{padding:18px}.contribution-policy-form label{max-width:none;width:100%}.contribution-admin-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}.contribution-admin-row span:last-child{grid-column:2}.learning-collections-list{max-height:50vh}}
