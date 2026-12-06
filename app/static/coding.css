@@ -192,9 +192,11 @@
 .coding-record-id { min-width: 42px; font-weight: 650; }
 .coding-record-language { min-width: 52px; color: var(--muted); }
 .coding-record-more { margin-left: auto; color: #8e7869; white-space: nowrap; font-size: 12px; }
-.coding-admin-heading { margin: 0 0 24px; }
-.coding-admin-heading h1 { margin: 0 0 6px; }
-.coding-admin-heading .muted { margin: 0; }
+.coding-admin-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin: 20px 0; }
+.coding-admin-heading-copy { min-width: 0; }
+.coding-admin-heading .eyebrow { display: block; margin: 0 0 5px; color: #a34234; font-size: 10px; letter-spacing: 1.8px; }
+.coding-admin-heading .section-title { font-size: 25px; font-weight: 650; line-height: 1.35; }
+.coding-admin-heading .muted { margin: 5px 0 0; font-size: 12px; }
 .coding-stage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 22px; border-color: #e5d9ca; background: linear-gradient(110deg, #fffdf9, #faf5ed); }
 .coding-stage-toolbar-copy { min-width: 0; }
 .coding-stage-toolbar h2 { margin: 0 0 6px; color: #4e3b2f; font-size: 16px; font-weight: 650; }

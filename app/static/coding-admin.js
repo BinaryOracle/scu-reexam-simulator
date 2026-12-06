@@ -29,9 +29,11 @@ export async function refreshCodingAdmin() {
     const stageResult = await api("/admin/coding/stages");
     if (!valid(turn, user)) return;
     stages = stageResult.items;
-    const header = el("header", "", "page-heading coding-admin-heading");
-    const title = el("div"); title.append(el("span", "CODING PRACTICE", "eyebrow"),
-      el("h1", "算法带刷管理"), el("p", "维护阶段题库，跟进学习进度与用户投稿。", "muted"));
+    const header = el("header", "", "coding-admin-heading");
+    const title = el("div", "", "coding-admin-heading-copy");
+    title.append(el("span", "CODING PRACTICE", "eyebrow"),
+      el("div", "算法带刷管理", "section-title"),
+      el("p", "维护阶段题库，跟进学习进度与用户投稿。", "muted"));
     header.append(title);
     if (tab === "questions") header.append(button("新增公开题", () => editQuestion(), "button primary"));
     const tabs = el("div", "", "coding-mode-tabs");
