@@ -622,6 +622,14 @@ def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
             db.execute(f'UPDATE users SET {assignments} WHERE id=?', (*changes.values(), uid))
         if changes.get('is_active') is False:
             db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
+        from app.services.admin_audit import describe_changed_fields
+        describe_changed_fields(db, payload.model_fields_set, {
+            'points': '积分余额', 'interview_credits': '模拟面试次数', 'is_active': '账号启用状态',
+            'can_interview': '模拟面试权限', 'can_exam': '上机考试权限',
+            'can_practice': '训练权限', 'can_training': '每日训练权限', 'can_coding': '算法带刷权限',
+            'wechat_id': '微信号', 'wechat_contact': '微信联系方式', 'wechat_mobile': '微信手机号',
+            'feishu_mobile': '飞书手机号',
+        }, action='修改用户')
         return public_user(find_user(db, uid), admin_view=True)
 
 

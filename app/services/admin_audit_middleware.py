@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Match
 
 from app.services import admin_audit
+from app.services.admin_audit_actions import action_label
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,11 @@ def operation(route, method, params, query):
                       'DELETE': '删除', 'GET': '查看', 'HEAD': '查看'}.get(method, '管理') + noun
     if path == '/api/live/lessons/{lid}/members/{uid}':
         action = '调整发言与共享权限'
+    if module == 'operation_logs' and path.endswith('/deletion-preview'):
+        category, action = 'read', '查询待删除日志数量'
+    if module == 'operation_logs' and path.endswith('/delete'):
+        category, action = 'sensitive', '删除操作日志'
+    action = action_label(path, method) or action
     return {'module': module, 'category': category, 'action': action,
             'object_ref': ' · '.join(f'{key}={value}' for key, value in params.items()
                                    if str(value).isascii() and str(value).isdigit() and len(str(value)) <= 20),

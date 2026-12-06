@@ -31,7 +31,6 @@ def test_only_root_can_read_list_filters_and_details(client):
     for actor, expected in [(login(client, 'manager'), 403), (login(client, 'alice'), 403), ({}, 401)]:
         for suffix in ('', '/filters', f'/{entry_id}'):
             assert client.get(ENDPOINT + suffix, headers=actor).status_code == expected
-    assert client.delete(f'{ENDPOINT}/{entry_id}', headers=owner).status_code == 405
 
 
 def test_password_export_and_failed_operations_are_logged_without_secret_values(client):
@@ -44,7 +43,7 @@ def test_password_export_and_failed_operations_are_logged_without_secret_values(
     assert response.status_code == 200 and response.json()['password'] == secret
     assert client.post('/api/admin/users', headers=manager, json={'username': 'invalid'}).status_code == 422
     entries = logs(client, owner, actor_id=2)['items']
-    assert any(row['action'] == '查看密码' and row['category'] == 'sensitive' for row in entries)
+    assert any(row['action'] == '查看用户密码' and row['category'] == 'sensitive' for row in entries)
     assert any(row['method'] == 'POST' and row['status_code'] == 201 and row['outcome'] == 'success' for row in entries)
     assert any(row['status_code'] == 422 and row['outcome'] == 'failure' for row in entries)
     detail = client.get(f"{ENDPOINT}/{entries[0]['id']}", headers=owner).json()
@@ -206,8 +205,8 @@ def test_backup_export_is_streamed_and_restore_preserves_current_audit_history(c
     assert response.status_code == 200, response.text
     owner = root(client)
     rows = logs(client, owner, category='sensitive')['items']
-    assert any(row['action'] == '导出数据' and row['outcome'] == 'success' for row in rows)
-    assert any(row['action'] == '恢复备份' and row['outcome'] == 'success' for row in rows)
+    assert any(row['action'] == '导出系统备份' and row['outcome'] == 'success' for row in rows)
+    assert any(row['action'] == '恢复系统备份' and row['outcome'] == 'success' for row in rows)
     with connect() as db:
         assert old_ids <= {row[0] for row in db.execute('SELECT id FROM admin_operation_logs')}
 
@@ -306,3 +305,181 @@ def test_shared_markdown_uploads_are_audited_but_embedded_media_reads_are_not(cl
     client.get('/api/admin/announcements/assets/does-not-exist', headers=manager)
     with connect() as db:
         assert db.execute('SELECT COUNT(*) FROM admin_operation_logs WHERE actor_id=2').fetchone()[0] == before
+
+
+def test_deletion_preview_batch_and_retained_cleanup_record(client):
+    owner = root(client)
+    login(client, 'manager')
+    ids = [row['id'] for row in logs(client, owner)['items']]
+    selection = {'mode': 'selected', 'entry_ids': ids}
+    preview = client.post(ENDPOINT + '/deletion-preview', headers=owner, json=selection)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()['count'] == len(ids)
+    assert client.get(f'{ENDPOINT}/{ids[0]}', headers=owner).status_code == 200
+    response = client.post(ENDPOINT + '/delete', headers=owner, json={**selection,
+        'snapshot_id': preview.json()['snapshot_id'], 'expected_count': len(ids)})
+    assert response.status_code == 200, response.text
+    assert response.json()['deleted_count'] == len(ids)
+    assert client.get(f'{ENDPOINT}/{ids[0]}', headers=owner).status_code == 404
+    cleanup = [row for row in logs(client, owner)['items'] if row['action'] == '批量删除操作日志']
+    assert cleanup and cleanup[0]['category'] == 'sensitive' and cleanup[0]['outcome'] == 'success'
+    assert cleanup[0]['object_ref'] == f'deleted_count={len(ids)}'
+
+
+def test_log_cleanup_is_root_only_and_rejects_unsafe_targets(client):
+    owner = root(client)
+    selection = {'mode': 'selected', 'entry_ids': [1]}
+    for actor, status in [(login(client, 'manager'), 403), (login(client, 'alice'), 403), ({}, 401)]:
+        for suffix in ('/deletion-preview', '/delete'):
+            assert client.post(ENDPOINT + suffix, headers=actor, json={**selection,
+                'snapshot_id': 1, 'expected_count': 1}).status_code == status
+    for bad in ({'mode': 'selected', 'entry_ids': []}, {'mode': 'selected', 'entry_ids': [0]},
+                {'mode': 'selected', 'entry_ids': [1, 1]}, {'mode': 'time'},
+                {'mode': 'time', 'start_date': '2026-12-06', 'end_date': '2026-12-01'},
+                {'mode': 'time', 'start_date': '2026-12-01', 'end_date': '9999-12-31'},
+                {'mode': 'selected', 'entry_ids': [True]},
+                {'mode': 'selected', 'entry_ids': [1], 'start_date': '2026-12-01'},
+                {'mode': 'time', 'start_date': '2026-12-01', 'end_date': '2026-12-02', 'entry_ids': [1]}):
+        assert client.post(ENDPOINT + '/deletion-preview', headers=owner, json=bad).status_code == 422, bad
+    assert client.post(ENDPOINT + '/delete', headers=owner, json=selection).status_code == 422
+
+
+def test_log_cleanup_count_conflict_rolls_back_all_targets(client):
+    owner = root(client)
+    ids = [row['id'] for row in logs(client, owner)['items']]
+    response = client.post(ENDPOINT + '/delete', headers=owner, json={
+        'mode': 'selected', 'entry_ids': ids, 'snapshot_id': max(ids), 'expected_count': len(ids) + 1})
+    assert response.status_code == 409
+    for entry_id in ids:
+        assert client.get(f'{ENDPOINT}/{entry_id}', headers=owner).status_code == 200
+
+
+def test_time_cleanup_uses_inclusive_local_days_and_frozen_snapshot(client):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from app.db import connect
+    from app.services import admin_audit
+    owner = root(client)
+    local = ZoneInfo('Asia/Shanghai')
+    with connect() as db:
+        ids = []
+        for day in (1, 2, 3):
+            ids.append(admin_audit._insert(db, {'id': 1, 'username': 'root', 'is_superadmin': True}, {
+                'module': 'users', 'category': 'mutation', 'action': '测试', 'object_ref': '',
+                'method': 'PATCH', 'route': '/api/admin/users/{uid}'}))
+            db.execute("UPDATE admin_operation_logs SET created=?,outcome='success' WHERE id=?",
+                (datetime(2025, 1, day, tzinfo=local).timestamp(), ids[-1]))
+    selection = {'mode': 'time', 'start_date': '2025-01-01', 'end_date': '2025-01-02'}
+    preview = client.post(ENDPOINT + '/deletion-preview', headers=owner, json=selection).json()
+    assert preview['count'] == 2
+    with connect() as db:
+        late = admin_audit._insert(db, {'id': 1, 'username': 'root', 'is_superadmin': True}, {
+            'module': 'users', 'category': 'mutation', 'action': '稍后新增', 'object_ref': '',
+            'method': 'PATCH', 'route': '/api/admin/users/{uid}'})
+        db.execute('UPDATE admin_operation_logs SET created=? WHERE id=?',
+            (datetime(2025, 1, 1, tzinfo=local).timestamp(), late))
+    response = client.post(ENDPOINT + '/delete', headers=owner, json={**selection,
+        'snapshot_id': preview['snapshot_id'], 'expected_count': 2})
+    assert response.status_code == 200 and response.json()['deleted_count'] == 2
+    with connect() as db:
+        assert not db.execute('SELECT 1 FROM admin_operation_logs WHERE id IN (?,?)', ids[:2]).fetchone()
+        assert db.execute('SELECT 1 FROM admin_operation_logs WHERE id=?', (ids[2],)).fetchone()
+        assert db.execute('SELECT 1 FROM admin_operation_logs WHERE id=?', (late,)).fetchone()
+
+
+def test_single_record_cleanup_and_missing_target(client):
+    owner = root(client)
+    target = logs(client, owner)['items'][0]['id']
+    selection = {'mode': 'selected', 'entry_ids': [target]}
+    preview = client.post(ENDPOINT + '/deletion-preview', headers=owner, json=selection).json()
+    assert preview['count'] == 1
+    deleted = client.post(ENDPOINT + '/delete', headers=owner, json={**selection,
+        'snapshot_id': preview['snapshot_id'], 'expected_count': 1})
+    assert deleted.status_code == 200 and deleted.json()['deleted_count'] == 1
+    assert any(row['action'] == '删除单条操作日志' for row in logs(client, owner)['items'])
+    missing = client.post(ENDPOINT + '/deletion-preview', headers=owner, json=selection).json()
+    assert missing['count'] == 0
+    assert client.post(ENDPOINT + '/delete', headers=owner, json={**selection,
+        'snapshot_id': missing['snapshot_id'], 'expected_count': 1}).status_code == 409
+
+
+@pytest.mark.parametrize('method,path,expected', [
+    ('POST', '/api/admin/voucher-packages', '新增卡密套餐'),
+    ('DELETE', '/api/admin/voucher-packages/{package}', '删除卡密套餐及其卡密'),
+    ('POST', '/api/admin/vouchers', '批量生成积分卡密'),
+    ('GET', '/api/admin/vouchers/export', '导出积分卡密'),
+    ('POST', '/api/admin/service-packages', '新增服务套餐'),
+    ('POST', '/api/admin/users/{uid}/package-purchases', '为用户开通套餐服务'),
+    ('POST', '/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits/retry', '重试套餐权益发放'),
+    ('POST', '/api/courses/sections/{section_id}/lessons', '新增课程小节'),
+    ('PUT', '/api/courses/assets/{asset_id}/markdown', '保存课时 Markdown 正文'),
+    ('PUT', '/api/courses/lessons/{lesson_id}/items', '编排课时内容'),
+    ('POST', '/api/admin/coding/import-luogu', '从洛谷导入算法题'),
+    ('POST', '/api/admin/training/questions/{qid}/review', '审核训练题目'),
+    ('POST', '/api/admin/backups/export', '导出系统备份'),
+    ('GET', '/api/admin/operation-logs/{entry_id}', '查看操作日志详情'),
+])
+def test_audit_actions_describe_business_resources_and_named_commands(method, path, expected):
+    from app.services.admin_audit_actions import action_label
+    assert action_label(path, method) == expected
+
+
+def test_legacy_audit_labels_are_refined_without_rewriting_stored_history(client):
+    from app.db import connect
+    from app.services import admin_audit
+    owner = root(client)
+    with connect() as db:
+        entry_id = admin_audit._insert(db, {'id': 1, 'username': 'root', 'is_superadmin': True}, {
+            'module': 'credits', 'category': 'mutation', 'action': '新增或执行积分与卡密',
+            'object_ref': '', 'method': 'POST', 'route': '/api/admin/voucher-packages'})
+    row = client.get(f'{ENDPOINT}/{entry_id}', headers=owner).json()
+    assert row['action'] == '新增卡密套餐'
+    with connect() as db:
+        assert db.execute('SELECT action FROM admin_operation_logs WHERE id=?', (entry_id,)).fetchone()[0] == '新增或执行积分与卡密'
+
+
+def test_user_update_logs_only_field_labels_never_field_values(client):
+    owner = root(client)
+    response = client.patch('/api/admin/users/3', headers=owner, json={'points': 17, 'can_exam': False})
+    assert response.status_code == 200, response.text
+    changed = next(row for row in logs(client, owner)['items'] if row['route'] == '/api/admin/users/{uid}')
+    assert changed['action'] == '修改用户：积分余额、上机考试权限'
+    assert changed['object_ref'] == 'uid=3'
+
+
+def test_feishu_shared_identity_controls_are_root_only_but_status_follows_settings_grant(client):
+    manager = login(client, 'manager')
+    assert client.get('/api/feishu/oauth/status', headers=manager).status_code == 200
+    assert client.post('/api/feishu/oauth/connect', headers=manager).status_code == 403
+    assert client.delete('/api/feishu/oauth/connection', headers=manager).status_code == 403
+    from app.db import connect
+    with connect() as db:
+        db.execute("DELETE FROM admin_permissions WHERE user_id=(SELECT id FROM users WHERE username='manager') AND permission='system_settings'")
+    assert client.get('/api/feishu/oauth/status', headers=manager).status_code == 403
+
+
+def test_every_audited_management_route_has_a_specific_business_action(client):
+    from app.main import app, API_ROUTERS
+    from fastapi.routing import APIRoute
+    from app.services.admin_audit_middleware import operation
+    from app.services.admin_audit_actions import action_label
+    routes = [route for router in API_ROUTERS for route in router.routes if isinstance(route, APIRoute)]
+    routes += [route for route in app.routes if isinstance(route, APIRoute)]
+    for route in routes:
+        for method in route.methods:
+            if operation(route, method, {}, '') and route.path != '/api/logout':
+                assert action_label(route.path, method), (method, route.path)
+
+
+def test_sensitive_configuration_summaries_keep_field_names_without_values(client):
+    owner = root(client)
+    response = client.patch('/api/admin/credit-settings', headers=owner,
+                            json={'interview_points_cost': 6, 'leaderboard_rewards': [3, 2, 1]})
+    assert response.status_code == 200, response.text
+    row = next(row for row in logs(client, owner)['items'] if row['route'] == '/api/admin/credit-settings')
+    assert row['action'] == '修改积分规则：模拟面试兑换价格、每周排行榜奖励'
+    assert client.patch('/api/admin/administrators/1', headers=owner,
+                        json={'username': 'renamed-root'}).status_code == 200
+    row = next(row for row in logs(client, owner)['items'] if row['route'] == '/api/admin/administrators/{uid}')
+    assert row['action'] == '修改管理员账号：登录名'
+    assert row['actor_username'] == 'root'

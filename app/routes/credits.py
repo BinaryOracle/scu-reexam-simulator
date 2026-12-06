@@ -149,6 +149,15 @@ def update_settings(payload: CreditSettings, user=Depends(require_permission('cr
             current = coding_practice.settings(db)
             coding_practice.set_settings(db, user, changes.get('coding_questions_per_reward', current['questions_per_reward']),
                                           changes.get('coding_contribution_points', current['credits_per_reward']))
+        from app.services.admin_audit import describe_changed_fields
+        describe_changed_fields(db, changes, {
+            'default_points': '新用户初始积分', 'interview_points_cost': '模拟面试兑换价格',
+            'invite_signup_points': '邀请注册奖励', 'training_checkin_points_per_week': '每日训练签到奖励',
+            'coding_checkin_points_per_week': '算法带刷签到奖励', 'leaderboard_rewards': '每周排行榜奖励',
+            'contest_rewards': '上机比赛奖励', 'training_questions_per_reward': '训练投稿奖励门槛',
+            'training_contribution_points': '训练投稿奖励积分', 'coding_questions_per_reward': '算法投稿奖励门槛',
+            'coding_contribution_points': '算法投稿奖励积分',
+        }, action='修改积分规则')
     return get_settings(user)
 
 

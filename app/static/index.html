@@ -36,8 +36,8 @@
       }
     </script>
     <link rel="stylesheet" href="/static/question-markdown.css?v=20261121-v1" />
-    <link rel="stylesheet" href="/static/administrator-management.css?v=20261206-admin-access-v1" />
-    <link rel="stylesheet" href="/static/admin-operation-logs.css?v=20261206-admin-audit-v1" />
+    <link rel="stylesheet" href="/static/administrator-management.css?v=20261206-admin-delete-button-v2" />
+    <link rel="stylesheet" href="/static/admin-operation-logs.css?v=20261206-admin-audit-delete-v1" />
     <link rel="stylesheet" href="/static/typography.css?v=20261205-compact-v1" />
     <link rel="stylesheet" href="/static/compact-layout.css?v=20261206-density-v4" />
   </head>
@@ -498,7 +498,7 @@
               </div>
               <div class="feishu-admin-actions"><p id="feishuSettingsStatus" role="status" aria-live="polite" hidden></p><button id="clearFeishuAppSecret" type="button" class="button secondary danger">清除已保存 Secret</button><button type="submit" class="button primary">保存飞书凭证</button></div>
             </form>
-            <section class="panel feishu-admin-settings" aria-labelledby="feishuOAuthTitle">
+            <section class="panel feishu-admin-settings" aria-labelledby="feishuOAuthTitle" hidden>
               <div><span class="eyebrow">ADMIN IDENTITY</span><h2 id="feishuOAuthTitle">飞书管理员身份授权</h2><p class="muted">群聊成员由此管理员账号添加，避免机器人身份与新组织成员之间的可见性限制。授权令牌仅保存在服务端并自动续期。</p></div>
               <p class="field-hint">先在飞书开放平台为应用开通「添加、移除群成员 im:chat.members:write_only」并发布版本，再用可在客户端手动添加目标用户的管理员账号完成授权。</p>
               <div class="feishu-admin-actions"><p id="feishuOAuthStatus" role="status" aria-live="polite">正在读取授权状态…</p><button id="disconnectFeishuOAuth" type="button" class="button secondary danger" hidden>断开账号</button><button id="connectFeishuOAuth" type="button" class="button primary">连接飞书账号</button></div>
@@ -995,6 +995,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261206-admin-audit-v1"></script>
+    <script type="module" src="/static/app.js?v=20261206-admin-audit-delete-v1"></script>
   </body>
 </html>

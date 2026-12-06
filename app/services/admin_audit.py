@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from app.config import load_config
 from app.db import connect
 from app.services.admin_access import MODULES
+from app.services.admin_audit_actions import refine_legacy_label
 
 
 REQUEST_META = ContextVar('admin_audit_request_meta', default=None)
@@ -94,10 +95,20 @@ def record_login(db, user_id):
 
 def _view(row):
     value = dict(row)
+    value['action'] = refine_legacy_label(value['action'], value['route'], value['method'])
     value.update(module_label=MODULE_LABELS.get(value['module'], '后台管理'),
                  category_label=CATEGORY_LABELS.get(value['category'], value['category']),
                  outcome_label=OUTCOME_LABELS[value['outcome']])
     return value
+
+
+def describe_changed_fields(db, fields, labels, *, action):
+    """Retain only approved field labels in the same transaction as the business change."""
+    entry_id = (REQUEST_META.get() or {}).get('entry_id')
+    descriptions = [label for field, label in labels.items() if field in fields]
+    if entry_id and descriptions:
+        db.execute('UPDATE admin_operation_logs SET action=? WHERE id=?',
+                   (action + '：' + '、'.join(descriptions), entry_id))
 
 
 def timezone():
@@ -152,3 +163,46 @@ def filters(db):
 def entry(db, entry_id):
     row = db.execute('SELECT * FROM admin_operation_logs WHERE id=?', (entry_id,)).fetchone()
     return _view(row) if row else None
+
+
+def _deletion_where(db, selection):
+    current = (REQUEST_META.get() or {}).get('entry_id', 0)
+    cutoff = selection.snapshot_id
+    if cutoff is None:
+        cutoff = current - 1 if current else db.execute('SELECT COALESCE(MAX(id),0) FROM admin_operation_logs').fetchone()[0]
+    clauses, values = ['id<=?', 'id!=?'], [cutoff, current]
+    if selection.mode == 'selected':
+        clauses.append('id IN (' + ','.join('?' for _ in selection.entry_ids) + ')')
+        values.extend(selection.entry_ids)
+    else:
+        clauses.extend(['created>=?', 'created<?'])
+        values.extend([
+            datetime.combine(selection.start_date, day_time.min, tzinfo=timezone()).timestamp(),
+            datetime.combine(selection.end_date + timedelta(days=1), day_time.min, tzinfo=timezone()).timestamp(),
+        ])
+    return ' AND '.join(clauses), values, cutoff
+
+
+def deletion_preview(db, selection):
+    """Count a fixed record range without deleting; newly appended records are excluded."""
+    where, values, cutoff = _deletion_where(db, selection)
+    count = db.execute('SELECT COUNT(*) FROM admin_operation_logs WHERE ' + where, values).fetchone()[0]
+    return {'count': count, 'snapshot_id': cutoff, 'timezone': str(timezone())}
+
+
+def delete_entries(db, selection):
+    """Delete atomically after count confirmation, retaining this cleanup operation's record."""
+    from fastapi import HTTPException
+    where, values, _ = _deletion_where(db, selection)
+    count = db.execute('SELECT COUNT(*) FROM admin_operation_logs WHERE ' + where, values).fetchone()[0]
+    if count != selection.expected_count:
+        raise HTTPException(409, '待删除记录已变化，请重新查询并确认后再删除。')
+    db.execute('DELETE FROM admin_operation_logs WHERE ' + where, values)
+    reference = f'deleted_count={count}'
+    if selection.mode == 'time':
+        reference += f' · start_date={selection.start_date} · end_date={selection.end_date}'
+    action = ('按时间范围删除操作日志' if selection.mode == 'time' else
+              '删除单条操作日志' if len(selection.entry_ids) == 1 else '批量删除操作日志')
+    db.execute('UPDATE admin_operation_logs SET action=?,object_ref=? WHERE id=?',
+               (action, reference, (REQUEST_META.get() or {}).get('entry_id', 0)))
+    return {'deleted_count': count}

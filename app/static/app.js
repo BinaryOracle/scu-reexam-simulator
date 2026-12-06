@@ -1,5 +1,5 @@
 import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-audit-v1';
-import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-v1';
+import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-delete-v1';
 import {setupAdministratorManagement,refreshAdministrators,clearAdministrators} from './administrator-management.js?v=20261206-admin-access-v1';
 import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-admin-access-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";

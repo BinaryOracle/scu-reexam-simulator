@@ -55,3 +55,16 @@
 - Node: 30 passed across audit UI, administrator forms, editor flows, backup UI and password accessibility.
 - Browser: root list, pagination, detail dialog, desktop 1440px, mobile 390px (no document overflow), ordinary administrator navigation and direct-route rejection. QA browser and port 8023 stopped; temporary data removed.
 - Existing baseline: `tests/admin_mobile_accounts.test.mjs` has two failures (role label and “最近更新” text assertions); the same failures reproduce using only committed files before this change.
+
+## 用户追加：日志删除
+
+- [x] 增加仅 root 可用的待删数量预览与原子删除接口，支持单条、批量和完整时间范围。
+- [x] 确认数量变化时拒绝删除，固定记录上界排除确认后的新日志，保留本次清理记录。
+- [x] 增加当前页选择、删除数量提示与站内确认，支持空尾页回退及移动端内部滚动。
+- [ ] 完成后端、前端、浏览器验收并同步 Git 与远端服务。
+
+## 用户追加：具体操作名称
+
+- [x] 按管理接口资源、命令细化名称，读取时兼容历史通用名称；补记用户、管理员、积分规则和课程信息编辑的字段名称。
+- [x] 验证飞书身份连接与断开仅限 root，身份授权卡片初始隐藏后仅向 root 显示。
+- [ ] 验证全部已审计管理接口均有具体名称并部署。

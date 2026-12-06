@@ -147,6 +147,11 @@ def update_administrator(uid: int, payload: AdministratorUpdate):
                 db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
         except sqlite3.IntegrityError as error:
             raise HTTPException(409, '用户名或邮箱已存在，请使用其他用户名或邮箱') from error
+        from app.services.admin_audit import describe_changed_fields
+        describe_changed_fields(db, payload.model_fields_set, {
+            'username': '登录名', 'email': '邮箱', 'is_active': '账号启用状态',
+            'admin_permissions': '后台模块访问权限',
+        }, action='修改管理员账号')
         return account_view(db, find_administrator(db, uid))
 
 

@@ -392,6 +392,13 @@ def update_course(course_id: int, payload: CourseWrite, user=Depends(require_per
         _save_course(db, payload, user, course_id)
         if payload.publication_status == 'published':
             courses.validate_publish_ready(db, course_id)
+        from app.services.admin_audit import describe_changed_fields
+        describe_changed_fields(db, payload.model_fields_set, {
+            'title': '课程名称', 'description': '课程介绍', 'publication_status': '发布状态',
+            'access_mode': '访问范围', 'member_ids': '学员名单', 'cover_kind': '封面样式',
+            'cover_value': '封面预设', 'host_id': '授课老师', 'points_price': '积分价格',
+            'points_access_start_date': '兑换开放日期', 'points_access_end_date': '兑换截止日期',
+        }, action='修改课程信息')
         result = courses.course_detail(db, course_id, user)
     if before and before['cover_asset_id'] and payload.cover_kind is not None:
         try:
