@@ -9,7 +9,6 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 
-MODULES = {'training': 'can_training', 'coding': 'can_coding', 'interview': 'can_interview', 'exam': 'can_exam'}
 _logger = logging.getLogger(__name__)
 _stop = threading.Event()
 _thread = None
@@ -122,6 +121,22 @@ def initialize(db):
     db.execute('''CREATE TABLE IF NOT EXISTS package_gift_reversals(
         purchase_id INTEGER PRIMARY KEY REFERENCES service_package_purchases(id) ON DELETE CASCADE,
         points_removed INTEGER NOT NULL CHECK(points_removed>=0), created REAL NOT NULL)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS package_module_grants(
+        purchase_id INTEGER NOT NULL REFERENCES service_package_purchases(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        module TEXT NOT NULL CHECK(module IN ('training','coding','interview','exam')),
+        PRIMARY KEY(purchase_id,module))''')
+    db.execute('CREATE INDEX IF NOT EXISTS package_modules_user ON package_module_grants(user_id,module)')
+    db.execute('''CREATE TABLE IF NOT EXISTS package_benefit_removals(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        purchase_id INTEGER NOT NULL REFERENCES service_package_purchases(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('chat','organization')),
+        target TEXT NOT NULL, payload TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('pending','processing','granted','failed','skipped')),
+        attempts INTEGER NOT NULL DEFAULT 0, lease_until REAL NOT NULL DEFAULT 0,
+        error TEXT NOT NULL DEFAULT '', updated REAL NOT NULL,
+        UNIQUE(purchase_id,kind,target))''')
     db.execute('''CREATE TABLE IF NOT EXISTS package_course_grants(
         purchase_id INTEGER NOT NULL,
         course_id INTEGER NOT NULL REFERENCES live_courses(id) ON DELETE CASCADE,
@@ -176,13 +191,11 @@ def validate_courses(db, benefits, actor):
 
 
 def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
-    """Apply each user's package benefits once; a removed registration cannot earn again."""
-    previous = db.execute('''SELECT id,benefit_source_id,benefits_snapshot FROM service_package_purchases
-        WHERE user_id=? AND package_id=? AND id<>? ORDER BY id LIMIT 1''', (uid, pid, purchase_id)).fetchone()
-    if previous:
-        db.execute('UPDATE service_package_purchases SET benefits_snapshot=?,benefit_source_id=? WHERE id=?',
-                   (previous['benefits_snapshot'], previous['benefit_source_id'], purchase_id))
-        return
+    """Record benefits against this purchase so removal and later repurchases stay independent."""
+    previous = db.execute('''SELECT benefits_snapshot FROM service_package_purchases
+        WHERE user_id=? AND package_id=? AND id<>? ORDER BY id DESC LIMIT 1''', (uid, pid, purchase_id)).fetchone()
+    if recipient is None and previous:
+        recipient = json.loads(previous['benefits_snapshot'] or '{}').get('feishu_recipient')
     validate_courses(db, benefits, actor)
     if (benefits['feishu_resources'] or benefits['feishu_chat_ids']) and recipient is None:
         raise HTTPException(422, '该套餐需要发送飞书组织邀请，请填写用户的飞书手机号')
@@ -195,12 +208,9 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
             VALUES (?,?,?,?,?,?)''', (purchase_id, kind, str(target), json.dumps(payload, ensure_ascii=False), status, time.time()))
 
     if benefits['modules']:
-        # Materialize old combined grants before updating the independent switches.
-        db.execute('''UPDATE users SET can_training=1,can_coding=1
-            WHERE id=? AND can_practice=1 AND can_training=0 AND can_coding=0''', (uid,))
         for module in benefits['modules']:
-            db.execute(f'UPDATE users SET {MODULES[module]}=1 WHERE id=?', (uid,))
-        db.execute('UPDATE users SET can_practice=(can_training AND can_coding) WHERE id=?', (uid,))
+            db.execute('INSERT INTO package_module_grants(purchase_id,user_id,module) VALUES (?,?,?)',
+                       (purchase_id, uid, module))
         record('modules', 'access', benefits['modules'])
     if benefits['gift_points']:
         from app.services.points import adjust
@@ -239,6 +249,106 @@ def revoke_gift_points(db, uid, purchase_id):
                (purchase_id, removed, time.time()))
 
 
+def queue_removals(db, uid, purchase_id, source_id):
+    """Queue external removals only when no active package still needs the same access."""
+    purchase = db.execute('''SELECT id,package_id,benefits_snapshot FROM service_package_purchases
+        WHERE id=? AND user_id=?''', (purchase_id, uid)).fetchone()
+    if not purchase:
+        return
+    benefits = json.loads(purchase['benefits_snapshot'] or '{}')
+    grants = db.execute("""SELECT payload FROM package_benefit_grants
+        WHERE purchase_id=? AND kind='feishu'""", (source_id,)).fetchall()
+    chat_grants = {item['chat_id']: item for row in grants
+                   if (item := json.loads(row['payload'])).get('chat_id')}
+    now = time.time()
+    for chat_id, grant in chat_grants.items():
+        if db.execute('''SELECT 1 FROM service_package_purchases p
+            WHERE p.user_id=? AND p.id<>? AND p.removed IS NULL
+            AND EXISTS (SELECT 1 FROM json_each(p.benefits_snapshot,'$.feishu_chat_ids') j WHERE j.value=?) LIMIT 1''',
+            (uid, purchase_id, chat_id)).fetchone():
+            continue
+        user_id = grant.get('invited_user_id')
+        if user_id:
+            db.execute('''INSERT OR IGNORE INTO package_benefit_removals
+                (purchase_id,user_id,kind,target,payload,status,updated)
+                VALUES (?,?,'chat',?,?,'pending',?)''',
+                (purchase_id, uid, chat_id, json.dumps({'user_id': user_id}), now))
+    if benefits.get('feishu_chat_ids') or benefits.get('feishu_resources'):
+        still_needs_org = db.execute('''SELECT 1 FROM service_package_purchases p
+            WHERE p.user_id=? AND p.id<>? AND p.removed IS NULL AND (
+                json_array_length(p.benefits_snapshot,'$.feishu_chat_ids')>0 OR
+                json_array_length(p.benefits_snapshot,'$.feishu_resources')>0) LIMIT 1''', (uid, purchase_id)).fetchone()
+        if not still_needs_org:
+            user_id = next((grant.get('invited_user_id') for grant in chat_grants.values()
+                            if grant.get('invited_user_id')), None)
+            if user_id:
+                db.execute('''INSERT OR IGNORE INTO package_benefit_removals
+                    (purchase_id,user_id,kind,target,payload,status,updated)
+                    VALUES (?,?,'organization',?,?, 'pending',?)''',
+                    (purchase_id, uid, user_id, json.dumps({'user_id': user_id}), now))
+
+
+def process_pending_removals(limit=100):
+    """Retry queued Feishu group and organization removals with durable leases."""
+    from app.db import connect
+    from app.services import feishu_permissions
+    now = time.time()
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        removed = db.execute('''SELECT p.id,p.user_id,p.benefit_source_id FROM service_package_purchases p
+            WHERE p.removed IS NOT NULL AND p.benefits_snapshot IS NOT NULL
+            AND (json_array_length(p.benefits_snapshot,'$.feishu_chat_ids')>0 OR
+                 json_array_length(p.benefits_snapshot,'$.feishu_resources')>0)
+            AND NOT EXISTS (SELECT 1 FROM service_package_purchases active
+                WHERE active.user_id=p.user_id AND active.benefit_source_id=p.benefit_source_id
+                AND active.removed IS NULL)
+            ORDER BY p.removed DESC LIMIT ?''', (limit,)).fetchall()
+        for purchase in removed:
+            queue_removals(db, purchase['user_id'], purchase['id'], purchase['benefit_source_id'] or purchase['id'])
+        jobs = db.execute("""SELECT id,user_id,kind,target,payload FROM package_benefit_removals
+            WHERE status IN ('pending','failed') OR (status='processing' AND lease_until<=?)
+            ORDER BY id LIMIT ?""", (now, limit)).fetchall()
+        for job in jobs:
+            db.execute("""UPDATE package_benefit_removals SET status='processing',attempts=attempts+1,
+                lease_until=?,updated=? WHERE id=?""", (now+300, now, job['id']))
+    for job in jobs:
+        payload = json.loads(job['payload'])
+        with connect() as db:
+            if job['kind'] == 'chat':
+                still_required = db.execute('''SELECT 1 FROM service_package_purchases p
+                    WHERE p.user_id=? AND p.removed IS NULL
+                    AND EXISTS (SELECT 1 FROM json_each(p.benefits_snapshot,'$.feishu_chat_ids') j WHERE j.value=?) LIMIT 1''',
+                    (job['user_id'], job['target'])).fetchone()
+            else:
+                still_required = db.execute('''SELECT 1 FROM service_package_purchases p
+                    WHERE p.user_id=? AND p.removed IS NULL
+                    AND (json_array_length(p.benefits_snapshot,'$.feishu_chat_ids')>0 OR
+                         json_array_length(p.benefits_snapshot,'$.feishu_resources')>0) LIMIT 1''',
+                    (job['user_id'],)).fetchone()
+            if still_required:
+                db.execute('''UPDATE package_benefit_removals SET status='skipped',error='仍有有效套餐依赖此飞书访问，已保留用户成员身份',
+                    lease_until=0,updated=? WHERE id=? AND status='processing' ''', (time.time(), job['id']))
+                continue
+        try:
+            if job['kind'] == 'chat':
+                feishu_permissions.remove_chat_member(job['target'], payload['user_id'])
+            else:
+                feishu_permissions.remove_tenant_user(payload['user_id'])
+        except feishu_permissions.TransientGrantError as failure:
+            status, error = 'pending', str(failure)
+        except feishu_permissions.GrantError as failure:
+            status, error = 'failed', str(failure)
+        except Exception as failure:
+            status, error = 'failed', '飞书移除处理异常，请检查服务端配置后重试'
+            _logger.warning('Feishu package removal %s failed (%s)', job['id'], type(failure).__name__)
+        else:
+            status, error = 'granted', ''
+        with connect() as db:
+            db.execute('''UPDATE package_benefit_removals SET status=?,error=?,lease_until=0,updated=?
+                WHERE id=? AND status='processing' ''', (status, error, time.time(), job['id']))
+    return len(jobs)
+
+
 def details(db, uid, purchase_id):
     row = db.execute('SELECT * FROM service_package_purchases WHERE id=? AND user_id=?', (purchase_id, uid)).fetchone()
     if not row:
@@ -249,8 +359,11 @@ def details(db, uid, purchase_id):
     package = db.execute('SELECT benefits,enabled FROM service_packages WHERE id=?', (row['package_id'],)).fetchone()
     configured = json.loads(package['benefits']).get('feishu_chat_ids', []) if package else []
     recorded = {grant['payload'].get('chat_id') for grant in grants if grant['kind'] == 'feishu'}
+    removals = [{**dict(job), 'payload': json.loads(job['payload'])} for job in db.execute('''SELECT
+        id,kind,target,payload,status,attempts,error,updated FROM package_benefit_removals
+        WHERE purchase_id=? ORDER BY id''', (row['id'],))]
     return {'benefits': json.loads(row['benefits_snapshot']), 'source_purchase_id': row['benefit_source_id'],
-            'grants': grants, 'feishu': {
+            'grants': grants, 'removals': removals, 'feishu': {
                 'configured_chat_ids': configured,
                 'missing_chat_ids': [chat for chat in configured if chat not in recorded],
                 'configuration_required': not configured and any(
@@ -454,6 +567,7 @@ def _run():
     while not _stop.is_set():
         try:
             process_pending_invitations()
+            process_pending_removals()
         except Exception as error:
             _logger.warning('Feishu chat invitations could not be checked (%s)', type(error).__name__)
         _stop.wait(60)

@@ -24,10 +24,13 @@ def issue_session(db, user_id):
 
 def public_user(row, *, admin_view=False, db=None):
     """Return only safe account fields with JSON boolean account state."""
+    package_modules = ({item['module'] for item in db.execute('''SELECT DISTINCT g.module
+            FROM package_module_grants g JOIN service_package_purchases p ON p.benefit_source_id=g.purchase_id
+            WHERE g.user_id=? AND p.removed IS NULL''', (row['id'],))} if db is not None else set())
     # Rows written by pre-v29 clients may still carry only the combined grant.
     legacy_grant = bool(row['can_practice'] and not row['can_training'] and not row['can_coding'])
-    training = bool(row['is_admin'] or row['can_training'] or legacy_grant)
-    coding = bool(row['is_admin'] or row['can_coding'] or legacy_grant)
+    training = bool(row['is_admin'] or row['can_training'] or legacy_grant or 'training' in package_modules)
+    coding = bool(row['is_admin'] or row['can_coding'] or legacy_grant or 'coding' in package_modules)
     from app.services.admin_access import effective_permissions
     if not row['is_admin']:
         permissions = []
@@ -41,8 +44,8 @@ def public_user(row, *, admin_view=False, db=None):
             'can_training': training,
             'can_coding': coding,
             'can_practice': bool(training and coding),
-            'can_interview': bool(row['is_admin'] or row['can_interview']),
-            'can_exam': bool(row['is_admin'] or row['can_exam']),
+            'can_interview': bool(row['is_admin'] or row['can_interview'] or 'interview' in package_modules),
+            'can_exam': bool(row['is_admin'] or row['can_exam'] or 'exam' in package_modules),
             'interview_credits': (ADMIN_CREDITS if admin_view else None) if row['is_admin'] else row['interview_credits'],
             'points': row['points'],
             **{key: bool(row[key]) for key in FLAGS}}

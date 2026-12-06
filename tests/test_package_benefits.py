@@ -66,7 +66,7 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     assert client.get('/api/me', headers=bob).json()['points'] == 0
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 404
     assert client.post(path, headers=manager, json={'package_id': package['id']}).status_code == 201
-    assert client.get('/api/me', headers=bob).json()['points'] == 0
+    assert client.get('/api/me', headers=bob).json()['points'] == 999
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 200
 
 
@@ -94,11 +94,158 @@ def test_removing_package_claws_back_points_without_overdraft_or_duplicate_debit
 
     assert client.delete(f'{path}/{purchase_id}', headers=manager).status_code == 404
     assert client.post(path, headers=manager, json={'package_id': package['id']}).status_code == 201
-    assert client.get('/api/me', headers=bob).json()['points'] == 0
+    assert client.get('/api/me', headers=bob).json()['points'] == 10
     with connect() as db:
         assert db.execute("""SELECT COUNT(*) FROM points_ledger
             WHERE user_id=? AND kind='package_gift_reversal' AND reference=?""",
             (uid, str(purchase_id))).fetchone()[0] == 1
+
+
+def test_package_module_permissions_are_source_scoped_and_reversible(client):
+    from app.db import connect
+    manager, _, bob, uid = setup_accounts(client)
+    with connect() as db:
+        db.execute('UPDATE users SET can_training=0,can_coding=0,can_practice=0,can_interview=0,can_exam=0 WHERE id=?', (uid,))
+    first = create_package(client, manager, benefits={'modules': ['training', 'coding']})
+    second = create_package(client, manager, benefits={'modules': ['coding']})
+    path = f'/api/admin/users/{uid}/package-purchases'
+    purchase1 = client.post(path, headers=manager, json={'package_id': first['id']}).json()['items'][0]['id']
+    assert client.get('/api/me', headers=bob).json()['can_training'] is True
+    assert client.get('/api/me', headers=bob).json()['can_coding'] is True
+
+    purchase2 = client.post(path, headers=manager, json={'package_id': second['id']}).json()['items'][0]['id']
+    assert client.delete(f'{path}/{purchase1}', headers=manager).status_code == 204
+    me = client.get('/api/me', headers=bob).json()
+    assert me['can_training'] is False
+    assert me['can_coding'] is True
+
+    assert client.delete(f'{path}/{purchase2}', headers=manager).status_code == 204
+    me = client.get('/api/me', headers=bob).json()
+    assert me['can_training'] is False
+    assert me['can_coding'] is False
+
+
+def test_rebuying_removed_package_regrants_its_gift_and_module_permissions(client):
+    from app.db import connect
+    manager, _, bob, uid = setup_accounts(client)
+    with connect() as db:
+        db.execute('UPDATE users SET can_training=0,can_coding=0,can_practice=0,can_interview=0,can_exam=0 WHERE id=?', (uid,))
+    package = create_package(client, manager, benefits={'gift_points': 5, 'modules': ['interview']})
+    path = f'/api/admin/users/{uid}/package-purchases'
+    first = client.post(path, headers=manager, json={'package_id': package['id']}).json()['items'][0]['id']
+    assert client.get('/api/me', headers=bob).json()['points'] == 5
+    assert client.delete(f'{path}/{first}', headers=manager).status_code == 204
+    assert client.get('/api/me', headers=bob).json()['can_interview'] is False
+
+    assert client.post(path, headers=manager, json={'package_id': package['id']}).status_code == 201
+    me = client.get('/api/me', headers=bob).json()
+    assert me['points'] == 5
+    assert me['can_interview'] is True
+
+
+def test_package_removal_preserves_independently_enabled_user_permission(client):
+    from app.db import connect
+    manager, _, bob, uid = setup_accounts(client)
+    with connect() as db:
+        db.execute('UPDATE users SET can_training=0,can_coding=0,can_practice=0,can_interview=1,can_exam=0 WHERE id=?', (uid,))
+    package = create_package(client, manager, benefits={'modules': ['interview']})
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={'package_id': package['id']}).json()['items'][0]['id']
+    assert client.delete(f'{base}/{purchase}', headers=manager).status_code == 204
+    assert client.get('/api/me', headers=bob).json()['can_interview'] is True
+
+
+def test_package_removal_queues_feishu_chat_and_organization_cleanup(client, monkeypatch):
+    from app.services import feishu_permissions, package_benefits
+    from app.db import connect
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    monkeypatch.setattr(feishu_permissions, 'invite_user', lambda recipient: {
+        'status': 'already_member', 'user_id': 'ou_student',
+    })
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
+    monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: None)
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: True)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    assert client.delete(f'{base}/{purchase}', headers=manager).status_code == 204
+
+    with connect() as db:
+        jobs = db.execute('SELECT kind,target,payload,status FROM package_benefit_removals ORDER BY id').fetchall()
+        assert {(row['kind'], row['target'], row['status']) for row in jobs} == {
+            ('chat', 'oc_classroom', 'pending'), ('organization', 'ou_student', 'pending')}
+    assert client.get(base, headers=manager).json()['removals'][0]['status'] == 'pending'
+
+    removed_chats, removed_users = [], []
+    monkeypatch.setattr(feishu_permissions, 'remove_chat_member', lambda chat, user: removed_chats.append((chat, user)))
+    monkeypatch.setattr(feishu_permissions, 'remove_tenant_user', lambda user: removed_users.append(user))
+    assert package_benefits.process_pending_removals() == 2
+    assert removed_chats == [('oc_classroom', 'ou_student')]
+    assert removed_users == ['ou_student']
+
+
+def test_removing_one_package_keeps_shared_feishu_access_until_last_package(client, monkeypatch):
+    from app.db import connect
+    manager, _, _, uid = setup_accounts(client)
+    first = create_package(client, manager, name='群聊套餐 A', benefits={'feishu_chat_ids': ['oc_classroom']})
+    second = create_package(client, manager, name='群聊套餐 B', benefits={'feishu_chat_ids': ['oc_classroom']})
+    base = f'/api/admin/users/{uid}/package-purchases'
+    first_id = client.post(base, headers=manager, json={'package_id': first['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'}}).json()['items'][0]['id']
+    second_id = client.post(base, headers=manager, json={'package_id': second['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'}}).json()['items'][0]['id']
+    with connect() as db:
+        db.execute("UPDATE package_benefit_grants SET payload=json_set(payload,'$.invited_user_id','ou_student') WHERE kind='feishu'")
+    assert client.delete(f'{base}/{first_id}', headers=manager).status_code == 204
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM package_benefit_removals').fetchone()[0] == 0
+    assert client.delete(f'{base}/{second_id}', headers=manager).status_code == 204
+    with connect() as db:
+        jobs = db.execute('SELECT kind FROM package_benefit_removals ORDER BY kind').fetchall()
+        assert [row['kind'] for row in jobs] == ['chat', 'organization']
+
+
+def test_pending_feishu_removal_is_cancelled_if_a_new_package_needs_access(client, monkeypatch):
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    first = create_package(client, manager, name='旧套餐', benefits={'feishu_chat_ids': ['oc_classroom']})
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={'package_id': first['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'}}).json()['items'][0]['id']
+    with connect() as db:
+        db.execute("UPDATE package_benefit_grants SET payload=json_set(payload,'$.invited_user_id','ou_student') WHERE kind='feishu'")
+    assert client.delete(f'{base}/{purchase}', headers=manager).status_code == 204
+    second = create_package(client, manager, name='新套餐', benefits={'feishu_chat_ids': ['oc_classroom']})
+    assert client.post(base, headers=manager, json={'package_id': second['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'}}).status_code == 201
+    removed = []
+    monkeypatch.setattr(feishu_permissions, 'remove_chat_member', lambda *args: removed.append(args))
+    monkeypatch.setattr(feishu_permissions, 'remove_tenant_user', lambda *args: removed.append(args))
+    assert package_benefits.process_pending_removals() == 2
+    assert removed == []
+    with connect() as db:
+        assert {row['status'] for row in db.execute('SELECT status FROM package_benefit_removals')} == {'skipped'}
+
+
+def test_removal_reconciliation_catches_invitation_finishing_after_package_removal(client, monkeypatch):
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={'package_id': package['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'}}).json()['items'][0]['id']
+    assert client.delete(f'{base}/{purchase}', headers=manager).status_code == 204
+    with connect() as db:
+        db.execute("UPDATE package_benefit_grants SET payload=json_set(payload,'$.invited_user_id','ou_student') WHERE kind='feishu'")
+    removed = []
+    monkeypatch.setattr(feishu_permissions, 'remove_chat_member', lambda *args: removed.append(args))
+    monkeypatch.setattr(feishu_permissions, 'remove_tenant_user', lambda *args: removed.append(args))
+    assert package_benefits.process_pending_removals() == 2
+    assert removed == [('oc_classroom', 'ou_student'), ('ou_student',)]
 
 
 def test_contest_package_selection_grants_existing_package_members(client):
@@ -552,7 +699,8 @@ def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, m
         'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
     }).json()['items'][0]['id']
     client.delete(f'{base}/{purchase}', headers=manager)
-    current = client.post(base, headers=manager, json={'package_id': package['id']}).json()['items'][0]['id']
+    readd = client.post(base, headers=manager, json={'package_id': package['id']})
+    current = readd.json()['items'][0]['id']
     endpoint = f'{base}/{current}/benefits'
     assert package_benefits.process_pending_invitations() == 1
     assert client.get(endpoint, headers=manager).json()['feishu']['configuration_required']
@@ -564,7 +712,7 @@ def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, m
         return package_benefits.process_pending_invitations()
     assert tick() == 1
     final = client.get(endpoint, headers=manager).json()
-    assert final['source_purchase_id'] == purchase
+    assert final['source_purchase_id'] == current
     assert final['benefits']['gift_points'] == 7
     assert final['feishu']['missing_chat_ids'] == []
     grants = [g for g in final['grants'] if g['kind'] == 'feishu' and g['payload'].get('chat_id')]
@@ -574,7 +722,7 @@ def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, m
     members.clear()  # A previously granted member has left the required chat.
     assert tick() == 1
     assert additions == [('oc_classroom', 'ou_student')] * 2
-    assert client.get('/api/me', headers=bob).json()['points'] == 0
+    assert client.get('/api/me', headers=bob).json()['points'] == 7
     client.delete(f'{base}/{current}', headers=manager)
     assert tick() == 0
 

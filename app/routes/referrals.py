@@ -212,7 +212,7 @@ def delete_package(pid: int, user=Depends(require_permission('packages'))):
 def user_purchases(uid: int, user=Depends(require_permission('users'))):
     with connect() as db:
         _ordinary_user(db, uid, user)
-        return service_packages.purchases(db, uid)
+        return service_packages.purchases(db, uid, include_removals=True)
 
 
 @router.post('/api/admin/users/{uid}/package-purchases', status_code=201)
