@@ -9,10 +9,11 @@ const creditsStyleSource = await readFile(new URL("../app/static/credits.css", i
 const htmlSource = await readFile(new URL("../app/static/index.html", import.meta.url), "utf8");
 const packageInterestsSource = await readFile(new URL("../app/static/package-interests.js", import.meta.url), "utf8");
 
-test("package enquiry keeps the WeChat contact and collects Feishu mobile separately", () => {
-  assert.match(packageInterestsSource, /\['wechat', '微信号'\], \['phone', '微信手机号'\]/);
+test("package enquiry collects WeChat ID, WeChat mobile, and Feishu mobile separately", () => {
+  assert.match(packageInterestsSource, /wechatIdLabel\.append\(el\('span', '微信号'\)/);
+  assert.match(packageInterestsSource, /wechatMobileLabel\.append\(el\('span', '微信手机号'\)/);
   assert.match(packageInterestsSource, /const feishuMobile = el\('input'\); feishuMobile\.required = true/);
-  assert.match(packageInterestsSource, /contact_type: kind, contact: value, feishu_mobile: feishuValue/);
+  assert.match(packageInterestsSource, /wechat_id: idValue, wechat_mobile: phoneValue, feishu_mobile: feishuValue/);
   assert.match(packageInterestsSource, /微信联系方式和飞书手机号已保存到账号资料/);
 });
 
@@ -24,27 +25,28 @@ test("mobile account cards label each field and keep actions in the same card", 
   assert.match(styleSource, /\.account-table tbody tr \{[^}]*display: grid/s);
   assert.match(styleSource, /\.account-table thead \{ display: none; \}/);
   assert.match(styleSource, /\.account-cell-label \{ display: block/);
-  assert.match(styleSource, /\.account-table td:nth-child\(1\).*\.account-table td:nth-child\(4\).*\.account-table td:nth-child\(6\).*\.account-table td:nth-child\(8\).*\{ grid-column: 1 \/ -1; \}/s);
+  assert.match(styleSource, /\.account-table td \{ grid-column: 1 \/ -1; \}/);
   assert.match(adminSource, /referrer\.classList\.toggle\("account-referrer-empty-cell", !hasReferrer\)/);
   assert.match(styleSource, /\.account-table td\.account-referrer-empty-cell \{[^}]*display: flex;[^}]*align-items: stretch;/);
   assert.match(adminSource, /wrap\.setAttribute\("aria-label", "用户账号列表"\)/);
 });
 
 test("desktop account table keeps core columns fixed while secondary columns scroll", () => {
-  assert.match(adminSource, /"用户信息",\s*"密码",\s*"功能权限",\s*"账号状态",\s*"飞书手机号",\s*"微信手机号",\s*"邀请者",\s*"套餐服务",\s*"返利",\s*"积分",\s*"操作"/);
-  assert.match(adminSource, /row\.append\(name, password, permissions, active, feishuMobile, wechatContact, referrer, service, rebate, pointsCell, actions\)/);
+  assert.match(adminSource, /"用户信息",\s*"密码",\s*"功能权限",\s*"账号状态",\s*"飞书手机号",\s*"微信号",\s*"微信手机号",\s*"邀请者",\s*"套餐服务",\s*"返利",\s*"积分",\s*"操作"/);
+  assert.match(adminSource, /row\.append\(name, password, permissions, active, feishuMobile, wechatId, wechatMobile, referrer, service, rebate, pointsCell, actions\)/);
   assert.match(styleSource, /\.account-table th:nth-child\(-n\+4\), \.account-table td:nth-child\(-n\+4\) \{ position: sticky/);
   assert.match(styleSource, /\.account-table th:nth-child\(4\), \.account-table td:nth-child\(4\) \{ left: 555px/);
-  assert.match(styleSource, /\.account-table \{ width: 1797px; min-width: 1797px; table-layout: fixed/);
+  assert.match(styleSource, /\.account-table \{ width: 1947px; min-width: 1947px; table-layout: fixed/);
   assert.match(styleSource, /\.account-table-wrap::-webkit-scrollbar-thumb/);
   assert.doesNotMatch(creditsStyleSource, /\.account-table \{ width: 100%; table-layout: fixed/);
   assert.doesNotMatch(creditsStyleSource, /\.account-table th:last-child[\s\S]*?right: 0/);
 });
 
-test("WeChat and Feishu mobile fields are both editable and save one shared number", () => {
-  assert.match(adminSource, /accountPhoneEditor\(user, "飞书手机号", "account-feishu-mobile-cell"\)/);
-  assert.match(adminSource, /accountPhoneEditor\(user, "微信手机号", "account-wechat-contact-cell"\)/);
-  assert.match(adminSource, /\{ feishu_mobile: phone, wechat_contact: phone \}/);
+test("WeChat ID, WeChat mobile, and Feishu mobile are edited independently", () => {
+  assert.match(adminSource, /accountContactEditor\(user, "飞书手机号"[\s\S]*?"feishu_mobile", "tel"\)/);
+  assert.match(adminSource, /accountContactEditor\(user, "微信号"[\s\S]*?"wechat_id"\)/);
+  assert.match(adminSource, /accountContactEditor\(user, "微信手机号"[\s\S]*?"wechat_mobile", "tel"\)/);
+  assert.match(adminSource, /最近更新/);
 });
 
 test("account permissions are independent and report the changed permission state", () => {
@@ -87,7 +89,7 @@ test("user export requests an Excel workbook for only the filtered accounts", ()
 
 test("account management toolbar and table adapt to narrow viewports", () => {
   assert.match(styleSource, /\.account-filters \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
-  assert.match(styleSource, /\.account-table \{ width: 1797px; min-width: 1797px; table-layout: fixed/);
+  assert.match(styleSource, /\.account-table \{ width: 1947px; min-width: 1947px; table-layout: fixed/);
   assert.match(styleSource, /@media \(max-width: 620px\) \{\s*\.account-toolbar \{ padding: 17px/);
 });
 

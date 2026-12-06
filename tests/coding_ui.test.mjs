@@ -7,6 +7,7 @@ const contestSource = readFileSync(new URL('../app/static/contest.js', import.me
 const appSource = readFileSync(new URL('../app/static/app.js', import.meta.url), 'utf8');
 const indexSource = readFileSync(new URL('../app/static/index.html', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../app/static/coding.css', import.meta.url), 'utf8');
+const adminSource = readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8');
 
 test('refreshes cached code-draft modules in the coding and contest workspaces', () => {
   assert.match(source, /code-drafts\.mjs\?v=20261121-drafts-v7/);
@@ -16,9 +17,21 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
 });
 
 test('refreshes cached entry modules when the code-draft API changes', () => {
-  assert.match(appSource, /contest\.js\?v=20261122-contest-rewards-v1/);
+  assert.match(appSource, /contest\.js\?v=20261205-locked-package-rosters-v1/);
   assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
-  assert.match(indexSource, /app\.js\?v=20261204-feedback-v1/);
+  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
+});
+
+test('refreshes the coding administration pagination assets', () => {
+  assert.match(appSource, /coding-admin\.js\?v=20261206-admin-pagination-v1/);
+  assert.match(indexSource, /coding\.css\?v=20261206-admin-pagination-v1/);
+});
+
+test('uses a compact, labelled pagination control in coding administration', () => {
+  assert.match(adminSource, /el\("nav", "", "coding-admin-pagination"\)/);
+  assert.match(adminSource, /setAttribute\("aria-label", "带刷题库分页"\)/);
+  assert.match(styles, /\.coding-admin-pagination\s*\{[^}]*align-items:\s*center[^}]*justify-content:\s*center/s);
+  assert.match(styles, /\.coding-admin-pagination \.button\s*\{[^}]*min-width:\s*78px/s);
 });
 
 test('supports previously cached code-draft modules without a has method', () => {
@@ -109,7 +122,7 @@ test('refreshes coding entry modules after reference-code copy changes', () => {
   assert.match(source, /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
   assert.match(readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8'),
     /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
-  assert.match(indexSource, /app\.js\?v=20261204-feedback-v1/);
+  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
 });
 
 test('keeps coding contribution reward settings only in the points and vouchers page', () => {

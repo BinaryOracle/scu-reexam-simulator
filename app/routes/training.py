@@ -1,4 +1,5 @@
 """Authenticated daily practice, private submissions and administrator moderation."""
+from app.services.admin_access import require_permission, has_permission
 import json
 import time
 from typing import Annotated, Literal
@@ -99,12 +100,12 @@ def contribution_progress(user=Depends(current_user)):
 
 
 @router.get('/api/admin/training/contribution-rewards')
-def contribution_admin(page:int=Query(1,ge=1),user=Depends(administrator)):
+def contribution_admin(page:int=Query(1,ge=1),user=Depends(require_permission('training'))):
     with connect() as db: return contribution_rewards.admin_summary(db,page)
 
 
 @router.put('/api/admin/training/contribution-rewards')
-def contribution_policy(payload:ContributionPolicy,user=Depends(administrator)):
+def contribution_policy(payload:ContributionPolicy,user=Depends(require_permission('training'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         contribution_rewards.set_policy(db,user['id'],payload.questions_per_reward,payload.credits_per_reward)
@@ -211,7 +212,7 @@ def image(qid: int, index: int, user=Depends(current_user)):
         if row['owner_user_id'] != user['id']:
             require_training(user)
         if not catalog.accessible(row, user['id']):
-            if not user['is_admin']:
+            if not has_permission(user, 'training'):
                 raise HTTPException(404, '图片不存在')
             catalog.reviewable(db, qid, user)
         images = json.loads(row['images'])
@@ -259,13 +260,13 @@ def import_questions(payload: Import, user=Depends(current_user)):
 
 
 @router.get('/api/admin/training/settings')
-def settings(user=Depends(administrator)):
+def settings(user=Depends(require_permission('training'))):
     with connect() as db:
         return practice.settings(db)
 
 
 @router.patch('/api/admin/training/settings')
-def change_settings(payload: Settings, user=Depends(administrator)):
+def change_settings(payload: Settings, user=Depends(require_permission('training'))):
     with connect() as db:
         for key, value in payload.model_dump().items():
             db.execute('UPDATE app_settings SET value=? WHERE key=?', (str(value), 'training_' + key))
@@ -273,7 +274,7 @@ def change_settings(payload: Settings, user=Depends(administrator)):
 
 
 @router.patch('/api/admin/training/collections/{cid}', status_code=204)
-def collection_state(cid: str, payload: Active, user=Depends(administrator)):
+def collection_state(cid: str, payload: Active, user=Depends(require_permission('training'))):
     with connect() as db:
         if not db.execute('UPDATE training_collections SET active=? WHERE id=?', (payload.active, cid)).rowcount:
             raise HTTPException(404, '集合不存在')
@@ -282,34 +283,34 @@ def collection_state(cid: str, payload: Active, user=Depends(administrator)):
 
 @router.get('/api/admin/training/questions')
 def admin_questions(section_id: str = Query('', max_length=40), status: Literal['all', 'pending', 'public'] = 'all', collection_id: str = Query('', max_length=40),
-                    q: str = Query('', max_length=200), page: int = Query(1, ge=1), user=Depends(administrator)):
+                    q: str = Query('', max_length=200), page: int = Query(1, ge=1), user=Depends(require_permission('training'))):
     with connect() as db:
         return catalog.list_questions(db, user, admin_status=status, collection_id=collection_id, q=q, page=page, section_id=section_id)
 
 
 @router.post('/api/admin/training/questions', status_code=201)
-def official(payload: Question, user=Depends(administrator)):
+def official(payload: Question, user=Depends(require_permission('training'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.create_question(db, user, payload.model_dump(), official=True)
 
 
 @router.patch('/api/admin/training/questions/{qid}')
-def edit_official(qid: int, payload: OfficialEdit, user=Depends(administrator)):
+def edit_official(qid: int, payload: OfficialEdit, user=Depends(require_permission('training'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.update_question(db, user, qid, payload.model_dump(), payload.version, official=True, active=payload.active)
 
 
 @router.post('/api/admin/training/questions/{qid}/review')
-def review(qid: int, payload: Review, user=Depends(administrator)):
+def review(qid: int, payload: Review, user=Depends(require_permission('training'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.review(db, user, qid, payload.version, payload.approve, payload.reason)
 
 
 @router.post('/api/admin/training/questions/{qid}/active')
-def question_state(qid: int, payload: VersionActive, user=Depends(administrator)):
+def question_state(qid: int, payload: VersionActive, user=Depends(require_permission('training'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         row = catalog.reviewable(db, qid, user)
@@ -320,7 +321,7 @@ def question_state(qid: int, payload: VersionActive, user=Depends(administrator)
 
 
 @router.get('/api/admin/training/rewards')
-def rewards(page: int = Query(1, ge=1), user=Depends(administrator)):
+def rewards(page: int = Query(1, ge=1), user=Depends(require_permission('training'))):
     with connect() as db:
         query = ''' FROM training_reward_grants g JOIN users u ON u.id=g.user_id WHERE (? OR u.is_admin=0)'''
         total = db.execute('SELECT COUNT(*)' + query, (user['is_superadmin'],)).fetchone()[0]

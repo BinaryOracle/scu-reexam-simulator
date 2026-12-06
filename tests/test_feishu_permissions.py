@@ -60,6 +60,68 @@ def test_application_token_cache_is_bound_to_the_configured_app(monkeypatch):
         feishu.clear_token_cache()
 
 
+def test_group_list_returns_chat_names_across_pages(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.params.get('page_token') == 'next':
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'items': [{'chat_id': 'oc_second', 'name': '答疑群'}], 'has_more': False,
+            }})
+        return httpx.Response(200, json={'code': 0, 'data': {
+            'items': [{'chat_id': 'oc_first', 'name': '课程群'}], 'has_more': True, 'page_token': 'next',
+        }})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    assert feishu.list_chats() == [
+        {'chat_id': 'oc_first', 'name': '课程群'}, {'chat_id': 'oc_second', 'name': '答疑群'},
+    ]
+    assert len(calls) == 2
+    assert all(call.headers['Authorization'] == 'Bearer tenant-test' for call in calls)
+
+
+def test_add_chat_member_uses_admin_identity_and_open_id(monkeypatch):
+    import json
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('user token should be used'))
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'code': 0})
+
+    client_factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: client_factory(transport=httpx.MockTransport(handler)))
+    feishu.add_chat_member('oc_classroom', 'ou_student')
+    assert len(calls) == 1
+    assert calls[0].method == 'POST'
+    assert calls[0].url.path == '/open-apis/im/v1/chats/oc_classroom/members'
+    assert calls[0].url.params['member_id_type'] == 'open_id'
+    assert calls[0].headers['Authorization'] == 'Bearer admin-token'
+    assert json.loads(calls[0].content) == {'id_list': ['ou_student']}
+
+
+def test_add_chat_member_requires_admin_identity_when_none_is_connected(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: None)
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('group addition must not use app identity'))
+    with pytest.raises(feishu.GrantError, match='尚未连接飞书管理员账号'):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+
+
+def test_add_chat_member_does_not_hide_stale_admin_authorization(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: (_ for _ in ()).throw(feishu_oauth.OAuthError('需重新连接')))
+    monkeypatch.setattr(feishu, '_application_token', lambda: pytest.fail('must not bypass a stale admin token'))
+    with pytest.raises(feishu.GrantError, match='重新连接'):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+
+
 def test_member_invitation_refreshes_token_once_after_40004(monkeypatch):
     import json
     from app.services import feishu_permissions as feishu
@@ -629,3 +691,63 @@ def test_missing_credentials_are_reported_without_network(monkeypatch):
     with pytest.raises(feishu.GrantError, match='凭据'):
         feishu.grant({'url': 'https://my.feishu.cn/docx/Document123', 'permission': 'view'},
                      {'member_type': 'openid', 'member_id': 'ou_test'})
+
+
+def test_chat_membership_checks_all_pages_and_member_ids(monkeypatch):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    calls = []
+    def handler(request):
+        calls.append(request)
+        assert request.method == 'GET'
+        assert request.url.params['member_id_type'] == 'open_id'
+        if request.url.params.get('page_token'):
+            return httpx.Response(200, json={'code': 0, 'data': {
+                'items': [{'member_id': 'ou_student'}], 'has_more': False}})
+        return httpx.Response(200, json={'code': 0, 'data': {
+            'items': [{'member_id': 'ou_other'}], 'has_more': True, 'page_token': 'page2'}})
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handler)))
+    assert feishu.is_chat_member('oc_classroom', 'ou_student') is True
+    assert len(calls) == 2
+    assert feishu.is_chat_member('oc_classroom', 'ou_missing') is False
+
+
+@pytest.mark.parametrize('body', [
+    {'code': 99991672}, {'code': 0, 'data': {}},
+    {'code': 0, 'data': {'items': [{'unexpected': 'ou_student'}], 'has_more': False}},
+])
+def test_chat_membership_unknown_state_is_not_treated_as_absent(monkeypatch, body):
+    from app.services import feishu_permissions as feishu
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-test')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=body))))
+    with pytest.raises(feishu.GrantError):
+        feishu.is_chat_member('oc_classroom', 'ou_student')
+
+
+def test_chat_add_does_not_ignore_rejected_member_ids(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={'code': 0, 'data': {'invalid_id_list': ['ou_student']}}))))
+    with pytest.raises(feishu.GrantError):
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+
+
+def test_chat_add_reports_operator_collaboration_action_for_232024(monkeypatch):
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(
+        lambda request: httpx.Response(400, json={'code': 232024, 'msg': 'private-provider-detail'}))))
+    with pytest.raises(feishu.GrantError) as failure:
+        feishu.add_chat_member('oc_classroom', 'ou_student')
+    message = str(failure.value)
+    assert '管理员账号' in message
+    assert '飞书客户端' in message
+    assert '协作权限' in message
+    assert '232024' in message
+    assert 'private-provider-detail' not in message

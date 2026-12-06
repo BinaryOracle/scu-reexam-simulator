@@ -1,7 +1,10 @@
 """Administrator-only account provisioning and read access to exam records."""
+import json
+from app.services.admin_access import require_permission
 import sqlite3
 import time
 import re
+import unicodedata
 from typing import Annotated, Literal
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -63,6 +66,9 @@ class AccountUpdate(BaseModel):
     interview_credits: Annotated[StrictInt, Field(ge=0, le=1000000)] | None = None
     points: Annotated[StrictInt, Field(ge=0, le=1000000000)] | None = None
     feishu_mobile: str | None = Field(default=None, max_length=16)
+    wechat_id: str | None = Field(default=None, max_length=80)
+    wechat_mobile: str | None = Field(default=None, max_length=16)
+    # Compatibility field for older clients; new clients use wechat_mobile.
     wechat_contact: str | None = Field(default=None, max_length=16)
 
     @field_validator('feishu_mobile')
@@ -76,7 +82,7 @@ class AccountUpdate(BaseModel):
             raise ValueError('请输入 11 位手机号或含国际区号的手机号')
         return value
 
-    @field_validator('wechat_contact')
+    @field_validator('wechat_mobile', 'wechat_contact')
     @classmethod
     def validate_wechat_contact(cls, value):
         """Keep the administrator-editable WeChat phone in the phone format."""
@@ -85,6 +91,16 @@ class AccountUpdate(BaseModel):
         value = value.strip()
         if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
             raise ValueError('请输入 11 位手机号或含国际区号的手机号')
+        return value
+
+    @field_validator('wechat_id')
+    @classmethod
+    def validate_wechat_id(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        if any(char.isspace() or unicodedata.category(char).startswith('C') for char in value):
+            raise ValueError('微信号不能包含空白或控制字符')
         return value
 
 
@@ -262,6 +278,14 @@ class FeishuSettingsUpdate(BaseModel):
         return self
 
 
+def ordinary_account(db, uid, actor):
+    """Keep administrator identities outside all ordinary-user management endpoints."""
+    account = managed_user(db, uid, actor)
+    if account['is_admin']:
+        raise HTTPException(404, '账号不存在')
+    return account
+
+
 def find_user(db, uid):
     row = db.execute(f'SELECT {PUBLIC_USER_FIELDS} FROM users WHERE id=?', (uid,)).fetchone()
     if row is None:
@@ -269,21 +293,21 @@ def find_user(db, uid):
     return row
 
 
-@router.get('/luogu-settings')
+@router.get('/luogu-settings', dependencies=[Depends(require_permission('system_settings'))])
 def get_luogu_settings():
     with connect() as db:
         row = db.execute("SELECT value FROM app_settings WHERE key='luogu_app_origin'").fetchone()
         return {'app_origin': row['value']}
 
 
-@router.patch('/luogu-settings')
+@router.patch('/luogu-settings', dependencies=[Depends(require_permission('system_settings'))])
 def update_luogu_settings(payload: LuoguSettings):
     with connect() as db:
         db.execute("UPDATE app_settings SET value=? WHERE key='luogu_app_origin'", (payload.app_origin,))
     return {'app_origin': payload.app_origin}
 
 
-@router.get('/feishu-settings')
+@router.get('/feishu-settings', dependencies=[Depends(require_permission('system_settings'))])
 def get_feishu_settings():
     try:
         with connect() as db:
@@ -292,7 +316,7 @@ def get_feishu_settings():
         raise HTTPException(503, '密钥加密服务不可用，请管理员检查密钥文件') from error
 
 
-@router.patch('/feishu-settings')
+@router.patch('/feishu-settings', dependencies=[Depends(require_permission('system_settings'))])
 def update_feishu_settings(payload: FeishuSettingsUpdate, user=Depends(administrator)):
     onboarding_fields = {'auto_invite_users', 'onboarding_department_id', 'onboarding_employee_type'}
     if onboarding_fields.intersection(payload.model_fields_set) and not user['is_superadmin']:
@@ -304,7 +328,7 @@ def update_feishu_settings(payload: FeishuSettingsUpdate, user=Depends(administr
         raise HTTPException(503, '密钥加密服务不可用，请管理员检查密钥文件') from error
 
 
-@router.get('/model-settings')
+@router.get('/model-settings', dependencies=[Depends(require_permission('system_settings'))])
 def get_model_settings():
     config = load_config()
     with connect() as db:
@@ -315,7 +339,7 @@ def get_model_settings():
         raise HTTPException(503, '密钥加密服务不可用，请管理员检查密钥文件') from error
 
 
-@router.patch('/model-settings')
+@router.patch('/model-settings', dependencies=[Depends(require_permission('system_settings'))])
 def update_model_settings(payload: ModelSettingsUpdate):
     changes = payload.model_dump(exclude_unset=True)
     allowed = {
@@ -342,25 +366,27 @@ def update_model_settings(payload: ModelSettingsUpdate):
     return model_settings.public_settings(config, overrides)
 
 
-@router.get('/users')
+@router.get('/users', dependencies=[Depends(require_permission('users'))])
 def users(actor=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN')
-        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(',')) + ',u.wechat_contact'
+        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(',')) + ',u.wechat_contact,u.wechat_id,u.wechat_mobile,u.wechat_id_updated_at,u.wechat_mobile_updated_at,u.wechat_id_source,u.wechat_mobile_source,u.wechat_last_updated'
         from app.services import service_packages
         totals = service_packages.summaries(db)
         package_purchases = service_packages.purchases_by_user(db)
-        return [{**public_user(row, admin_view=True), 'wechat_contact': row['wechat_contact'],
+        return [{**public_user(row, admin_view=True), **{field: row[field] for field in (
+                    'wechat_contact','wechat_id','wechat_mobile','wechat_id_updated_at','wechat_mobile_updated_at',
+                    'wechat_id_source','wechat_mobile_source','wechat_last_updated')},
                  'password_available': bool(row['password_ciphertext']),
                  'referrer_name': row['referrer_name'], 'referrer_email': row['referrer_email'],
                  'package_purchases': package_purchases.get(row['id'], []), **totals[row['id']]}
                 for row in db.execute(f'''SELECT {user_fields},u.password_ciphertext,
                     COALESCE(r.username,'') AS referrer_name,COALESCE(r.email,'') AS referrer_email
                     FROM users u LEFT JOIN users r ON r.id=u.referrer_id
-                    WHERE (? OR u.is_admin=0) ORDER BY u.id DESC''', (actor['is_superadmin'],))]
+                    WHERE u.is_admin=0 ORDER BY u.id DESC''')]
 
 
-@router.post('/users/export')
+@router.post('/users/export', dependencies=[Depends(require_permission('users'))])
 def export_users(payload: UserExport, actor=Depends(administrator)):
     """Export selected accounts and package purchases as a formatted Excel workbook."""
     import unicodedata
@@ -382,7 +408,8 @@ def export_users(payload: UserExport, actor=Depends(administrator)):
         ('角色', lambda user: '管理员' if user['is_admin'] else '普通用户'),
         ('账号状态', lambda user: '已启用' if user['is_active'] else '已停用'),
         ('飞书手机号', lambda user: user.get('feishu_mobile') or ''),
-        ('微信手机号', lambda user: user.get('feishu_mobile') or user.get('wechat_contact') or ''),
+        ('微信号', lambda user: user.get('wechat_id') or ''),
+        ('微信手机号', lambda user: user.get('wechat_mobile') or ''),
         ('邀请者用户名', lambda user: user.get('referrer_name') or ''),
         ('邀请者邮箱', lambda user: user.get('referrer_email') or ''),
         ('返利状态', lambda user: {'pending': '待兑换', 'redeemed': '已兑换'}.get(user['rebate_status'], '未兑换')),
@@ -439,21 +466,16 @@ def export_users(payload: UserExport, actor=Depends(administrator)):
     )
 
 
-@router.get('/contest-participants')
+@router.get('/contest-participants', dependencies=[Depends(require_permission('contests'))])
 def eligible_contest_users():
     with connect() as db:
-        return [dict(row) for row in db.execute(
-            'SELECT id,username,email,feishu_mobile,wechat_contact,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
+        from app.services.service_packages import active_package_ids_by_user
+        package_ids = active_package_ids_by_user(db)
+        return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute(
+            'SELECT id,username,email,feishu_mobile,wechat_contact,wechat_id,wechat_mobile,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
 
 
-@router.get('/contests')
-def manageable_contests():
-    """List contest targets that administrators may grant through service packages."""
-    with connect() as db:
-        return [dict(row) for row in db.execute('SELECT id,title,starts,ends FROM contests ORDER BY starts DESC,id DESC')]
-
-
-@router.get('/contests/{cid}/participants')
+@router.get('/contests/{cid}/participants', dependencies=[Depends(require_permission('contests'))])
 def contest_roster(cid: int):
     with connect() as db:
         contest = db.execute('SELECT access_mode FROM contests WHERE id=?', (cid,)).fetchone()
@@ -462,18 +484,23 @@ def contest_roster(cid: int):
         ids = [row[0] for row in db.execute('SELECT user_id FROM contest_participants WHERE contest_id=? ORDER BY user_id', (cid,))]
         if contest['access_mode'] == 'all':
             ids = [row[0] for row in db.execute('SELECT id FROM users WHERE is_admin=0')]
-        package_ids = [row[0] for row in db.execute('''SELECT DISTINCT g.user_id FROM package_contest_grants g
-            JOIN service_package_purchases p ON p.benefit_source_id=g.purchase_id AND p.user_id=g.user_id
-            WHERE g.contest_id=? AND p.removed IS NULL ORDER BY g.user_id''', (cid,))]
-        return {'participant_ids': ids, 'package_participant_ids': package_ids,
+        package_ids = [row[0] for row in db.execute(
+            'SELECT package_id FROM contest_service_packages WHERE contest_id=? ORDER BY package_id', (cid,))]
+        automatic_ids = [row[0] for row in db.execute('''SELECT DISTINCT p.user_id FROM contest_service_packages cp
+            JOIN service_package_purchases p ON p.package_id=cp.package_id AND p.removed IS NULL
+            WHERE cp.contest_id=? ORDER BY p.user_id''', (cid,))]
+        packages = [dict(row) for row in db.execute('''SELECT id,name,enabled FROM service_packages
+            ORDER BY enabled DESC,name COLLATE NOCASE,id''')]
+        return {'participant_ids': ids, 'package_ids': package_ids,
+                'package_participant_ids': automatic_ids, 'available_packages': packages,
                 'legacy_open': contest['access_mode'] == 'all'}
 
 
-@router.post('/users/{uid}/reveal-password')
+@router.post('/users/{uid}/reveal-password', dependencies=[Depends(require_permission('users'))])
 def reveal_password(uid: int, actor=Depends(administrator)):
     """Reveal one encrypted password only on an explicit administrator request."""
     with connect() as db:
-        managed_user(db, uid, actor)
+        ordinary_account(db, uid, actor)
         row = db.execute('SELECT password_ciphertext FROM users WHERE id=?', (uid,)).fetchone()
         if not row['password_ciphertext']:
             raise HTTPException(409, '旧账号密码不可恢复，请重置密码或由用户成功登录一次后再查看')
@@ -481,7 +508,8 @@ def reveal_password(uid: int, actor=Depends(administrator)):
     return JSONResponse({'password': password}, headers={'Cache-Control': 'no-store'})
 
 
-@router.get('/question-bank')
+
+@router.get('/question-bank', dependencies=[Depends(require_permission('interview_bank'))])
 def list_question_bank(category: str | None = None):
     with connect() as db:
         if category:
@@ -489,7 +517,7 @@ def list_question_bank(category: str | None = None):
         return [dict(row) for row in db.execute('SELECT * FROM question_bank ORDER BY category,subject,id')]
 
 
-@router.post('/question-bank', status_code=201)
+@router.post('/question-bank', status_code=201, dependencies=[Depends(require_permission('interview_bank'))])
 def create_bank_question(payload: BankQuestion):
     with connect() as db:
         now = time.time()
@@ -498,7 +526,7 @@ def create_bank_question(payload: BankQuestion):
         return dict(db.execute('SELECT * FROM question_bank WHERE id=?', (cursor.lastrowid,)).fetchone())
 
 
-@router.get('/question-bank/{qid}')
+@router.get('/question-bank/{qid}', dependencies=[Depends(require_permission('interview_bank'))])
 def get_bank_question(qid: int):
     with connect() as db:
         row = db.execute('SELECT * FROM question_bank WHERE id=?', (qid,)).fetchone()
@@ -507,7 +535,7 @@ def get_bank_question(qid: int):
         return dict(row)
 
 
-@router.patch('/question-bank/{qid}')
+@router.patch('/question-bank/{qid}', dependencies=[Depends(require_permission('interview_bank'))])
 def update_bank_question(qid: int, payload: BankQuestion):
     with connect() as db:
         changed = db.execute('''UPDATE question_bank SET category=?,subject=?,content=?,active=?,updated=? WHERE id=?''',
@@ -517,17 +545,17 @@ def update_bank_question(qid: int, payload: BankQuestion):
         return dict(db.execute('SELECT * FROM question_bank WHERE id=?', (qid,)).fetchone())
 
 
-@router.delete('/question-bank/{qid}', status_code=204)
+@router.delete('/question-bank/{qid}', status_code=204, dependencies=[Depends(require_permission('interview_bank'))])
 def delete_bank_question(qid: int):
     with connect() as db:
         if not db.execute('DELETE FROM question_bank WHERE id=?', (qid,)).rowcount:
             raise HTTPException(404, '题目不存在')
 
 
-@router.post('/users', status_code=201)
+@router.post('/users', status_code=201, dependencies=[Depends(require_permission('users'))])
 def create_user(payload: AccountCreate, actor=Depends(administrator)):
-    if payload.is_admin and not actor['is_superadmin']:
-        raise HTTPException(403, '仅超级管理员可以创建管理员')
+    if payload.is_admin:
+        raise HTTPException(403, '请在管理员管理页面创建管理员')
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         initial = credits.ADMIN_CREDITS if payload.is_admin else payload.interview_credits if payload.interview_credits is not None else 0
@@ -547,23 +575,25 @@ def create_user(payload: AccountCreate, actor=Depends(administrator)):
         return public_user(find_user(db, uid), admin_view=True)
 
 
-@router.patch('/users/{uid}')
+@router.patch('/users/{uid}', dependencies=[Depends(require_permission('users'))])
 def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
     changes = payload.model_dump(exclude_unset=True)
     if not changes or any(value is None for value in changes.values()):
         raise HTTPException(422, '请提供有效的账号管理信息')
-    phone_fields = {'feishu_mobile', 'wechat_contact'} & changes.keys()
-    if phone_fields:
-        if len(phone_fields) == 2 and changes['feishu_mobile'] != changes['wechat_contact']:
-            raise HTTPException(422, '微信手机号和飞书手机号必须保持一致')
-        phone = changes[next(iter(phone_fields))]
-        changes['feishu_mobile'] = phone
-        changes['wechat_contact'] = phone
+    if 'wechat_contact' in changes:
+        changes['wechat_mobile'] = changes.pop('wechat_contact')
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        old = managed_user(db, uid, actor)
-        if changes.get('is_admin') is True and not actor['is_superadmin']:
-            raise HTTPException(403, '仅超级管理员可以授予管理权限')
+        old = ordinary_account(db, uid, actor)
+        contact_fields = {'wechat_id', 'wechat_mobile'} & changes.keys()
+        if contact_fields:
+            from app.services.user_contacts import update_wechat
+            update_wechat(db, uid, changes.get('wechat_id'),
+                          changes.get('wechat_mobile'), '管理员编辑', time.time())
+            changes.pop('wechat_id', None)
+            changes.pop('wechat_mobile', None)
+        if 'is_admin' in changes:
+            raise HTTPException(403, '普通用户不能在此变更为管理员')
         if uid == actor['id'] and (changes.get('is_admin') is False or changes.get('is_active') is False):
             raise HTTPException(409, '不能撤销自己的后台权限或停用当前账号，请由其他管理员操作')
         if old['is_admin'] and old['is_active'] and (changes.get('is_admin') is False or changes.get('is_active') is False):
@@ -595,11 +625,12 @@ def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
         return public_user(find_user(db, uid), admin_view=True)
 
 
-@router.post('/users/{uid}/username')
+
+@router.post('/users/{uid}/username', dependencies=[Depends(require_permission('users'))])
 def reset_username(uid: int, payload: UsernameReset, actor=Depends(administrator)):
     """Rename the login identifier without changing identity or stored records."""
     with connect() as db:
-        managed_user(db, uid, actor)
+        ordinary_account(db, uid, actor)
         try:
             db.execute('UPDATE users SET username=? WHERE id=?', (payload.username, uid))
         except sqlite3.IntegrityError as error:
@@ -607,12 +638,13 @@ def reset_username(uid: int, payload: UsernameReset, actor=Depends(administrator
         return public_user(find_user(db, uid), admin_view=True)
 
 
-@router.post('/users/{uid}/email')
+
+@router.post('/users/{uid}/email', dependencies=[Depends(require_permission('users'))])
 def update_email(uid: int, payload: AccountEmail, actor=Depends(administrator)):
     """Replace the login mailbox without changing identity, sessions, or private records."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        account = managed_user(db, uid, actor)
+        account = ordinary_account(db, uid, actor)
         if account['email'] != payload.email:
             try:
                 db.execute('UPDATE users SET email=? WHERE id=?', (payload.email, uid))
@@ -625,30 +657,33 @@ def update_email(uid: int, payload: AccountEmail, actor=Depends(administrator)):
         return public_user(find_user(db, uid), admin_view=True)
 
 
-@router.post('/users/{uid}/password')
+
+@router.post('/users/{uid}/password', dependencies=[Depends(require_permission('users'))])
 def reset_password(uid: int, payload: PasswordReset, actor=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        managed_user(db, uid, actor)
+        ordinary_account(db, uid, actor)
         db.execute('UPDATE users SET password=?,password_ciphertext=? WHERE id=?',
                    (hash_password(payload.password), encrypt_password(payload.password), uid))
         db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
     return {'message': '密码已重置，该账号的登录会话已失效'}
 
 
-@router.delete('/users/{uid}', status_code=204)
+
+@router.delete('/users/{uid}', status_code=204, dependencies=[Depends(require_permission('users'))])
 def delete_user(uid: int, actor=Depends(administrator)):
     """Delete private account data while preserving spent voucher status and issue values."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        account = managed_user(db, uid, actor)
+        account = ordinary_account(db, uid, actor)
         if account['is_superadmin'] or uid == actor['id']:
             raise HTTPException(409, '不能删除超级管理员或当前登录账号')
         files = delete_account(db, account)
     remove_account_files(files)
 
 
-@router.get('/interviews')
+
+@router.get('/interviews', dependencies=[Depends(require_permission('interviews'))])
 def interviews(actor=Depends(administrator)):
     with connect() as db:
         return [{**summary(row), 'user_id': row['user_id'], 'username': row['username']} for row in db.execute('''SELECT interviews.*,username
@@ -656,14 +691,14 @@ def interviews(actor=Depends(administrator)):
             ORDER BY interviews.id DESC''', (actor['is_superadmin'],))]
 
 
-@router.get('/interviews/{iid}')
+@router.get('/interviews/{iid}', dependencies=[Depends(require_permission('interviews'))])
 def get_interview(iid: int, actor=Depends(administrator)):
     with connect() as db:
         reviewable_interview(db, iid, actor)
         return details(db, iid)
 
 
-@router.get('/interviews/{iid}/answers/{stage}/audio')
+@router.get('/interviews/{iid}/answers/{stage}/audio', dependencies=[Depends(require_permission('interviews'))])
 def get_audio(iid: int, stage: int, actor=Depends(administrator)):
     with connect() as db:
         reviewable_interview(db, iid, actor)
@@ -673,13 +708,13 @@ def get_audio(iid: int, stage: int, actor=Depends(administrator)):
         return FileResponse(row['audio_path'], media_type='audio/webm')
 
 
-@router.get('/contests')
+@router.get('/contests', dependencies=[Depends(require_permission('contests'))])
 def contests():
     with connect() as db:
         return [dict(row) for row in db.execute('SELECT * FROM contests ORDER BY id DESC')]
 
 
-@router.get('/contests/{cid}/problems')
+@router.get('/contests/{cid}/problems', dependencies=[Depends(require_permission('contests'))])
 def problems(cid: int):
     with connect() as db:
         if not db.execute('SELECT 1 FROM contests WHERE id=?', (cid,)).fetchone():
@@ -692,7 +727,7 @@ def problems(cid: int):
             for row in db.execute('SELECT * FROM problems WHERE contest_id=? ORDER BY id', (cid,))]
 
 
-@router.get('/submissions/users')
+@router.get('/submissions/users', dependencies=[Depends(require_permission('contests'))])
 def submission_users(page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100),
                     actor=Depends(administrator)):
     with connect() as db:
@@ -714,7 +749,7 @@ def submission_users(page: int = Query(default=1, ge=1), page_size: int = Query(
             'stats':{'total':stats['total'] or 0,'accepted':stats['accepted'] or 0,'judging':stats['judging'] or 0}}
 
 
-@router.get('/submissions/users/{user_id}')
+@router.get('/submissions/users/{user_id}', dependencies=[Depends(require_permission('contests'))])
 def user_submissions(user_id: int, page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100),
                      actor=Depends(administrator)):
     with connect() as db:
@@ -731,7 +766,7 @@ def user_submissions(user_id: int, page: int = Query(default=1, ge=1), page_size
             'pages':(total+page_size-1)//page_size}
 
 
-@router.get('/submissions')
+@router.get('/submissions', dependencies=[Depends(require_permission('contests'))])
 def submissions(page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100),
                 contest_id: int | None = Query(default=None, ge=1),
                 user_id: int | None = Query(default=None, ge=1),
@@ -763,7 +798,7 @@ def submissions(page: int = Query(default=1, ge=1), page_size: int = Query(defau
             'stats': {'accepted': stats['accepted'] or 0, 'judging': stats['judging'] or 0}}
 
 
-@router.get('/submissions/{sid}')
+@router.get('/submissions/{sid}', dependencies=[Depends(require_permission('contests'))])
 def submission_detail(sid: int, actor=Depends(administrator)):
     with connect() as db:
         row = db.execute('''SELECT submissions.id,submissions.user_id,submissions.problem_id,users.username,
@@ -774,3 +809,27 @@ def submission_detail(sid: int, actor=Depends(administrator)):
             (sid,actor['is_superadmin'])).fetchone()
         if not row: raise HTTPException(404, '提交记录不存在')
         return dict(row)
+
+
+@router.get('/user-options', dependencies=[Depends(require_permission('users'))])
+def user_options():
+    """Return only account creation defaults and package picker labels."""
+    with connect() as db:
+        return {'default_points': points.default_points(db), 'packages': [{**{key: row[key] for key in ('id', 'name', 'enabled', 'price_fen')},
+                'has_feishu': bool(json.loads(row['benefits']).get('feishu_resources') or json.loads(row['benefits']).get('feishu_chat_ids'))}
+                for row in db.execute('SELECT id,name,enabled,price_fen,benefits FROM service_packages WHERE enabled=1 ORDER BY id DESC')]}
+
+
+@router.get('/course-options', dependencies=[Depends(require_permission('packages'))])
+def course_options():
+    """Return course labels used to configure package benefits."""
+    with connect() as db:
+        return [dict(row) for row in db.execute("SELECT id,title FROM live_courses WHERE publication_status='published' ORDER BY id DESC")]
+
+
+@router.get('/contest-package-options', dependencies=[Depends(require_permission('contests'))])
+def contest_package_options():
+    """Return package labels and availability for contest access rules."""
+    with connect() as db:
+        return [{**dict(row), 'enabled': bool(row['enabled'])} for row in
+                db.execute('SELECT id,name,enabled FROM service_packages ORDER BY id DESC')]

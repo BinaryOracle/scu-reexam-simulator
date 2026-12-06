@@ -1,4 +1,5 @@
 """Private question illustration storage and references governed by question access."""
+from app.services.admin_access import has_permission
 import io
 import re
 from pathlib import Path
@@ -81,7 +82,7 @@ def may_read(db, image, user):
             row = db.execute(training_catalog.SELECT + ' WHERE q.id=? AND q.deleted=0', (ref['question_id'],)).fetchone()
             if row and user['can_training'] and training_catalog.accessible(row, user['id']):
                 return True
-            if row and user['is_admin']:
+            if row and has_permission(user, 'training'):
                 try:
                     training_catalog.reviewable(db, ref['question_id'], user)
                     return True
@@ -91,6 +92,6 @@ def may_read(db, image, user):
         else:
             row = db.execute(coding_catalog.SELECT + ' WHERE q.id=? AND q.deleted=0', (ref['question_id'],)).fetchone()
             if row and ((user['can_coding'] and coding_catalog.accessible(row, user['id'])) or
-                        (user['is_admin'] and coding_catalog.admin_access(row, user))):
+                        (has_permission(user, 'coding') and coding_catalog.admin_access(row, user))):
                 return True
     return False

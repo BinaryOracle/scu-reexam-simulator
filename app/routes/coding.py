@@ -1,4 +1,5 @@
 """Authenticated coding study and administrator catalog/reward APIs."""
+from app.services.admin_access import require_permission, has_permission
 import time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -247,14 +248,14 @@ def unlike_comment(comment_id: int, user=Depends(coding_user)):
 
 
 @router.post('/api/coding/comments/{comment_id}/pin')
-def pin_comment(comment_id: int, user=Depends(administrator)):
+def pin_comment(comment_id: int, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return {'pinned': coding_comments.set_pinned(db, comment_id, True)}
 
 
 @router.delete('/api/coding/comments/{comment_id}/pin')
-def unpin_comment(comment_id: int, user=Depends(administrator)):
+def unpin_comment(comment_id: int, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return {'pinned': coding_comments.set_pinned(db, comment_id, False)}
@@ -391,27 +392,27 @@ def remote_result(sid: int, payload: RemoteResult, user=Depends(coding_user)):
 
 
 @router.get('/api/admin/coding/stages')
-def admin_stages(user=Depends(administrator)):
+def admin_stages(user=Depends(require_permission('coding'))):
     with connect() as db:
         return {'items': catalog.stages(db)}
 
 
 @router.post('/api/admin/coding/stages', status_code=201)
-def create_stage(payload: Stage, user=Depends(administrator)):
+def create_stage(payload: Stage, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.save_stage(db, payload.model_dump())
 
 
 @router.patch('/api/admin/coding/stages/{stage_id}')
-def edit_stage(stage_id: str, payload: StageEdit, user=Depends(administrator)):
+def edit_stage(stage_id: str, payload: StageEdit, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.save_stage(db, payload.model_dump(exclude_unset=True), stage_id)
 
 
 @router.delete('/api/admin/coding/stages/{stage_id}', status_code=204)
-def delete_stage(stage_id: str, user=Depends(administrator)):
+def delete_stage(stage_id: str, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         catalog.delete_stage(db, stage_id)
@@ -421,27 +422,27 @@ def delete_stage(stage_id: str, user=Depends(administrator)):
 @router.get('/api/admin/coding/questions')
 def admin_questions(stage_id: str = Query('', max_length=100), q: str = Query('', max_length=300),
                     status: Literal['', 'all', 'pending', 'approved', 'public', 'rejected', 'draft'] = '',
-                    page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), user=Depends(administrator)):
+                    page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), user=Depends(require_permission('coding'))):
     with connect() as db:
         return catalog.list_questions(db, user, stage_id=stage_id, q=q, status=status, page=page, page_size=page_size)
 
 
 @router.post('/api/admin/coding/questions', status_code=201)
-def admin_create(payload: Question, user=Depends(administrator)):
+def admin_create(payload: Question, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.create_question(db, user, payload.model_dump(), admin=True)
 
 
 @router.patch('/api/admin/coding/questions/{qid}')
-def admin_edit(qid: int, payload: QuestionEdit, user=Depends(administrator)):
+def admin_edit(qid: int, payload: QuestionEdit, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.update_question(db, user, qid, payload.model_dump(exclude_unset=True), admin=True)
 
 
 @router.delete('/api/admin/coding/questions/{qid}', status_code=204)
-def admin_delete(qid: int, user=Depends(administrator)):
+def admin_delete(qid: int, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         catalog.delete_question(db, user, qid, admin=True)
@@ -449,27 +450,27 @@ def admin_delete(qid: int, user=Depends(administrator)):
 
 
 @router.post('/api/admin/coding/questions/{qid}/review')
-def review(qid: int, payload: Review, user=Depends(administrator)):
+def review(qid: int, payload: Review, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return catalog.review(db, user, qid, payload.version, payload.approve, payload.reason)
 
 
 @router.get('/api/admin/coding/settings')
-def settings(user=Depends(administrator)):
+def settings(user=Depends(require_permission('coding'))):
     with connect() as db:
         return practice.settings(db)
 
 
 @router.put('/api/admin/coding/settings')
-def change_settings(payload: Settings, user=Depends(administrator)):
+def change_settings(payload: Settings, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return practice.set_settings(db, user, payload.questions_per_reward, payload.credits_per_reward)
 
 
 @router.post('/api/admin/coding/import-luogu')
-def import_luogu(payload: LuoguImport, user=Depends(administrator)):
+def import_luogu(payload: LuoguImport, user=Depends(require_permission('coding'))):
     try:
         result = coding_platforms.problem('luogu', payload.problem_id)
     except luogu_catalog.LuoguCatalogError as error:
@@ -478,7 +479,7 @@ def import_luogu(payload: LuoguImport, user=Depends(administrator)):
 
 
 @router.post('/api/admin/coding/import-leetcode')
-def import_leetcode(payload: LeetCodeImport, user=Depends(administrator)):
+def import_leetcode(payload: LeetCodeImport, user=Depends(require_permission('coding'))):
     return load_platform_problem('leetcode', payload.slug)
 
 

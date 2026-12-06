@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 /** Browse current AI trend reports and edit the selected report as an administrator. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify } from "./ui.js?v=20261114-ui-v17";
@@ -127,7 +128,7 @@ async function loadPeriod() {
     if (revision !== requestRevision) return;
     selectedTrend = result.item;
     renderReport(selectedTrend);
-    if (state.adminMode) renderEditor();
+    if (state.adminMode && hasAdminPermission(state.user,'trends')) renderEditor();
   } catch (error) {
     if (revision === requestRevision) notify(error.message, "error");
   } finally {
@@ -144,7 +145,7 @@ function buildPage() {
     el("p", "按周、月、年整理最具影响力的 AI 前沿科技进展。"));
   heading.append(copy);
 
-  const admin = el("section", "", "panel trend-admin-panel"); admin.id = "trendAdminPanel"; admin.hidden = !state.adminMode;
+  const admin = el("section", "", "panel trend-admin-panel"); admin.id = "trendAdminPanel"; admin.hidden = !(state.adminMode && hasAdminPermission(state.user,'trends'));
   const adminHeading = el("div", "", "trend-admin-heading");
   const adminCopy = el("div", "", "trend-admin-copy");
   adminCopy.append(el("span", "EDITORIAL DESK", "eyebrow"), el("h2", "趋势内容管理"),

@@ -67,7 +67,8 @@ def test_backups_are_superadmin_only_including_upload_and_restore(client):
         assert restore(client, actor, b'invalid').status_code == expected
     catalog = client.get('/api/admin/backups/modules', headers=owner).json()
     assert len(catalog) == 12
-    assert next(m for m in catalog if m['id'] == 'accounts')['rows'] == 4
+    from app.services.admin_access import PERMISSION_IDS
+    assert next(m for m in catalog if m['id'] == 'accounts')['rows'] == 4 + 2 * len(PERMISSION_IDS)
 
 
 def test_archive_keeps_passwords_and_key_but_excludes_live_sessions(client):
@@ -294,7 +295,7 @@ def test_complete_backup_covers_all_persistent_tables_and_restores_them(client):
     with connect() as db:
         existing = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
     exported = {t for m in backups.MODULES for t in m['tables']}
-    assert existing == exported | set(backups.TRANSIENT_TABLES)
+    assert existing == exported | set(backups.TRANSIENT_TABLES) | set(backups.LOCAL_HISTORY_TABLES)
     response = preview(client, owner, content)
     assert response.status_code == 200, response.text
     assert response.json()['files'] > 0  # The default course assets are included.
@@ -390,3 +391,48 @@ def test_restore_preserves_id_highwater_even_for_records_deleted_before_backup(c
     with connect() as db:
         assert db.execute("SELECT seq FROM sqlite_sequence WHERE name='training_questions'").fetchone()[0] == 999999
         assert allocate_user_id(db) == 501
+
+
+def test_account_backup_preserves_explicit_admin_permissions(client):
+    from app.db import connect
+    owner = root(client)
+    with connect() as db:
+        uid = db.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        db.execute('DELETE FROM admin_permissions WHERE user_id=?', (uid,))
+        db.execute('INSERT INTO admin_permissions VALUES (?,?)', (uid, 'courses'))
+    content = export(client, owner, ['accounts'])
+    with zipfile.ZipFile(io.BytesIO(content)) as bundle:
+        grants = json.loads(bundle.read('accounts/admin_permissions.json'))['rows']
+        assert [grant for grant in grants if grant['user_id'] == uid] == [{'user_id': uid, 'permission': 'courses'}]
+    with connect() as db:
+        db.execute('DELETE FROM admin_permissions WHERE user_id=?', (uid,))
+    response = restore(client, owner, content)
+    assert response.status_code == 200, response.text
+    manager = login(client, 'manager')
+    assert client.get('/api/me', headers=manager).json()['admin_permissions'] == ['courses']
+    assert client.get('/api/admin/home-layout', headers=manager).status_code == 403
+
+
+@pytest.mark.parametrize('kind', ['missing', 'unknown', 'student'])
+def test_invalid_backup_admin_permissions_fail_closed(client, kind):
+    from app.db import connect
+    owner = root(client)
+    content = export(client, owner, ['accounts'])
+    def corrupt(files, manifest):
+        name = 'accounts/admin_permissions.json'
+        if kind == 'missing':
+            del files[name]
+        else:
+            doc = json.loads(files[name])
+            if kind == 'unknown':
+                doc['rows'][0]['permission'] = 'future_all_access'
+            else:
+                with connect() as db:
+                    uid = db.execute("SELECT id FROM users WHERE username='alice'").fetchone()[0]
+                doc['rows'][0]['user_id'] = uid
+            files[name] = json.dumps(doc).encode()
+    invalid = rewrite(content, corrupt)
+    response = restore(client, owner, invalid)
+    assert response.status_code == 422, response.text
+    manager = login(client, 'manager')
+    assert client.get('/api/admin/home-layout', headers=manager).status_code == 200

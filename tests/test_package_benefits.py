@@ -3,6 +3,14 @@ from test_system import client, login
 from test_service_packages import setup_accounts, create_package
 from test_course_access import paid_course
 from test_course_learning import create_ready_course
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def manual_feishu_worker(monkeypatch):
+    """Drive scheduled checks explicitly so lifecycle threads cannot race assertions."""
+    from app.services import package_benefits
+    monkeypatch.setattr(package_benefits, 'start', lambda: None)
 
 
 def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
@@ -13,7 +21,7 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     with connect() as db:
         db.execute('UPDATE users SET can_training=0,can_coding=0,can_practice=0,can_interview=0,can_exam=0 WHERE id=?', (bid,))
     benefits = {'modules': ['training', 'coding', 'interview', 'exam'], 'gift_points': 21,
-                'course_ids': [paid['id'], private['id']], 'contest_ids': [], 'feishu_resources': []}
+                'course_ids': [paid['id'], private['id']], 'feishu_chat_ids': [], 'feishu_resources': []}
     package = create_package(client, manager, benefits=benefits)
     assert package['benefits'] == benefits
     path = f'/api/admin/users/{bid}/package-purchases'
@@ -32,6 +40,8 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     package_student = next(row for row in managed_course['enrollment_summary']['students'] if row['id'] == bid)
     assert package_student['source'] == '套餐授权'
     assert package_student['started'] is False
+    assert any(row['id'] == package['id'] and row['name'] == package['name']
+               for row in managed_course['package_access_packages'])
     mine = client.get('/api/courses?scope=mine', headers=bob).json()['items']
     assert {paid['id'], private['id']} <= {row['id'] for row in mine}
     from datetime import date, timedelta
@@ -59,35 +69,42 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 200
 
 
-def test_package_purchase_automatically_grants_contest_access_and_revokes_with_membership(client):
+def test_contest_package_selection_grants_existing_package_members(client):
     import time
     manager, _, bob, bid = setup_accounts(client)
     now = time.time()
+    package = create_package(client, manager)
     contest = client.post('/api/admin/contests', headers=manager, json={
         'title': '套餐专属模拟赛', 'starts': now - 10, 'ends': now + 3600,
+        'package_ids': [package['id']],
         'problems': [{'title': '加法', 'statement': '计算 A+B', 'remote_problem_id': 'P1001'}],
     })
     assert contest.status_code == 200, contest.text
     cid = contest.json()['id']
-    package = create_package(client, manager, benefits={'contest_ids': [cid]})
     path = f'/api/admin/users/{bid}/package-purchases'
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
     purchase = client.post(path, headers=manager, json={'package_id': package['id']})
     assert purchase.status_code == 201, purchase.text
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 200
     purchase_id = purchase.json()['items'][0]['id']
-    benefits = client.get(f'{path}/{purchase_id}/benefits', headers=manager).json()
-    assert any(grant['kind'] == 'contest' and grant['target'] == str(cid) for grant in benefits['grants'])
-    assert client.get('/api/admin/contests', headers=manager).json()[0]['id'] == cid
     roster = client.get(f'/api/admin/contests/{cid}/participants', headers=manager).json()
     assert roster['participant_ids'] == []
+    assert roster['package_ids'] == [package['id']]
     assert roster['package_participant_ids'] == [bid]
-    assert 'package_ids' not in client.get('/api/admin/contest-participants', headers=manager).json()[0]
+    assert any(item['id'] == package['id'] and item['name'] == package['name']
+               for item in roster['available_packages'])
+    contest_payload = {'title': '套餐专属模拟赛', 'starts': now - 10, 'ends': now + 3600,
+                       'participant_ids': [], 'package_ids': []}
+    updated = client.put(f'/api/admin/contests/{cid}', headers=manager, json=contest_payload)
+    assert updated.status_code == 200, updated.text
+    assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
+    contest_payload['package_ids'] = [package['id']]
+    assert client.put(f'/api/admin/contests/{cid}', headers=manager, json=contest_payload).status_code == 200
     assert client.delete(f'{path}/{purchase_id}', headers=manager).status_code == 204
     assert client.get(f'/api/contests/{cid}', headers=bob).status_code == 403
 
 
-def test_package_contest_benefits_reject_unknown_contests(client):
+def test_package_benefits_do_not_configure_contest_access(client):
     manager, *_ = setup_accounts(client)
     response = client.post('/api/admin/service-packages', headers=manager, json={
         'name': '无效比赛权益', 'price_yuan': '10', 'benefits': {'contest_ids': [999999]},
@@ -95,7 +112,124 @@ def test_package_contest_benefits_reject_unknown_contests(client):
     assert response.status_code == 422
 
 
-def test_package_rejects_unowned_courses_and_bad_resources(client):
+def test_package_editor_chat_options_return_available_group_names(client, monkeypatch):
+    from app.services import feishu_permissions
+    manager, _, _, _ = setup_accounts(client)
+    monkeypatch.setattr(feishu_permissions, 'list_chats', lambda: [
+        {'chat_id': 'oc_classroom', 'name': '复试答疑群'},
+    ])
+    response = client.get('/api/admin/feishu/chats', headers=manager)
+    assert response.status_code == 200, response.text
+    assert response.json() == [{'chat_id': 'oc_classroom', 'name': '复试答疑群'}]
+    _, alice, _, _ = setup_accounts(client)
+    assert client.get('/api/admin/feishu/chats', headers=alice).status_code == 403
+
+
+def test_package_benefits_store_selected_feishu_chats(client):
+    manager, *_ = setup_accounts(client)
+    created = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    assert created['benefits']['feishu_chat_ids'] == ['oc_classroom']
+    invalid = client.post('/api/admin/service-packages', headers=manager, json={
+        'name': '无效群聊', 'price_yuan': '10', 'benefits': {'feishu_chat_ids': ['not-a-chat-id']},
+    })
+    assert invalid.status_code == 422
+
+
+def test_existing_package_without_chat_field_can_still_be_purchased(client):
+    import json
+    from app.db import connect
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager)
+    legacy = dict(package['benefits'])
+    legacy.pop('feishu_chat_ids')
+    with connect() as db:
+        db.execute('UPDATE service_packages SET benefits=? WHERE id=?', (json.dumps(legacy), package['id']))
+    response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager,
+                           json={'package_id': package['id']})
+    assert response.status_code == 201, response.text
+
+
+def test_group_list_errors_are_actionable_and_not_cached(client, monkeypatch):
+    from app.services import feishu_permissions
+    manager, *_ = setup_accounts(client)
+    def unavailable():
+        raise feishu_permissions.GrantError('请启用机器人并发布应用版本后重试')
+    monkeypatch.setattr(feishu_permissions, 'list_chats', unavailable)
+    response = client.get('/api/admin/feishu/chats', headers=manager)
+    assert response.status_code == 503
+    assert response.json()['detail'] == '请启用机器人并发布应用版本后重试'
+    assert response.headers['cache-control'] == 'no-store'
+
+
+def test_chat_package_purchase_validates_feishu_recipient_before_recording(client):
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
+        'package_id': package['id'],
+        'feishu_recipient': {'member_type': 'mobile', 'member_id': 'not-a-phone'},
+    })
+    assert response.status_code == 422
+    assert response.json()['detail'] == '请输入 11 位手机号或含国际区号的手机号'
+    assert client.get(f'/api/admin/users/{uid}/package-purchases', headers=manager).json()['items'] == []
+
+
+def test_package_purchase_adds_member_to_selected_feishu_chat(client, monkeypatch):
+    from app.services import feishu_permissions
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    added = []
+    monkeypatch.setattr(feishu_permissions, 'invite_user', lambda recipient: {
+        'status': 'already_member', 'user_id': 'ou_student',
+    })
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
+    monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: added.append((chat_id, user_id)))
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: (chat, user) in added)
+    response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    details = client.get(f'/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits', headers=manager).json()
+    group_grant = next(grant for grant in details['grants'] if grant['kind'] == 'feishu')
+    assert group_grant['status'] == 'granted'
+    assert group_grant['target'] == 'oc_classroom'
+    assert added == [('oc_classroom', 'ou_student')]
+
+
+def test_package_chat_invitation_waits_for_org_acceptance_then_adds_user(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    invitations, additions = [], []
+    monkeypatch.setattr(feishu_permissions, 'invite_user', lambda recipient: invitations.append(recipient) or {
+        'status': 'invited', 'user_id': 'ou_student',
+    })
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: (_ for _ in ()).throw(
+        feishu_permissions.PendingAcceptance(user_id)))
+    monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: additions.append((chat_id, user_id)))
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: (chat, user) in additions)
+    response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    grant = client.get(f'/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits', headers=manager).json()['grants'][0]
+    assert grant['status'] == 'pending'
+    assert '等待用户接受' in grant['error']
+    with connect() as db:
+        db.execute('UPDATE package_benefit_grants SET updated=? WHERE purchase_id=?', (time.time() - 61, purchase_id))
+        db.execute('UPDATE package_feishu_checks SET checked=0,lease_until=0')
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
+    assert package_benefits.process_pending_invitations() == 1
+    final = client.get(f'/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits', headers=manager).json()['grants'][0]
+    assert final['status'] == 'granted'
+    assert len(invitations) == 1
+    assert additions == [('oc_classroom', 'ou_student')]
+
+
+def test_package_accepts_admin_managed_courses_and_rejects_invalid_benefits(client):
     manager, alice, _, _ = setup_accounts(client)
     other_course = create_ready_course(client, manager, '其他管理员课程')
     from app.db import connect
@@ -103,8 +237,11 @@ def test_package_rejects_unowned_courses_and_bad_resources(client):
         alice_id = client.get('/api/me', headers=alice).json()['id']
         db.execute('UPDATE live_courses SET owner_id=? WHERE id=?', (alice_id, other_course['id']))
     base = {'name': '套餐', 'price_yuan': '10'}
+    response = client.post('/api/admin/service-packages', headers=manager,
+                           json={**base, 'benefits': {'course_ids': [other_course['id']]}})
+    assert response.status_code == 201, response.text
     for benefits in ({'modules': ['unknown']}, {'gift_points': True}, {'gift_points': -1},
-                     {'course_ids': [999999]}, {'course_ids': [other_course['id']]},
+                     {'course_ids': [999999]},
                      {'feishu_resources': [{'url': 'https://evil.example/docx/abc', 'permission': 'view'}]},
                      {'feishu_resources': [{'url': 'https://my.feishu.cn/docx/abc?password=secret', 'permission': 'view'}]},
                      {'feishu_resources': [{'url': 'https://my.feishu.cn/docx/abc', 'permission': 'owner'}]}):
@@ -199,6 +336,7 @@ def test_transient_feishu_failure_retries_automatically_with_backoff(client, mon
     assert waiting['attempts'] == 1 and len(calls) == 1
     with connect() as db:
         db.execute('UPDATE package_benefit_grants SET updated=? WHERE purchase_id=?', (time.time() - 61, purchase_id))
+        db.execute('UPDATE package_feishu_checks SET checked=0,lease_until=0')
 
     package_benefits.process_pending_invitations()
     still_waiting = next(grant for grant in client.get(endpoint, headers=manager).json()['grants'] if grant['kind'] == 'feishu')
@@ -330,3 +468,83 @@ def test_one_invitation_is_reused_for_every_feishu_resource_in_a_package(client,
             "SELECT payload FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu' ORDER BY id", (purchase_id,))]
     assert statuses == ['invited', 'invited']
     assert len(calls) == 1
+
+
+def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions as feishu, package_benefits
+    manager, _, bob, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={
+        'gift_points': 7, 'feishu_resources': [{'url': 'https://my.feishu.cn/docx/Legacy123'}],
+    })
+    additions, members = [], set()
+    monkeypatch.setattr(feishu, 'invite_user', lambda recipient: {'status': 'already_member', 'user_id': 'ou_student'})
+    monkeypatch.setattr(feishu, '_require_active_member', lambda user: None)
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: (chat, user) in members, raising=False)
+    def add(chat, user):
+        additions.append((chat, user))
+        members.add((chat, user))
+    monkeypatch.setattr(feishu, 'add_chat_member', add)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    client.delete(f'{base}/{purchase}', headers=manager)
+    current = client.post(base, headers=manager, json={'package_id': package['id']}).json()['items'][0]['id']
+    endpoint = f'{base}/{current}/benefits'
+    assert package_benefits.process_pending_invitations() == 1
+    assert client.get(endpoint, headers=manager).json()['feishu']['configuration_required']
+    client.patch(f"/api/admin/service-packages/{package['id']}", headers=manager,
+                 json={'benefits': {'gift_points': 99, 'feishu_chat_ids': ['oc_classroom']}})
+    def tick():
+        with connect() as db:
+            db.execute('UPDATE package_feishu_checks SET checked=?,lease_until=0', (time.time()-61,))
+        return package_benefits.process_pending_invitations()
+    assert tick() == 1
+    final = client.get(endpoint, headers=manager).json()
+    assert final['source_purchase_id'] == purchase
+    assert final['benefits']['gift_points'] == 7
+    assert final['feishu']['missing_chat_ids'] == []
+    grants = [g for g in final['grants'] if g['kind'] == 'feishu' and g['payload'].get('chat_id')]
+    assert len(grants) == 1 and grants[0]['status'] == 'granted'
+    assert tick() == 1
+    assert additions == [('oc_classroom', 'ou_student')]
+    members.clear()  # A previously granted member has left the required chat.
+    assert tick() == 1
+    assert additions == [('oc_classroom', 'ou_student')] * 2
+    assert client.get('/api/me', headers=bob).json()['points'] == 7
+    client.delete(f'{base}/{current}', headers=manager)
+    assert tick() == 0
+
+
+def test_worker_retries_failed_group_jobs_but_does_not_confirm_unverified_membership(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions as feishu, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    monkeypatch.setattr(feishu, 'invite_user', lambda recipient: {'status': 'already_member', 'user_id': 'ou_student'})
+    monkeypatch.setattr(feishu, '_require_active_member', lambda user: None)
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: False, raising=False)
+    def fail(chat, user):
+        raise feishu.GrantError('机器人缺少群成员管理权限')
+    monkeypatch.setattr(feishu, 'add_chat_member', fail)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    endpoint = f'{base}/{purchase}/benefits'
+    assert client.get(endpoint, headers=manager).json()['grants'][0]['status'] == 'failed'
+    monkeypatch.setattr(feishu, 'add_chat_member', lambda chat, user: None)
+    with connect() as db:
+        db.execute('UPDATE package_benefit_grants SET updated=?', (time.time()-61,))
+    package_benefits.process_pending_invitations()
+    grant = client.get(endpoint, headers=manager).json()['grants'][0]
+    assert grant['status'] == 'pending'
+    assert '核实' in grant['error']
+    monkeypatch.setattr(feishu, 'is_chat_member', lambda chat, user: True)
+    with connect() as db:
+        db.execute('UPDATE package_feishu_checks SET checked=?,lease_until=0', (time.time()-61,))
+    package_benefits.process_pending_invitations()
+    assert client.get(endpoint, headers=manager).json()['grants'][0]['status'] == 'granted'

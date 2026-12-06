@@ -1,4 +1,5 @@
 """Presentation upload, private previews and recorded introduction completion."""
+from app.services.admin_access import require_permission, has_permission
 import hashlib
 import shutil
 import time
@@ -144,7 +145,7 @@ def start_interview(iid: int, user=Depends(interview_user)):
 
 
 @router.get('/api/admin/interviews/{iid}/presentation/pages/{page}')
-def admin_page(iid: int, page: int, user=Depends(administrator)):
+def admin_page(iid: int, page: int, user=Depends(require_permission('interviews'))):
     from app.services.auth import reviewable_interview
     with connect() as db:
         reviewable_interview(db, iid, user)

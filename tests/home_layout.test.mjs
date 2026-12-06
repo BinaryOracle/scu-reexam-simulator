@@ -47,3 +47,62 @@ test('resource links retain training sections and open external destinations wit
   assert.equal(external.children[1].text, '<img onerror=alert(1)>');
   assert.equal(internal.children[0].tag, 'strong');
 });
+
+test('deleting content and groups still targets the displayed row after sorting', async () => {
+  const roots = new Map();
+  const el = (tag, text = '', className = '') => ({
+    tag, text, className, children: [], dataset: {},
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren() { this.children = []; },
+    setAttribute() {}, addEventListener() {}, querySelectorAll() { return []; },
+  });
+  const root = el('main'); roots.set('homeLayoutAdmin', root);
+  const context = vm.createContext({ el, $: id => roots.get(id), state: {},
+    button: (text, action, className) => ({ ...el('button', text, className), action }),
+    confirmAction: async () => true, bindLayoutSort: () => () => {},
+    mountHomeResourceIndex: () => () => {},
+    window: { addEventListener() {} },
+  });
+  vm.runInContext(source, context);
+  vm.runInContext(`draft = { revision: 1, blocks: [
+    { id: 'b', title: 'B', type: 'resources', enabled: true, items: [
+      { id: 'b2', title: 'B2', enabled: true, stars: 0 },
+      { id: 'b1', title: 'B1', enabled: true, stars: 0 }] },
+    { id: 'a', title: 'A', type: 'resources', enabled: true, items: [] }
+  ] }; renderEditor();`, context);
+  const content = () => root.children.find(node => node.className === 'layout-blocks');
+  const firstGroup = content().children[0];
+  const itemList = firstGroup.children.find(node => node.className === 'layout-items');
+  const itemControls = itemList.children[1].children.find(node => node.className === 'layout-controls');
+  await itemControls.children.at(-1).action();
+  assert.equal(vm.runInContext('draft.blocks[0].items.map(item => item.id).join(",")', context), 'b2');
+  const header = content().children[0].children[0];
+  await header.children.find(node => node.className === 'layout-controls').children.at(-1).action();
+  assert.equal(vm.runInContext('draft.blocks.map(block => block.id).join(",")', context), 'a');
+});
+
+
+test('editor mounts a directory for all draft groups and cleans it before rebuilding', () => {
+  const el = (tag, text = '', className = '') => ({
+    tag, text, className, children: [], dataset: {},
+    append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; },
+    setAttribute() {}, addEventListener() {}, querySelectorAll() { return []; },
+  });
+  const root = el('main'), mounts = []; let disposed = 0;
+  const context = vm.createContext({ el, $: () => root, state: {},
+    button: (text, action, className) => ({ ...el('button', text, className), action }),
+    bindLayoutSort: () => () => {}, window: { addEventListener() {} },
+    mountHomeResourceIndex(target, blocks, sections, options) {
+      mounts.push({ target, blocks, sections, options }); return () => { disposed++; };
+    },
+  });
+  vm.runInContext(source, context);
+  vm.runInContext(`draft = { revision: 1, blocks: [
+    { id: 'a', title: '显示分组', type: 'resources', enabled: true, items: [] },
+    { id: 'b', title: '隐藏分组', type: 'resources', enabled: false, items: [] }
+  ] }; renderEditor(); renderEditor();`, context);
+  assert.equal(disposed, 1); assert.equal(mounts.length, 2);
+  assert.equal(mounts[1].target, root); assert.equal(mounts[1].blocks.length, 2);
+  assert.equal(mounts[1].sections[1].className, 'layout-block layout-hidden');
+  assert.equal(mounts[1].options.includeHidden, true); assert.equal(mounts[1].options.scope, 'admin-home');
+});

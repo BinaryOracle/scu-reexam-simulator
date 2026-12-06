@@ -41,6 +41,11 @@ def save_package(db, pid, fields, actor=None):
     if pid is not None and not db.execute('SELECT 1 FROM service_packages WHERE id=?', (pid,)).fetchone():
         raise HTTPException(404, '套餐不存在')
     values = dict(fields)
+    if 'description' in values:
+        from app.services.announcements import package_asset_ids, can_read_package_asset
+        for asset_id in package_asset_ids(values['description']):
+            if actor is None or not can_read_package_asset(db, asset_id, actor):
+                raise HTTPException(403, '套餐不能引用当前管理员无权查看的图片')
     if 'name' in values:
         values['name'] = values['name'].strip()
         if not values['name']:
@@ -49,7 +54,7 @@ def save_package(db, pid, fields, actor=None):
         if source in values:
             values[target] = int(values.pop(source) * 100)
     if 'benefits' in values:
-        from app.services.package_benefits import Benefits, validate_contests, validate_courses
+        from app.services.package_benefits import Benefits, validate_courses
         try:
             benefits = Benefits.model_validate(values['benefits']).model_dump(mode='json')
         except Exception as error:
@@ -58,7 +63,6 @@ def save_package(db, pid, fields, actor=None):
                 raise HTTPException(422, error.errors(include_input=False, include_context=False)) from error
             raise
         validate_courses(db, benefits, actor)
-        validate_contests(db, benefits)
         values['benefits'] = json.dumps(benefits, ensure_ascii=False)
     values['updated'] = time.time()
     if pid is None:
@@ -164,9 +168,9 @@ def add_purchase(db, uid, pid, actor_id, *, recipient=None, actor=None):
     package = db.execute('SELECT * FROM service_packages WHERE id=?', (pid,)).fetchone()
     if not package or not package['enabled']:
         raise HTTPException(409, '套餐不存在或已下架，请刷新后重试')
-    benefits = json.loads(package['benefits'])
-    from app.services.package_benefits import FeishuRecipient, apply
-    if benefits['feishu_resources'] and recipient:
+    from app.services.package_benefits import Benefits, FeishuRecipient, apply
+    benefits = Benefits.model_validate_json(package['benefits']).model_dump(mode='json')
+    if (benefits['feishu_resources'] or benefits['feishu_chat_ids']) and recipient:
         try:
             recipient = FeishuRecipient.model_validate(recipient).model_dump(exclude_none=True)
         except ValueError:

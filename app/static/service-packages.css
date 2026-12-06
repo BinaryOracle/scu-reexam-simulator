@@ -52,7 +52,8 @@
 .interest-admin-list { background: #fffdf9; border: 1px solid var(--line); border-radius: 10px; }
 .interest-admin-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.1fr) auto; gap: 24px; padding: 24px; }
 .interest-admin-row > .interest-admin-actions { align-self: center; }
-.rebate-request-row { grid-template-columns: minmax(110px, .8fr) minmax(100px, .8fr) minmax(120px, 1fr) minmax(190px, 1.5fr) minmax(110px, .8fr) auto; }
+.rebate-request-row { grid-template-columns: minmax(110px, .8fr) minmax(100px, .8fr) minmax(120px, 1fr) minmax(140px, 1.1fr) minmax(190px, 1.5fr) minmax(110px, .8fr) auto; }
+.purchase-interest-list .interest-admin-row { grid-template-columns: minmax(100px, .8fr) minmax(130px, 1.1fr) minmax(120px, 1fr) minmax(140px, 1.1fr) minmax(140px, 1.1fr) minmax(110px, .8fr) auto; }
 .rebate-request-details { gap: 9px !important; }
 .rebate-request-details > strong { color: #47765a !important; font-size: 16px !important; font-variant-numeric: tabular-nums; }
 .rebate-request-details > span { color: #6f6257; font-size: 11px; line-height: 1.7; }
@@ -65,6 +66,9 @@
 .interest-admin-actions .button { min-height: 36px; padding: 7px 13px; font-size: 12px; }
 .interest-admin-row + .interest-admin-row { border-top: 1px solid var(--line); }
 .interest-admin-row > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.interest-admin-contact-line { display: grid; grid-template-columns: 82px minmax(0,1fr); align-items: baseline; gap: 8px; width: 100%; }
+.interest-admin-row > .interest-admin-contact-line { display: grid; align-items: baseline; gap: 8px; }
+.interest-admin-contact-line strong { overflow-wrap: anywhere; }
 .interest-admin-row strong { font-size: 13px; line-height: 1.7; color: var(--ink); }
 .interest-admin-row small { color: #7d7063; font-size: 11px; line-height: 1.8; }
 .interest-admin-package > span { font-size: 13px; color: #814b36; font-weight: 600; }
@@ -78,7 +82,7 @@
 @media (max-width: 800px) {
   .interest-admin-row { grid-template-columns: 1fr 1fr; gap: 22px; }
   .interest-admin-row > .interest-admin-actions { grid-column: 1 / -1; align-items: flex-end; padding-top: 16px; border-top: 1px solid var(--line); }
-  .rebate-request-row { grid-template-columns: 1fr 1fr; }
+  .rebate-request-row, .purchase-interest-list .interest-admin-row { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
   .rebate-requests-toolbar { grid-template-columns: minmax(0, 1fr) max-content; gap: 18px 14px; }

@@ -49,7 +49,8 @@ function environment(api = async () => ({})) {
   let confirmation = false;
   const el = (...args) => new Element(...args);
   const button = (text, action, className) => { const node = el('button', text, className); node.action = action; return node; };
-  const context = vm.createContext({ document, el, button, api, state: { token: 'token', user: { is_admin: true } },
+  const context = vm.createContext({ document, el, button, api, state: { token: 'token', user: { is_admin: true, admin_permissions:['training'] } },
+    hasAdminPermission:(user,permission)=>Boolean(user?.is_admin&&(user.is_superadmin||user.admin_permissions?.includes(permission))),
     $: id => body.querySelector(`#${id}`), notify: (...args) => notices.push(args), badge: text => el('span', text),
     emptyState: (title, description, icon = '◉') => { const node = el('div', '', 'empty-state'); node.append(el('span', icon, 'empty-icon'), el('h3', title), el('p', description)); return node; },
     questionMarkdownEditor: node => ({ node, busy: false, dispose() {} }),

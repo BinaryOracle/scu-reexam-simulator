@@ -27,7 +27,7 @@ class Node {
   setAttribute(name, value) { this.attributes[name] = value; }
 }
 
-function buildPage(adminMode) {
+function buildPage(adminMode, granted = true) {
   const root = new Node("main");
   const context = vm.createContext({
     $, el: (tag, text, className) => new Node(tag, text, className),
@@ -36,7 +36,8 @@ function buildPage(adminMode) {
       node.action = action;
       return node;
     },
-    state: { adminMode },
+    state: { adminMode, user: {is_admin:true,admin_permissions:granted?['trends']:[]} },
+    hasAdminPermission: (user, permission) => user.admin_permissions.includes(permission),
     Option: class Option extends Node {
       constructor(text, value) { super("option", text); this.value = value; }
     },
@@ -60,6 +61,7 @@ test("trend management controls are visible only in admin mode", () => {
 
   assert.equal(adminPanel.hidden, false);
   assert.equal(userPanel.hidden, true);
+  assert.equal(buildPage(true,false).children.find(node => node.id === 'trendAdminPanel').hidden,true);
 });
 
 test("trend tabs offer only current week, month and year with week selected", () => {

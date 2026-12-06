@@ -5549,7 +5549,7 @@ td .badge {
   .account-table tbody tr { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .account-table td { display: grid; align-content: start; gap: 6px; width: auto !important; min-width: 0; padding: 10px 12px !important; border: 0; border-bottom: 1px solid #f1ece5; white-space: normal; overflow-wrap: anywhere; }
   .account-cell-label { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(8), .account-table td:last-child { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-table td:last-child { border-bottom: 0; }
   .account-table td > .badge { justify-self: start; }
   .account-name { min-width: 0; }
@@ -5570,7 +5570,7 @@ td .badge {
 .contest-roster-heading h3 { margin: 0; color: var(--ink); font-size: 16px; }
 .contest-roster-count { flex: none; padding: 6px 10px; border-radius: 999px; background: #f3ede3; color: #704b3e; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .contest-roster > .field-help { margin: 7px 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.contest-roster-tools { display: grid; grid-template-columns: minmax(190px, 270px) minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
+.contest-roster-tools { display: grid; grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 10px; }
 .contest-roster-package { min-width: 210px; min-height: 42px; padding: 0 12px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
 .contest-roster-package:focus { border-color: #a35b45; outline: 3px solid rgb(163 91 69 / 14%); }
 .contest-roster-search { min-width: 0; width: 100%; height: 42px; padding: 0 13px; border: 1px solid #ded5c9; border-radius: 7px; background: #fffefa; color: var(--ink); font: inherit; font-size: 13px; }
@@ -5583,6 +5583,10 @@ td .badge {
 .contest-roster-user:hover { background: #faf5eb; }
 .contest-roster-user[data-selected="true"] { background: #f8f1e6; }
 .contest-roster-checkbox { width: 17px; height: 17px; margin: 0; accent-color: #9a4d3b; cursor: pointer; }
+.contest-roster-checkbox:disabled { accent-color: #90969d; cursor: not-allowed; }
+.contest-roster-user[data-automatic="true"] { background: #f5f5f4; cursor: default; }
+.contest-roster-user[data-automatic="true"] .contest-roster-user-avatar { background: #e8e8e6; color: #656b72; }
+.contest-roster-user[data-automatic="true"] .contest-roster-user-state { color: #656b72; }
 .contest-roster-user-identity { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .contest-roster-user-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #eee4d5; color: #794638; font-size: 13px; font-weight: 750; }
 .contest-roster-user[data-selected="true"] .contest-roster-user-avatar { background: #ead6c4; color: #733a30; }
@@ -5591,6 +5595,22 @@ td .badge {
 .contest-roster-user-copy small { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .contest-roster-user-state { color: #8a5b45; font-size: 11px; font-weight: 650; }
 .contest-roster-list > .muted { grid-column: 1 / -1; margin: 0; padding: 24px 16px; text-align: center; }
+.contest-package-access { margin-top: 16px; padding: 15px 16px; border: 1px solid #e8dfd3; border-radius: 9px; background: #fffdf8; }
+.contest-package-access-heading { margin: 0; color: var(--ink); font-size: 14px; }
+.contest-package-access > .field-help { margin: 5px 0 12px; }
+.contest-package-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.contest-package-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid #e5ded3; border-radius: 8px; background: #fff; cursor: pointer; }
+.contest-package-option.is-selected { border-color: #bd806d; background: #fbf3eb; }
+.contest-package-option input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #9a4d3b; }
+.contest-package-copy { display: grid; gap: 3px; min-width: 0; }
+.contest-package-copy strong { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.contest-package-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.course-package-access-summary { margin-top: 16px; padding: 15px 16px; border: 1px solid #e7ded2; border-radius: 9px; background: #fffdf8; }
+.course-package-access-summary > strong { color: var(--ink); font-size: 14px; }
+.course-package-access-summary > p { margin: 5px 0 12px; }
+.course-package-access-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-package-access-chip { padding: 6px 10px; border: 1px solid #d9e4dc; border-radius: 999px; background: #f2f8f2; color: #426b4d; font-size: 12px; font-weight: 650; }
+.course-package-access-chip.is-disabled { border-color: #e5ddd2; background: #f5f1eb; color: #85796b; }
 .announcement-reminder-setting { display: grid !important; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 3px 10px !important; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: #fffdf8; }
 .announcement-reminder-setting input { grid-row: 1 / span 2; width: 17px; height: 17px; margin: 2px 0 0; accent-color: #9a4d3b; }
 .announcement-reminder-setting > span:first-of-type { color: var(--ink); font-size: 13px; font-weight: 650; }
@@ -5688,7 +5708,7 @@ td .badge {
 .account-table-wrap::-webkit-scrollbar { height: 8px; }
 .account-table-wrap::-webkit-scrollbar-track { background: #f4f0ea; }
 .account-table-wrap::-webkit-scrollbar-thumb { border: 2px solid #f4f0ea; border-radius: 8px; background: #c5b6a7; }
-.account-table { width: 1797px; min-width: 1797px; table-layout: fixed; white-space: normal; }
+.account-table { width: 1947px; min-width: 1947px; table-layout: fixed; white-space: normal; }
 .account-table th, .account-table td { padding: 14px 11px; vertical-align: middle; overflow-wrap: anywhere; }
 .account-table th { color: #8c7a6c; background: #f8f6f2; font-size: 10px; }
 .account-table tbody tr { border-bottom: 1px solid #eee9e3; transition: background-color .15s ease; }
@@ -5700,10 +5720,11 @@ td .badge {
 .account-table th:nth-child(5), .account-table td:nth-child(5) { width: 150px; }
 .account-table th:nth-child(6), .account-table td:nth-child(6) { width: 150px; }
 .account-table th:nth-child(7), .account-table td:nth-child(7) { width: 150px; }
-.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 220px; }
-.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 120px; }
-.account-table th:nth-child(10), .account-table td:nth-child(10) { width: 150px; }
-.account-table th:nth-child(11), .account-table td:nth-child(11) { width: 190px; }
+.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 150px; }
+.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 220px; }
+.account-table th:nth-child(10), .account-table td:nth-child(10) { width: 120px; }
+.account-table th:nth-child(11), .account-table td:nth-child(11) { width: 150px; }
+.account-table th:nth-child(12), .account-table td:nth-child(12) { width: 190px; }
 .account-table th:nth-child(-n+4), .account-table td:nth-child(-n+4) { position: sticky; z-index: 2; }
 .account-table th:nth-child(1), .account-table td:nth-child(1) { left: 0; }
 .account-table th:nth-child(2), .account-table td:nth-child(2) { left: 210px; }
@@ -5737,7 +5758,7 @@ td .badge {
 @media (max-width: 1250px) {
   .account-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account-filters .button { width: 100%; }
-  .account-table { min-width: 1797px; }
+  .account-table { min-width: 1947px; }
 }
 @media (max-width: 1300px) {
   .account-table-wrap { overflow: visible; }
@@ -5749,7 +5770,7 @@ td .badge {
   .account-cell-label { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
   .account-table td.account-referrer-empty-cell { display: flex; flex-direction: column; align-items: stretch; }
   .account-table td.account-referrer-empty-cell .account-cell-label { align-self: stretch; text-align: left; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-table td:last-child { border-bottom: 0; }
   .account-password-cell .password-control { display: flex; align-items: center; gap: 6px; }
   .account-password-cell input { width: auto; min-width: 0; flex: 1; }
@@ -5769,7 +5790,7 @@ td .badge {
   .account-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; }
   .account-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
   .account-table td { min-width: 0; padding: 10px 12px !important; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-service-input { font-size: 12px; }
   .account-table .table-actions .text-button { min-height: 34px; padding: 7px 8px !important; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .account-table .table-actions .text-button.danger { border-color: #ead1c7; background: #fff9f7; }

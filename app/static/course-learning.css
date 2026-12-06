@@ -134,6 +134,8 @@ body.course-center-active{background:var(--course-canvas)}
 #liveContent .course-roster-person-copy{display:grid;gap:3px;min-width:0}
 #liveContent .course-roster-person-copy small{overflow:hidden;color:var(--course-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 #liveContent .course-roster-person input{width:16px;height:16px;margin:0}
+#liveContent .course-roster-person input:disabled{accent-color:#90969d;cursor:not-allowed}
+#liveContent .course-roster-person[data-automatic="true"] .course-enrollment-student{background:#f2f3f3;color:#656b72;border-color:#e1e3e5}
 #liveContent .course-enrollment-summary{display:grid;gap:12px;padding:16px 0;border-top:1px solid var(--course-line)}
 #liveContent .course-enrollment-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #liveContent .course-enrollment-summary-heading>strong{font-size:13px;font-weight:650}

@@ -1,4 +1,7 @@
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261205-workbook-copy-v1";
+import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-audit-v1';
+import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-v1';
+import {setupAdministratorManagement,refreshAdministrators,clearAdministrators} from './administrator-management.js?v=20261206-admin-access-v1';
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-admin-access-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
@@ -9,7 +12,7 @@ import {
   hasUnsavedWork,
   pauseInterviewAudio,
   clearInterviewState,
-} from "./interview.js?v=20261122-points-guidance-v1";
+} from "./interview.js?v=20261206-admin-access-v1";
 import {
   refreshContests,
   createContest,
@@ -17,24 +20,24 @@ import {
   suspendContestWorkspace,
   setupContestCreation,
   requestJudgeSubmit,
-} from "./contest.js?v=20261205-package-entitlements-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261205-package-entitlements-v1";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261205-floating-replay-v1";
+} from "./contest.js?v=20261206-admin-access-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261206-admin-access-v1";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-admin-access-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
-import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261205-floating-replay-v1";
+import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-public-first-v1";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
-import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261205-feishu-package-mobile-v1";
-import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261115-layout-v1";
+import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261206-resource-index-v2";
+import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261204-feedback-v1";
-import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261205-centralized-rewards-v1";
-import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261206-admin-access-v1";
+import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-pagination-v1";
+import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261205-package-entitlements-v1';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-admin-access-v1';
 
 configureCodingBridge(requestJudgeSubmit);
 
@@ -50,10 +53,12 @@ const views = {
   trainingAdmin: { label: "训练题库", refresh: refreshTrainingAdmin },
   servicePackages: { label: "套餐管理", refresh: refreshPackageManagement },
   packageStore: { label: "服务套餐", refresh: refreshPackageStore },
+  administrators: { label: "管理员管理", refresh: refreshAdministrators },
+  operationLogs: { label: "操作日志", refresh: refreshOperationLogs },
   users: { label: "用户管理", refresh: refreshUsers },
   questionBank: { label: "面试题库", refresh: refreshQuestionBank },
   vouchers: { label: "积分与卡密", refresh: refreshVouchers },
-  systemSettings: { label: "系统设置", refresh: async () => { await Promise.all([refreshLuoguSettings(), refreshFeishuSettings(), refreshModelSettings(), refreshBackupModules()]); } },
+  systemSettings: { label: "系统设置", refresh: async () => { await Promise.all([refreshLuoguSettings(), refreshFeishuSettings(), refreshModelSettings(), ...(state.user.is_superadmin ? [refreshBackupModules()] : [])]); } },
   profile: { label: "个人主页", refresh: refreshProfile },
   referrals: { label: "邀请返利", refresh: refreshReferrals },
   interview: {
@@ -131,10 +136,7 @@ function syncSidebarToggle() {
 }
 
 function allowedViews(user = requireAuthenticatedUser()) {
-  if (state.adminMode)
-    return user.is_admin
-      ? ["live", "users", "servicePackages", "questionBank", "trainingAdmin", "codingAdmin", "announcementsAdmin", "homeLayoutAdmin", "vouchers", "systemSettings", "trends", "interview", "contest", "profile"]
-      : ["adminDenied"];
+  if (state.adminMode) return adminAllowedViews(user);
   const views = ["home", "packageStore", "referrals", "training", "trends", "coding", "live", "profile"];
   if (user.can_interview) views.push("interview");
   if (user.can_exam) views.push("contest");
@@ -146,6 +148,11 @@ function configureAccess() {
   for (const item of document.querySelectorAll("[data-view]"))
     item.hidden = !allowed.includes(item.dataset.view);
   $("managementTools").hidden = !(state.adminMode && user.is_admin);
+  $('exportBackup').closest('.panel').hidden = !user.is_superadmin;
+  $('backupRestoreStatus').closest('.panel').hidden = !user.is_superadmin;
+  const navigation = document.querySelector('.sidebar nav');
+  const order = state.adminMode ? adminAllowedViews(user) : FRONTEND_VIEW_ORDER;
+  for (const view of order) { const item = navigation.querySelector(`[data-view="${view}"]`); if(item) navigation.append(item); }
   $("frontendEntry").hidden = !state.adminMode;
   $("identity").textContent = user.username;
   $("avatar").textContent = user.username.slice(0, 1).toUpperCase();
@@ -161,6 +168,8 @@ async function show(view, force = false, { historyMode = "push", authenticatedUs
   if (view !== "live" && liveActive() && !await allowLiveNavigation()) return;
   if (view !== "contest") suspendContestWorkspace();
   clearVisiblePasswords();
+  clearAdministrators();
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   const user = authenticatedUser || await api("/me");
@@ -404,6 +413,7 @@ async function logout() {
   if (!await allowLiveNavigation()) return;
   if (hasUnsavedWork() && !await confirmAction("有尚未保存的面试内容或已选择的 PPT，退出后需要重新准备。", { title: "退出登录？", confirmText: "退出登录" })) return;
   await api("/logout", { method: "POST" });
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   clearInterviewState();
@@ -446,6 +456,7 @@ window.addEventListener("account-access-updated", () =>
 );
 let updatingAccess = false;
 window.addEventListener("session-expired", () => {
+  clearOperationLogs();
   document.documentElement.classList.remove("session-restoring", "live-restoring");
   clearProfilePassword();
   clearTransfers();
@@ -466,6 +477,7 @@ window.addEventListener("session-expired", () => {
   $("loginError").hidden = false;
 });
 window.addEventListener("account-session-ended", event => {
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   $("loginEmail").value = event.detail.deleted ? "" : state.user?.email || "";
@@ -506,16 +518,44 @@ window.addEventListener("access-denied", async () => {
   if (updatingAccess || !state.user) return;
   updatingAccess = true;
   try {
-    await show(currentView, true, { historyMode: "none" });
-  } catch (error) {
-    notify(error.message, "error");
-  } finally {
-    updatingAccess = false;
-  }
+    const previousUser = state.user;
+    const user = await api('/me');
+    const revoked = revokedAdminPermissions(previousUser,user);
+    const allowed = state.adminMode ? adminAllowedViews(user) : allowedViews(user);
+    state.user = user;
+    configureAccess();
+    if (state.adminMode) {
+      for (const key of Object.keys(views)) if (!allowed.includes(key)) {
+        const node = $(key); if(node) node.hidden = true;
+      }
+      for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+      clearAdministrators(); clearOperationLogs(); clearTrainingAdmin(); clearCodingAdmin();
+      if (!allowed.includes(currentView)) {
+        // Drop the detached restricted content before displaying the next granted view.
+        for (const node of document.querySelectorAll('#userList,#questionBankList,#interviewList,#contestList,#administratorRows')) node.replaceChildren();
+        clearLive();
+        await show(allowed[0], true, {historyMode:'replace',authenticatedUser:user});
+        notify('后台权限已变更，已更新可访问的栏目。','error');
+      } else notify('此操作未获授权，请联系超级管理员。','error');
+    } else if (revoked.length) {
+      for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+      if(currentView === 'live' && revoked.includes('courses')) {
+        clearLive();
+        writeAppRoute('live', {replace:true});
+        await refreshLive();
+      } else if(currentView === 'coding' && revoked.includes('coding')) {
+        clearCoding();
+        await refreshCoding();
+      } else if(currentView === 'trends' && revoked.includes('trends')) await refreshTrends();
+      notify('管理权限已变更，已更新当前页面。学习功能可继续使用。','error');
+    }
+  } catch (error) { notify(error.message, 'error'); }
+  finally { updatingAccess = false; }
 });
 configureShell();
 configureSidebar();
 setupAdmin();
+setupAdministratorManagement();
 setupCredits();
 const inviteFromLink = new URLSearchParams(location.search).get('invite');
 if (inviteFromLink && $('loginInvitationCode')) {

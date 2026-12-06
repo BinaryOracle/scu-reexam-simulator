@@ -171,6 +171,14 @@ class Archive:
                         if column in backups.PATH_COLUMNS and isinstance(value, str) and Path(value).is_absolute():
                             raise BackupError('备份中的绝对文件路径未转换，请重新导出')
                 self.tables[table] = doc
+        if 'accounts' in self.modules:
+            from app.services.admin_access import PERMISSION_IDS
+            users = {row['id']: row for row in self.tables['users']['rows']}
+            for grant in self.tables['admin_permissions']['rows']:
+                account = users.get(grant.get('user_id'))
+                if (grant.get('permission') not in PERMISSION_IDS or not account
+                        or account.get('is_admin') != 1):
+                    raise BackupError('备份包含无效的管理员模块权限，请检查账号与授权记录后重新导出')
         if set(self.modules) & {'accounts', 'settings'}:
             allowed.add('credentials/password-view.key')
             self.source_cipher = Fernet(self.bundle.read('credentials/password-view.key'))

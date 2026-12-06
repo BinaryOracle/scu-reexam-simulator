@@ -85,6 +85,21 @@ sh scripts/prepare_judge.sh
 
 仅部署网站和面试、上机功能时，可直接使用公网 IP 和 Let’s Encrypt 的短期 IP 证书，无需自有域名。已验证的 systemd、Nginx、续期和评测镜像配置见 [IP HTTPS 部署配置](../deploy/linux/README.md)。普通公网 HTTP IP 不属于浏览器安全来源，不能正常使用麦克风或屏幕共享；公网 Nginx 应将 HTTP 跳转至证书对应的 HTTPS IP。本机 `http://localhost` 和回环地址属于浏览器例外。
 
+### 热点趋势自动刷新
+
+确认运行进程实际读取的配置文件：公网 systemd 部署通常通过 `SCU_CONFIG=/etc/scu/config.toml` 指定文件，不会自动使用仓库中的 `config.toml`。需要每天早上更新时，在该文件设置：
+
+```toml
+[trends]
+auto_refresh = true
+refresh_time = "06:00" # 北京时间，不受服务器系统时区影响
+retry_interval_minutes = 15
+```
+
+修改这些调度配置后重启应用服务（systemd 部署使用 `sudo systemctl restart scu`）。启动时会立即检索并生成当前周、月、年的报告，之后每天北京时间 06:00 刷新；失败的周期每 15 分钟重试，生成成功前保留原有报告。`auto_refresh = false` 会同时关闭启动刷新与每天的定时刷新，但管理员仍可手动刷新，因此手动刷新成功不能证明自动任务已开启。
+
+部署验收时，确认生效配置的 `auto_refresh` 为 `true`，并检查热点趋势三个周期的更新时间。排查时以数据库 `ai_trends.generated_at` 为实际生成时间，`updated_at` 也可能来自管理员编辑正文；日志中的 `Failed to refresh ... AI trend report` 表示生成失败，需检查模型服务配置和公开来源网络连通性。自动任务运行于应用进程内，服务必须持续运行；不要使用 `--lifespan off`。
+
 ### 规划主机与域名
 
 以下命令以 Ubuntu 24.04 LTS、单台 Linux x86-64 主机和公网 IPv4 为例；其他发行版请将包名和服务管理命令换成对应版本。准备至少两个 DNS 名称：`app.example.org` 指向应用反向代理，`media.example.org` 指向 LiveKit 信令入口。部署前将文中的示例域名替换成自己的域名，并确认两条 DNS 记录均已生效。

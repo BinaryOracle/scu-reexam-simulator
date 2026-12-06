@@ -1,4 +1,5 @@
 """Fixed Beijing-day coding assignments, private submission histories and reward accounting."""
+from app.services.admin_access import has_permission
 import json
 import secrets
 import sqlite3
@@ -160,7 +161,7 @@ def checkin(db, user):
 
 def submission(db, sid, user, *, owner_only=False):
     row = db.execute('SELECT s.*,u.is_admin AS owner_admin FROM coding_submissions s JOIN users u ON u.id=s.user_id WHERE s.id=?', (sid,)).fetchone()
-    if row is None or (row['user_id'] != user['id'] and (owner_only or not user['is_admin'] or
+    if row is None or (row['user_id'] != user['id'] and (owner_only or not has_permission(user, 'coding') or
                        (row['owner_admin'] and not user['is_superadmin']))):
         raise HTTPException(404, '提交记录不存在')
     return {key: row[key] for key in row.keys() if key != 'owner_admin'}

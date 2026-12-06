@@ -1,4 +1,5 @@
 """Question discussion storage, threading, reactions, and moderation."""
+from app.services.admin_access import has_permission
 import time
 from fastapi import HTTPException
 
@@ -60,6 +61,6 @@ def set_pinned(db, comment_id, pinned):
 
 def delete(db, comment_id, user):
     row = db.execute('SELECT user_id FROM coding_comments WHERE id=?', (comment_id,)).fetchone()
-    if row is None or (row['user_id'] != user['id'] and not user['is_admin']):
+    if row is None or (row['user_id'] != user['id'] and not has_permission(user, 'coding')):
         raise HTTPException(404, '评论不存在')
     db.execute('DELETE FROM coding_comments WHERE id=?', (comment_id,))

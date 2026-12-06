@@ -200,6 +200,11 @@
 .coding-stage-toolbar p { max-width: 720px; margin: 0; color: #89796d; font-size: 12px; line-height: 1.7; }
 .coding-stage-add { flex: none; min-height: 40px; padding: 9px 16px; border-radius: 7px; font-size: 13px; }
 .coding-admin-list { display: grid; gap: 12px; margin-top: 18px; }
+.coding-admin-pagination { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 26px 0 8px; padding: 6px; }
+.coding-admin-pagination > span { min-width: 92px; color: #75665d; font-size: 12px; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.coding-admin-pagination .button { min-width: 78px; min-height: 36px; padding: 8px 13px; border-radius: 9px; font-size: 12px; }
+.coding-admin-pagination .button:not(:disabled):hover { border-color: #c49e81; background: #fcf4e8; color: #7f432f; }
+.coding-admin-pagination .button:disabled { opacity: .42; cursor: not-allowed; }
 .coding-admin-question { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px; }
 .coding-admin-question > div:first-child { min-width: 0; }
 .coding-admin-question h3 { font-size: 16px; margin: 0 0 7px; overflow-wrap: anywhere; }
@@ -283,6 +288,9 @@
   .coding-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .coding-toolbar input { grid-column: 1 / -1; }
   .coding-toolbar select { min-width: 0; max-width: 100%; font-size: 12px; }
+  .coding-admin-pagination { gap: 8px; margin-top: 22px; }
+  .coding-admin-pagination > span { min-width: 78px; }
+  .coding-admin-pagination .button { min-width: 70px; padding-inline: 10px; }
   .coding-admin-question { align-items: stretch; flex-direction: column; padding: 18px; }
   .coding-admin-question .coding-actions { justify-content: flex-end; }
   .coding-stage-toolbar { align-items: flex-start; gap: 16px; padding: 18px; }

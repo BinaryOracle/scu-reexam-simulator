@@ -26,3 +26,16 @@ test('an empty filtered result does not select or clear any users', () => {
   assert.equal(toggleFilteredRosterSelection(selected, []), false);
   assert.deepEqual([...selected], [2]);
 });
+
+test('batch selection skips automatic members without adding or removing manual grants', () => {
+  for (const initial of [[], [1]]) {
+    const selected = new Set(initial);
+    const automatic = new Set([1]);
+    assert.equal(toggleFilteredRosterSelection(selected, users, automatic), true);
+    assert.deepEqual([...selected], [...initial, 2]);
+    assert.equal(toggleFilteredRosterSelection(selected, users, automatic), false);
+    assert.deepEqual([...selected], initial);
+    assert.equal(toggleFilteredRosterSelection(selected, [users[0]], automatic), false);
+    assert.deepEqual([...selected], initial);
+  }
+});

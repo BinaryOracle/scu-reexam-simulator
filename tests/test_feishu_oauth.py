@@ -30,7 +30,9 @@ def begin(client, headers):
     response = client.post('/api/feishu/oauth/connect', headers=headers)
     assert response.status_code == 200, response.text
     query = parse_qs(urlparse(response.json()['authorization_url']).query)
-    assert set(query['scope'][0].split()) == {'docs:permission.member:create', 'offline_access'}
+    assert set(query['scope'][0].split()) == {
+        'docs:permission.member:create', 'im:chat.members:write_only', 'offline_access',
+    }
     assert query['code_challenge_method'] == ['S256']
     return query['state'][0]
 
@@ -47,7 +49,8 @@ def provider(monkeypatch, *, expires=7200, scopes=None):
             'code': 0, 'data': {
                 'access_token': 'private-access-' + str(len(calls)), 'expires_in': expires,
                 'refresh_token': 'private-refresh-' + str(len(calls)), 'refresh_token_expires_in': 604800,
-                'scope': scopes if scopes is not None else 'docs:permission.member:create offline_access',
+                'scope': scopes if scopes is not None else
+                    'docs:permission.member:create im:chat.members:write_only offline_access',
             },
         })
     factory = httpx.Client
@@ -61,6 +64,25 @@ def test_oauth_management_requires_superadmin(client):
         assert client.post('/api/feishu/oauth/connect', headers=headers).status_code == expected
         assert client.delete('/api/feishu/oauth/connection', headers=headers).status_code == expected
     assert client.get('/api/feishu/oauth/status').status_code == 401
+
+
+def test_permission_scope_change_requires_admin_to_reconnect(client):
+    from app.services import feishu_oauth, feishu_settings
+    from app.services.password_vault import encrypt_password
+    headers = prepare(client)
+    with connect() as db:
+        config = feishu_settings.credentials(db)
+        old_fingerprint = feishu_oauth._digest(json.dumps([
+            config['app_id'], config['app_secret'], feishu_settings.redirect_uri(db),
+        ]))
+        feishu_oauth._write(db, feishu_oauth.CONNECTION_KEY, {
+            'generation': 'old-consent', 'fingerprint': old_fingerprint,
+            'tokens_encrypted': encrypt_password(json.dumps({})),
+            'refresh_expires_at': time.time() + 3600,
+        })
+    status = client.get('/api/feishu/oauth/status', headers=headers).json()
+    assert status['needs_reconnect'] is True
+    assert '权限范围' in status['message']
 
 
 def test_organization_invitation_settings_require_department_and_are_admin_managed(client):
@@ -206,7 +228,7 @@ def test_oauth_exchange_accepts_top_level_token_fields(client, monkeypatch):
         lambda request: httpx.Response(200, json={
             'code': 0, 'access_token': 'private-access', 'expires_in': 7200,
             'refresh_token': 'private-refresh', 'refresh_token_expires_in': 604800,
-            'scope': 'docs:permission.member:create offline_access',
+            'scope': 'docs:permission.member:create im:chat.members:write_only offline_access',
         }))))
     response = client.get('/api/feishu/oauth/callback', params={'state': state, 'code': 'test-code'},
                           follow_redirects=False)

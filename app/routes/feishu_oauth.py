@@ -1,4 +1,5 @@
 """Superadministrator Feishu connection actions and browser-bound OAuth callback."""
+from app.services.admin_access import require_permission
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.db import connect
@@ -11,12 +12,12 @@ COOKIE = 'feishu_oauth_binding'
 
 def superadministrator(user=Depends(administrator)):
     if not user['is_superadmin']:
-        raise HTTPException(403, '仅超级管理员可以连接飞书资料管理账号')
+        raise HTTPException(403, '仅超级管理员可以连接飞书管理员账号')
     return user
 
 
 @router.get('/status')
-def connection_status(response: Response, user=Depends(administrator)):
+def connection_status(response: Response, user=Depends(require_permission('system_settings'))):
     response.headers['Cache-Control'] = 'no-store'
     with connect() as db:
         return feishu_oauth.status(db)

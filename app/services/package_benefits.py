@@ -1,6 +1,8 @@
 """Validated package benefits, atomic local grants, and durable external grant jobs."""
 import json
 import re
+import logging
+import threading
 import time
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -8,6 +10,9 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 
 MODULES = {'training': 'can_training', 'coding': 'can_coding', 'interview': 'can_interview', 'exam': 'can_exam'}
+_logger = logging.getLogger(__name__)
+_stop = threading.Event()
+_thread = None
 RESOURCE_PATHS = {'drive/folder': 'folder', 'docx': 'docx', 'docs': 'doc', 'doc': 'doc',
                   'sheets': 'sheet', 'base': 'bitable', 'wiki': 'wiki', 'file': 'file', 'slides': 'slides'}
 def resource_location(url):
@@ -45,13 +50,21 @@ class Benefits(BaseModel):
     modules: list[Literal['training', 'coding', 'interview', 'exam']] = Field(default_factory=list, max_length=4)
     gift_points: StrictInt = Field(default=0, ge=0, le=1000000)
     course_ids: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list, max_length=500)
-    contest_ids: list[Annotated[StrictInt, Field(gt=0)]] = Field(default_factory=list, max_length=500)
+    feishu_chat_ids: list[StrictStr] = Field(default_factory=list, max_length=20)
     feishu_resources: list[FeishuResource] = Field(default_factory=list, max_length=20)
 
-    @field_validator('modules', 'course_ids', 'contest_ids')
+    @field_validator('modules', 'course_ids')
     @classmethod
     def unique_values(cls, values):
         return list(dict.fromkeys(values))
+
+    @field_validator('feishu_chat_ids')
+    @classmethod
+    def unique_chat_ids(cls, values):
+        normalized = [value.strip() for value in values]
+        if any(not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', value) for value in normalized):
+            raise ValueError('请选择有效的飞书群聊')
+        return list(dict.fromkeys(normalized))
 
     @field_validator('feishu_resources')
     @classmethod
@@ -112,38 +125,51 @@ def initialize(db):
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         access_start_date TEXT, access_end_date TEXT,
         PRIMARY KEY(purchase_id,course_id))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS package_feishu_checks(
+        purchase_id INTEGER PRIMARY KEY REFERENCES service_package_purchases(id) ON DELETE CASCADE,
+        checked REAL NOT NULL DEFAULT 0,lease_until REAL NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '')''')
     db.execute('CREATE INDEX IF NOT EXISTS package_course_user ON package_course_grants(user_id,course_id)')
-    db.execute('''CREATE TABLE IF NOT EXISTS package_contest_grants(
-        purchase_id INTEGER NOT NULL,
+    db.execute('''CREATE TABLE IF NOT EXISTS contest_service_packages(
         contest_id INTEGER NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
-        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        PRIMARY KEY(purchase_id,contest_id))''')
-    db.execute('CREATE INDEX IF NOT EXISTS package_contest_user ON package_contest_grants(user_id,contest_id)')
+        package_id INTEGER NOT NULL REFERENCES service_packages(id) ON DELETE CASCADE,
+        PRIMARY KEY(contest_id,package_id))''')
+    db.execute('CREATE INDEX IF NOT EXISTS contest_packages_by_package ON contest_service_packages(package_id,contest_id)')
+    package_grants = {row['name'] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'package_contest_grants' in package_grants:
+        db.execute('''INSERT OR IGNORE INTO contest_service_packages(contest_id,package_id)
+            SELECT DISTINCT g.contest_id,p.package_id FROM package_contest_grants g
+            JOIN service_package_purchases p ON p.id=g.purchase_id
+            WHERE EXISTS (SELECT 1 FROM contests c WHERE c.id=g.contest_id)''')
+        db.execute('DROP TABLE package_contest_grants')
+    for row in db.execute('SELECT id,benefits FROM service_packages').fetchall():
+        benefits = json.loads(row['benefits'] or '{}')
+        if 'contest_ids' in benefits:
+            for contest_id in benefits['contest_ids']:
+                db.execute('''INSERT OR IGNORE INTO contest_service_packages(contest_id,package_id)
+                    SELECT id,? FROM contests WHERE id=?''', (row['id'], contest_id))
+            benefits.pop('contest_ids')
+            db.execute('UPDATE service_packages SET benefits=? WHERE id=?',
+                       (json.dumps(benefits, ensure_ascii=False), row['id']))
     db.execute('''UPDATE package_benefit_grants SET status='granted',error='飞书组织邀请已发送，无需等待用户接受',
-        lease_until=0,updated=? WHERE kind='feishu' AND status='pending' AND payload LIKE '%"invited_user_id"%' ''',
+        lease_until=0,updated=? WHERE kind='feishu' AND status='pending' AND payload LIKE '%"resource"%'
+        AND payload LIKE '%"invited_user_id"%' ''',
         (time.time(),))
     db.execute('''UPDATE package_benefit_grants SET status='failed',error='旧版文档授权流程已停用；如需邀请，请在套餐明细中使用手机号重新发送组织邀请',
-        lease_until=0,updated=? WHERE kind='feishu' AND status IN ('pending','processing')''', (time.time(),))
+        lease_until=0,updated=? WHERE kind='feishu' AND status IN ('pending','processing')
+        AND payload LIKE '%"resource"%' ''', (time.time(),))
 
 
 def validate_courses(db, benefits, actor):
-    """Allow packages to grant only courses managed by the registering administrator."""
-    from app.services.live import manage
+    """Require a module grant before registering published course benefits."""
+    from app.services.admin_access import has_permission
     for cid in benefits['course_ids']:
         course = db.execute('SELECT * FROM live_courses WHERE id=?', (cid,)).fetchone()
         if not course:
             raise HTTPException(422, f'课程 {cid} 不存在，请重新选择')
-        if not manage(course, actor):
+        if not any(has_permission(actor, permission) for permission in ('packages', 'users')):
             raise HTTPException(403, '套餐只能配置当前管理员可管理的课程')
         if course['publication_status'] != 'published':
             raise HTTPException(422, f'课程「{course["title"]}」尚未发布，不能加入套餐')
-
-
-def validate_contests(db, benefits):
-    """Reject package access grants that refer to contests no longer in the catalog."""
-    for cid in benefits['contest_ids']:
-        if not db.execute('SELECT 1 FROM contests WHERE id=?', (cid,)).fetchone():
-            raise HTTPException(422, f'比赛 {cid} 不存在，请重新选择')
 
 
 def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
@@ -155,8 +181,7 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
                    (previous['benefits_snapshot'], previous['benefit_source_id'], purchase_id))
         return
     validate_courses(db, benefits, actor)
-    validate_contests(db, benefits)
-    if benefits['feishu_resources'] and recipient is None:
+    if (benefits['feishu_resources'] or benefits['feishu_chat_ids']) and recipient is None:
         raise HTTPException(422, '该套餐需要发送飞书组织邀请，请填写用户的飞书手机号')
     snapshot = {**benefits, 'feishu_recipient': recipient}
     db.execute('UPDATE service_package_purchases SET benefits_snapshot=?,benefit_source_id=? WHERE id=?',
@@ -187,11 +212,10 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
             VALUES (?,?,?,?,?)''', (purchase_id, cid, uid, start, end))
         db.execute('DELETE FROM course_library_hidden WHERE course_id=? AND user_id=?', (cid, uid))
         record('course', cid, {'title': course['title'], 'access_start_date': start, 'access_end_date': end})
-    for cid in benefits['contest_ids']:
-        db.execute('INSERT INTO package_contest_grants(purchase_id,contest_id,user_id) VALUES (?,?,?)',
-                   (purchase_id, cid, uid))
     for index, resource in enumerate(benefits['feishu_resources']):
         record('feishu', index, {'resource': resource, 'recipient': recipient}, 'pending')
+    for chat_id in benefits['feishu_chat_ids']:
+        record('feishu', chat_id, {'chat_id': chat_id, 'recipient': recipient}, 'pending')
 
 
 def details(db, uid, purchase_id):
@@ -201,67 +225,234 @@ def details(db, uid, purchase_id):
     grants = [{**dict(grant), 'payload': json.loads(grant['payload'])} for grant in db.execute('''SELECT
                 id,kind,target,payload,status,attempts,error,updated FROM package_benefit_grants
                 WHERE purchase_id=? ORDER BY id''', (row['benefit_source_id'],))]
-    grants.extend({'kind': 'contest', 'target': str(grant['contest_id']),
-                   'payload': {'title': grant['title']}, 'status': 'granted', 'attempts': 0,
-                   'error': '', 'updated': row['created']}
-                  for grant in db.execute('''SELECT g.contest_id,c.title FROM package_contest_grants g
-                      JOIN contests c ON c.id=g.contest_id WHERE g.purchase_id=? ORDER BY g.contest_id''',
-                                          (row['benefit_source_id'],)))
+    package = db.execute('SELECT benefits,enabled FROM service_packages WHERE id=?', (row['package_id'],)).fetchone()
+    configured = json.loads(package['benefits']).get('feishu_chat_ids', []) if package else []
+    recorded = {grant['payload'].get('chat_id') for grant in grants if grant['kind'] == 'feishu'}
     return {'benefits': json.loads(row['benefits_snapshot']), 'source_purchase_id': row['benefit_source_id'],
-            'grants': grants}
+            'grants': grants, 'feishu': {
+                'configured_chat_ids': configured,
+                'missing_chat_ids': [chat for chat in configured if chat not in recorded],
+                'configuration_required': not configured and any(
+                    grant['kind'] == 'feishu' and 'resource' in grant['payload'] for grant in grants),
+                'check_error': (db.execute('SELECT error FROM package_feishu_checks WHERE purchase_id=?',
+                    (row['benefit_source_id'],)).fetchone() or {'error': ''})['error'],
+            }}
 
 
-def process_purchase(purchase_id):
-    """Send one organization invitation for all Feishu resources in a package."""
+def sync_feishu_chats(db, uid, purchase_id):
+    """Add missing current chat grants without replaying purchase rewards.
+
+    The caller owns an immediate transaction. Re-registered purchases share their
+    original grant source; existing chat jobs and their processing leases are preserved.
+    """
+    result = details(db, uid, purchase_id)
+    active = db.execute('''SELECT 1 FROM service_package_purchases p JOIN service_packages s ON s.id=p.package_id
+        WHERE p.id=? AND p.user_id=? AND p.removed IS NULL AND s.enabled=1''', (purchase_id, uid)).fetchone()
+    if not active or not result['feishu']['configured_chat_ids']:
+        raise HTTPException(409, '请先在启用的套餐中选择飞书群聊；已移除的购买记录不再自动入群')
+    recipient = result['benefits'].get('feishu_recipient') or next((
+        grant['payload'].get('recipient') for grant in result['grants'] if grant['kind'] == 'feishu'
+        and grant['payload'].get('recipient')), None)
+    if not recipient:
+        mobile = db.execute('SELECT feishu_mobile FROM users WHERE id=?', (uid,)).fetchone()['feishu_mobile']
+        recipient = {'member_type': 'mobile', 'member_id': mobile}
+    try:
+        recipient = FeishuRecipient.model_validate(recipient).model_dump(exclude_none=True)
+    except ValueError:
+        raise HTTPException(422, '购买记录没有有效的飞书手机号，请先完善用户的飞书手机号') from None
+    for chat in result['feishu']['missing_chat_ids']:
+        db.execute('''INSERT OR IGNORE INTO package_benefit_grants
+            (purchase_id,kind,target,payload,status,updated) VALUES (?,'feishu',?,?,'pending',?)''',
+            (result['source_purchase_id'], chat,
+             json.dumps({'chat_id': chat, 'recipient': recipient}, ensure_ascii=False), time.time()))
+    return len(result['feishu']['missing_chat_ids'])
+
+
+def process_purchase(purchase_id, *, reconcile_chat_ids=None):
+    """Invite a purchaser to the selected Feishu chats after organization membership is active."""
     from app.db import connect
     from app.services import feishu_permissions
     from app.config import load_config
     lease = load_config()['feishu']['lease_seconds']
     with connect() as db:
-        row = db.execute('SELECT benefit_source_id FROM service_package_purchases WHERE id=?', (purchase_id,)).fetchone()
+        row = db.execute('''SELECT p.benefit_source_id,s.benefits FROM service_package_purchases p
+            JOIN service_packages s ON s.id=p.package_id JOIN users u ON u.id=p.user_id
+            WHERE p.id=? AND p.removed IS NULL AND s.enabled=1 AND u.is_active=1''', (purchase_id,)).fetchone()
         if not row:
             return
         source_id = row['benefit_source_id']
+        current_chats = set(json.loads(row['benefits']).get('feishu_chat_ids', []))
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             now = time.time()
-            jobs = db.execute("SELECT id,payload,status,attempts FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu'", (source_id,)).fetchall()
-            eligible = [job for job in jobs if job['status'] in ('pending', 'failed')]
+            jobs = db.execute("SELECT id,payload,status,attempts,lease_until FROM package_benefit_grants WHERE purchase_id=? AND kind='feishu'", (source_id,)).fetchall()
+            eligible = [job for job in jobs if (
+                'chat_id' not in json.loads(job['payload']) or json.loads(job['payload'])['chat_id'] in current_chats) and (
+                reconcile_chat_ids is None or json.loads(job['payload']).get('chat_id') in reconcile_chat_ids) and (
+                job['status'] in ('pending', 'failed') or
+                (job['status'] == 'granted' and reconcile_chat_ids is not None) or
+                (job['status'] == 'processing' and job['lease_until'] <= now))]
             if not eligible:
                 return
             for job in eligible:
                 db.execute("UPDATE package_benefit_grants SET status='processing',attempts=attempts+1,lease_until=?,updated=? WHERE id=?",
                            (now + lease, now, job['id']))
-            payload = json.loads(eligible[0]['payload'])
-            ids = [job['id'] for job in eligible]
-        error = ''
+            legacy_jobs = [job for job in eligible if 'resource' in json.loads(job['payload'])]
+            chat_jobs = [job for job in eligible if 'chat_id' in json.loads(job['payload'])]
+        if legacy_jobs:
+            _process_legacy_feishu_grants(legacy_jobs, feishu_permissions, connect)
+        if chat_jobs:
+            _process_feishu_chat_grants(chat_jobs, feishu_permissions, connect)
+
+
+def _save_feishu_grant(connect, job, status, error='', payload=None):
+    payload = payload if payload is not None else json.loads(job['payload'])
+    with connect() as db:
+        db.execute('''UPDATE package_benefit_grants SET status=?,error=?,payload=?,lease_until=0,updated=?
+            WHERE id=? AND status='processing' AND attempts=? ''',
+            (status, error, json.dumps(payload, ensure_ascii=False), time.time(), job['id'], job['attempts']+1))
+
+
+def _process_legacy_feishu_grants(jobs, feishu_permissions, connect):
+    """Keep already configured document grants on their previous organization-invite behavior."""
+    try:
+        invitation = feishu_permissions.invite_user(json.loads(jobs[0]['payload'])['recipient'])
+    except feishu_permissions.TransientGrantError as failure:
+        status, error, invitation = 'failed', str(failure), None
+    except feishu_permissions.GrantError as failure:
+        status, error, invitation = 'failed', str(failure), None
+    except Exception:
+        status, error, invitation = 'failed', '飞书组织邀请处理异常，请检查服务端配置后重试', None
+    else:
+        status, error = 'granted', ''
+    for job in jobs:
+        payload = json.loads(job['payload'])
+        if invitation:
+            payload['invitation_status'] = invitation['status']
+        _save_feishu_grant(connect, job, status, error, payload)
+
+
+def _process_feishu_chat_grants(jobs, feishu_permissions, connect):
+    """Wait for organization acceptance before adding a member to the selected chats."""
+    payloads = {job['id']: json.loads(job['payload']) for job in jobs}
+    first = payloads[jobs[0]['id']]
+    user_id = first.get('invited_user_id')
+    invitation_status = first.get('invitation_status', '')
+    try:
+        if not user_id:
+            invitation = feishu_permissions.invite_user(first['recipient'])
+            user_id = invitation.get('user_id')
+            invitation_status = invitation.get('status', '')
+        if not isinstance(user_id, str) or not user_id:
+            raise feishu_permissions.GrantError('飞书组织邀请没有返回成员标识，请稍后重试')
+        feishu_permissions._require_active_member(user_id)
+    except feishu_permissions.PendingAcceptance as failure:
+        for job in jobs:
+            payload = payloads[job['id']]
+            payload['invited_user_id'] = failure.user_id
+            payload['invitation_status'] = invitation_status or 'invited'
+            _save_feishu_grant(connect, job, 'pending', '组织邀请已发送，等待用户接受；加入组织后会自动进入所选群聊', payload)
+        return
+    except feishu_permissions.TransientGrantError as failure:
+        for job in jobs:
+            _save_feishu_grant(connect, job, 'pending', str(failure), payloads[job['id']])
+        return
+    except feishu_permissions.GrantError as failure:
+        for job in jobs:
+            _save_feishu_grant(connect, job, 'failed', str(failure), payloads[job['id']])
+        return
+    except Exception:
+        for job in jobs:
+            _save_feishu_grant(connect, job, 'failed', '飞书群聊授权处理异常，请检查服务端配置后重试', payloads[job['id']])
+        return
+    for job in jobs:
+        payload = payloads[job['id']]
+        payload.update(invited_user_id=user_id, invitation_status=invitation_status, organization_active=True)
+        payload.pop('chat_status', None)
         try:
-            invitation = feishu_permissions.invite_user(payload['recipient'])
+            if not feishu_permissions.is_chat_member(payload['chat_id'], user_id):
+                feishu_permissions.add_chat_member(payload['chat_id'], user_id)
+                if not feishu_permissions.is_chat_member(payload['chat_id'], user_id):
+                    raise feishu_permissions.TransientGrantError('添加请求已提交，正在核实实际入群状态；系统将自动继续检查')
         except feishu_permissions.TransientGrantError as failure:
-            error = str(failure)
-            invitation = None
+            _save_feishu_grant(connect, job, 'pending', str(failure), payload)
         except feishu_permissions.GrantError as failure:
-            error = str(failure)
-            invitation = None
+            _save_feishu_grant(connect, job, 'failed', str(failure), payload)
         except Exception:
-            error = '飞书组织邀请处理异常，请检查服务端配置后重试'
-            invitation = None
-        with connect() as db:
-            now = time.time()
-            for gid in ids:
-                job = db.execute('SELECT payload FROM package_benefit_grants WHERE id=?', (gid,)).fetchone()
-                job_payload = json.loads(job['payload'])
-                if invitation:
-                    job_payload['invitation_status'] = invitation['status']
-                db.execute('''UPDATE package_benefit_grants SET status=?,error=?,payload=?,lease_until=0,updated=?
-                    WHERE id=? AND status='processing' ''',
-                    ('failed' if error else 'granted', error,
-                     json.dumps(job_payload, ensure_ascii=False), now, gid))
+            _save_feishu_grant(connect, job, 'failed', '添加飞书群成员失败，请检查机器人群权限后重试', payload)
+        else:
+            payload['chat_status'] = 'added'
+            _save_feishu_grant(connect, job, 'granted', '', payload)
 
 
 def process_pending_invitations(limit=50):
-    """Keep the old maintenance hook inert; invitations are never polled after sending."""
-    return 0
+    """Reconcile active purchasers against current package chats once per minute.
+
+    Completed and failed jobs are checked again against real membership. Removed
+    purchases and delisted packages are excluded; local reward snapshots stay intact.
+    """
+    from app.db import connect
+    now = time.time()
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        purchases = db.execute("""SELECT p.id,p.user_id,p.benefit_source_id FROM service_package_purchases p
+            JOIN service_packages s ON s.id=p.package_id
+            LEFT JOIN package_feishu_checks c ON c.purchase_id=p.benefit_source_id
+            JOIN users u ON u.id=p.user_id
+            WHERE p.removed IS NULL AND s.enabled=1 AND u.is_active=1
+            AND (json_array_length(s.benefits,'$.feishu_chat_ids')>0
+                 OR json_array_length(s.benefits,'$.feishu_resources')>0)
+            AND COALESCE(c.checked,0)<=? AND COALESCE(c.lease_until,0)<=?
+            ORDER BY COALESCE(c.checked,0),p.id LIMIT ?""", (now-60, now, limit)).fetchall()
+        for row in purchases:
+            db.execute("""INSERT INTO package_feishu_checks(purchase_id,checked,lease_until,error)
+                VALUES (?,0,?,'') ON CONFLICT(purchase_id) DO UPDATE SET lease_until=excluded.lease_until""",
+                (row['benefit_source_id'], now+300))
+    for row in purchases:
+        error = ''
+        try:
+            with connect() as db:
+                db.execute('BEGIN IMMEDIATE')
+                sync_feishu_chats(db, row['user_id'], row['id'])
+                chats = details(db, row['user_id'], row['id'])['feishu']['configured_chat_ids']
+            process_purchase(row['id'], reconcile_chat_ids=set(chats))
+        except HTTPException as failure:
+            error = str(failure.detail)
+        except Exception as failure:
+            error = '飞书成员核查异常，系统将在下一轮重试'
+            _logger.warning('Feishu purchase %s reconciliation failed (%s)', row['id'], type(failure).__name__)
+        finally:
+            with connect() as db:
+                db.execute('''UPDATE package_feishu_checks SET checked=?,lease_until=0,error=?
+                    WHERE purchase_id=? AND lease_until=?''',
+                    (time.time(), error, row['benefit_source_id'], now+300))
+    return len(purchases)
+
+
+def _run():
+    while not _stop.is_set():
+        try:
+            process_pending_invitations()
+        except Exception as error:
+            _logger.warning('Feishu chat invitations could not be checked (%s)', type(error).__name__)
+        _stop.wait(60)
+
+
+def start():
+    """Poll pending organization invitations while the application is running."""
+    global _thread
+    if _thread and _thread.is_alive():
+        return
+    _stop.clear()
+    _thread = threading.Thread(target=_run, name='feishu-chat-invitations', daemon=True)
+    _thread.start()
+
+
+def stop():
+    """Stop the invitation poller during application shutdown."""
+    _stop.set()
+    if _thread:
+        _thread.join(timeout=20)
 
 
 def requeue_oauth_failed_grants():

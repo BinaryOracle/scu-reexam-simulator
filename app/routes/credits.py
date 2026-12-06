@@ -1,4 +1,5 @@
 """Balance and voucher endpoints; the external shop only receives exported codes."""
+from app.services.admin_access import require_permission, has_permission
 import re
 import secrets
 import sqlite3
@@ -51,7 +52,7 @@ class VoucherPackage(BaseModel):
 
 
 @router.post('/api/admin/voucher-packages', status_code=201)
-def create_package(payload: VoucherPackage, user=Depends(administrator)):
+def create_package(payload: VoucherPackage, user=Depends(require_permission('credits'))):
     key = 'pkg_' + secrets.token_hex(12)
     with connect() as db:
         try:
@@ -63,7 +64,7 @@ def create_package(payload: VoucherPackage, user=Depends(administrator)):
 
 
 @router.delete('/api/admin/voucher-packages/{package}', status_code=204)
-def delete_package(package: str, user=Depends(administrator)):
+def delete_package(package: str, user=Depends(require_permission('credits'))):
     """Permanently delete a package and every issued voucher that belongs to it."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -109,7 +110,7 @@ def redeem(payload: Redeem, user=Depends(current_user)):
 
 
 @router.get('/api/admin/credit-settings')
-def get_settings(user=Depends(administrator)):
+def get_settings(user=Depends(require_permission('credits'))):
     from app.config import load_config
     with connect() as db:
         return {'default_points': points.default_points(db), 'packages': credits.packages(db),
@@ -119,7 +120,7 @@ def get_settings(user=Depends(administrator)):
 
 
 @router.patch('/api/admin/credit-settings')
-def update_settings(payload: CreditSettings, user=Depends(administrator)):
+def update_settings(payload: CreditSettings, user=Depends(require_permission('credits'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         changes = payload.model_dump(exclude_none=True)
@@ -173,7 +174,7 @@ def purchase(payload: Purchase, user=Depends(current_user)):
 
 
 @router.post('/api/admin/vouchers', status_code=201)
-def create_vouchers(payload: VoucherBatch, user=Depends(administrator)):
+def create_vouchers(payload: VoucherBatch, user=Depends(require_permission('credits'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return JSONResponse(credits.generate_vouchers(db, payload.package, payload.count), status_code=201,
@@ -196,7 +197,7 @@ def voucher_filters(package, status, query='', batch=''):
 @router.get('/api/admin/vouchers')
 def list_vouchers(package: Package | None = None, status: Status = 'all', q: str = Query('', max_length=100),
                   batch: str = Query('', max_length=24), page: int = Query(1, ge=1),
-                  page_size: int = Query(50, ge=1, le=200), user=Depends(administrator)):
+                  page_size: int = Query(50, ge=1, le=200), user=Depends(require_permission('credits'))):
     where, values = voucher_filters(package, status, q.strip(), batch)
     with connect() as db:
         table = ' FROM vouchers v LEFT JOIN users u ON u.id=v.redeemed_by'
@@ -211,7 +212,7 @@ def list_vouchers(package: Package | None = None, status: Status = 'all', q: str
 
 @router.get('/api/admin/vouchers/export')
 def export_vouchers(package: Package, status: Status = 'unused', batch: str = Query('', max_length=24),
-                    q: str = Query('', max_length=100), user=Depends(administrator)):
+                    q: str = Query('', max_length=100), user=Depends(require_permission('credits'))):
     """Export one raw code per line for upload to a separate shop, with no shop API."""
     where, values = voucher_filters(package, status, q.strip(), batch)
     with connect() as db:

@@ -78,14 +78,16 @@ def test_selected_contest_roster_protects_details_and_guessed_apis(client):
     assert client.get(f'/api/admin/contests/{cid}/participants', headers=manager).json()['participant_ids'] == [4]
 
 
-def test_course_and_contest_selectors_expose_active_service_package_members(client):
+def test_contest_roster_shows_package_members_and_course_detail_shows_linked_packages(client):
     from test_service_packages import create_package, setup_accounts
+    from test_course_learning import create_ready_course
     manager, alice, _, bob_id = setup_accounts(client)
+    course = create_ready_course(client, manager, '套餐开放课程')
     from app.db import connect
     with connect() as db:
         db.execute('UPDATE users SET feishu_mobile=?,wechat_contact=? WHERE id=?',
                    ('+8613800000042', 'wx-bob-42', bob_id))
-    package = create_package(client, manager, name='笔试专项')
+    package = create_package(client, manager, name='笔试专项', benefits={'course_ids': [course['id']]})
     purchase_path = f'/api/admin/users/{bob_id}/package-purchases'
     bought = client.post(purchase_path, headers=manager, json={'package_id': package['id']})
     assert bought.status_code == 201
@@ -96,11 +98,9 @@ def test_course_and_contest_selectors_expose_active_service_package_members(clie
     assert bob['package_ids'] == [package['id']] and alice_row['package_ids'] == []
     assert bob['feishu_mobile'] == '+8613800000042'
     assert bob['wechat_contact'] == 'wx-bob-42'
-    course_people = client.get('/api/live/people', headers=manager).json()
-    course_bob = next(item for item in course_people if item['id'] == bob_id)
-    assert course_bob['package_ids'] == [package['id']]
-    assert course_bob['feishu_mobile'] == '+8613800000042'
-    assert course_bob['wechat_contact'] == 'wx-bob-42'
+    course_detail = client.get(f"/api/courses/{course['id']}", headers=manager)
+    assert course_detail.status_code == 200, course_detail.text
+    assert any(item['id'] == package['id'] for item in course_detail.json()['package_access_packages'])
 
     purchase_id = bought.json()['items'][0]['id']
     assert client.delete(f'{purchase_path}/{purchase_id}', headers=manager).status_code == 204

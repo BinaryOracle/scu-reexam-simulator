@@ -11,13 +11,13 @@ from app.config import load_config
 
 FORMAT = 'scu-reexam-backup-v2'
 MODULES = (
-    {'id': 'accounts', 'name': '账号与权限', 'description': '账号、权限、密码哈希与加密密码', 'tables': ('users',)},
+    {'id': 'accounts', 'name': '账号与权限', 'description': '账号、权限、密码哈希与加密密码', 'tables': ('users', 'admin_permissions')},
     {'id': 'interviews', 'name': '模拟面试', 'description': '面试、回答、PPT 和录音记录',
      'tables': ('interviews', 'answers', 'presentations', 'interview_start_requests', 'interview_recordings')},
     {'id': 'question_bank', 'name': '面试题库与题目图片', 'description': '面试题库、训练与算法题共用的图片引用',
      'tables': ('question_bank', 'question_markdown_images', 'question_markdown_image_refs')},
     {'id': 'contests', 'name': '上机考试', 'description': '比赛、题目、提交和参赛关系',
-     'tables': ('contests', 'problems', 'submissions', 'contest_participants', 'package_contest_grants')},
+     'tables': ('contests', 'problems', 'submissions', 'contest_participants', 'contest_service_packages')},
     {'id': 'training', 'name': '每日训练', 'description': '训练题库、练习进度、签到与投稿奖励',
      'tables': ('training_collections', 'training_questions', 'training_favorites', 'training_sessions',
                 'training_session_cards', 'training_sequential_progress', 'training_daily_activity',
@@ -40,7 +40,7 @@ MODULES = (
      'tables': ('vouchers', 'voucher_packages', 'credit_ledger', 'points_ledger', 'points_purchases',
                 'credit_transfers', 'leaderboard_settlements', 'leaderboard_reward_grants',
                 'contest_reward_settlements', 'contest_reward_grants', 'service_packages', 'service_package_purchases',
-                'package_benefit_grants', 'package_interests', 'rebate_requests')},
+                'package_benefit_grants', 'package_feishu_checks', 'package_interests', 'rebate_requests')},
     {'id': 'announcements', 'name': '公告与趋势', 'description': '公告、阅读状态与 AI 趋势内容',
      'tables': ('announcements', 'announcement_assets', 'announcement_dismissals', 'announcement_seed_state', 'ai_trends')},
     {'id': 'settings', 'name': '系统设置', 'description': '后台设置、首页配置与加密的模型和飞书凭据', 'tables': ('app_settings',)},
@@ -49,6 +49,8 @@ MODULES = (
 MODULE_BY_ID = {item['id']: item for item in MODULES}
 TRANSIENT_TABLES = ('sessions', 'email_challenges', 'email_auth_limits', 'account_email_challenges',
                     'course_playback_tickets', 'live_playback', 'live_presence', 'speech_cache')
+# These local histories survive every module restore and cannot be overwritten by an archive.
+LOCAL_HISTORY_TABLES = ('admin_operation_logs',)
 PATH_COLUMNS = {'path', 'audio_path', 'directory', 'storage_path'}
 
 

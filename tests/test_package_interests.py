@@ -26,6 +26,10 @@ def test_package_interest_requires_and_saves_feishu_mobile(client, monkeypatch):
     assert response.status_code == 201, response.text
     assert response.json()['contact_type'] == 'phone'
     assert response.json()['contact'] == '+8613800138001'
+    assert response.json()['wechat_id'] == ''
+    assert response.json()['wechat_mobile'] == '+8613800138001'
+    with connect() as db:
+        assert tuple(db.execute('SELECT wechat_id,wechat_mobile FROM users WHERE username=?', ('alice',)).fetchone()) == ('', '+8613800138001')
     assert client.get('/api/me', headers=alice).json()['feishu_mobile'] == '+8613800138000'
     with connect() as db:
         assert db.execute('SELECT wechat_contact FROM users WHERE username=?', ('alice',)).fetchone()[0] == '+8613800138001'
@@ -106,7 +110,7 @@ def test_public_catalog_only_exposes_enabled_package_content(client):
     assert response.status_code == 200
     items = response.json()
     assert len(items) == 1 and items[0]['id'] == package['id']
-    assert set(items[0]) == {'id', 'name', 'price_fen', 'rebate_basis_points', 'feishu_mobile', 'wechat_contact', 'description_html', 'interest'}
+    assert set(items[0]) == {'id', 'name', 'price_fen', 'rebate_basis_points', 'feishu_mobile', 'wechat_contact', 'wechat_id', 'wechat_mobile', 'description_html', 'interest'}
     assert items[0]['rebate_basis_points'] == package['rebate_basis_points']
     assert '<strong>重点训练</strong>' in items[0]['description_html']
     assert items[0]['interest'] is None
@@ -135,7 +139,7 @@ def test_interest_email_snapshot_duplicates_and_no_grants(client, monkeypatch):
     assert response.json()['contact'] == '13800138001'
     assert len(messages) == 1
     assert messages[0]['recipient'] == '3076679680@qq.com'
-    assert all(value in messages[0]['body'] for value in ('alice', '微信绑定手机号：13800138001',
+    assert all(value in messages[0]['body'] for value in ('alice', '微信号：未填写', '微信手机号：13800138001',
         '飞书手机号：13800138000', package['name'], '99.99'))
     assert client.get('/api/me', headers=alice).json()['feishu_mobile'] == '13800138000'
     with connect() as db:
@@ -143,7 +147,7 @@ def test_interest_email_snapshot_duplicates_and_no_grants(client, monkeypatch):
     assert submit(client, alice, package['id']).status_code == 200
     assert submit(client, alice, package['id'], contact='13800138002', feishu_mobile='13800138001').status_code == 200
     assert len(messages) == 2
-    assert '微信绑定手机号：13800138002' in messages[-1]['body']
+    assert '微信手机号：13800138002' in messages[-1]['body']
     assert '飞书手机号：13800138001' in messages[-1]['body']
     assert client.get('/api/me', headers=alice).json()['feishu_mobile'] == '13800138001'
     account = next(user for user in client.get('/api/admin/users', headers=manager).json()
@@ -158,6 +162,8 @@ def test_interest_email_snapshot_duplicates_and_no_grants(client, monkeypatch):
     assert item['id'] == iid and item['package_name'] == package['name']
     assert item['price_fen'] == 9999 and item['mail_status'] == 'sent'
     assert item['username'] == 'alice'
+    assert item['wechat_id'] == '' and item['wechat_mobile'] == '13800138002'
+    assert item['feishu_mobile'] == '13800138001'
     account = next(user for user in client.get('/api/admin/users', headers=manager).json()
                    if user['username'] == 'alice')
     assert account['wechat_contact'] == '13800138002'
@@ -331,6 +337,55 @@ def test_interest_paging_and_delete_respect_admin_visibility(client, monkeypatch
     root_response = client.post('/api/login', json={'username': 'root', 'password': 'root'})
     root = {'Authorization': 'Bearer ' + root_response.json()['token']}
     assert client.delete(f'/api/admin/package-interests/{hidden}', headers=root).status_code == 204
+
+
+def test_purchase_interest_stores_and_lists_wechat_id_and_phone_independently(client, monkeypatch):
+    from app.services import email_auth
+    monkeypatch.setattr(email_auth, 'send_notification', lambda **kwargs: None)
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    package = create_package(client, manager)
+    response = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '13800138001', 'feishu_mobile': '13800138002',
+    })
+    assert response.status_code == 201, response.text
+    row = client.get('/api/admin/package-interests', headers=manager).json()['items'][0]
+    assert (row['wechat_id'], row['wechat_mobile']) == ('alice_id', '13800138001')
+
+    updated = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '13800138003', 'feishu_mobile': '13800138002',
+    })
+    assert updated.status_code == 200
+    row = client.get('/api/admin/package-interests', headers=manager).json()['items'][0]
+    assert row['wechat_mobile'] == '13800138003'
+
+    assert client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': 'not-a-phone', 'feishu_mobile': '13800138002',
+    }).status_code == 422
+
+
+def test_clearing_wechat_phone_keeps_it_blank_when_purchase_interest_is_reopened(client):
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    package = create_package(client, manager)
+    original = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '13800138001', 'feishu_mobile': '13800138002',
+    })
+    assert original.status_code == 201
+
+    cleared = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '', 'feishu_mobile': '13800138002',
+    })
+    assert cleared.status_code == 200
+    assert cleared.json()['wechat_id'] == 'alice_id'
+    assert cleared.json()['wechat_mobile'] == ''
+
+    reopened = client.get('/api/service-packages', headers=alice).json()[0]['interest']
+    assert reopened['wechat_id'] == 'alice_id'
+    assert reopened['wechat_mobile'] == ''
 
 
 def test_delete_interest_blocks_active_delivery_and_cancels_pending_mail(client, monkeypatch):

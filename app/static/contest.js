@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import {
   $,
@@ -23,8 +24,8 @@ import { contestTiming, canOpenContestProblems } from "./contest-timing.mjs?v=20
 import { createCodeDrafts, saveDraftOnShortcut } from "./code-drafts.mjs?v=20261121-drafts-v7";
 import { hasCodeDraft } from "./draft-compat.mjs?v=20261121-cache-compat-v2";
 import { createLayoutStore, mountWorkspaceLayout } from "./workspace-layout.mjs?v=20261121-workspace-v7";
-import { openContestRecords, closeContestRecords } from "./contest-records.js?v=20261122-contest-record-drilldown-v1";
-import { loadContestRoster, resetContestRoster, contestParticipantIds, setupContestRoster } from "./contest-roster.js?v=20261205-package-entitlements-v1";
+import { openContestRecords, closeContestRecords } from "./contest-records.js?v=20261206-admin-access-v1";
+import { loadContestRoster, resetContestRoster, contestParticipantIds, contestPackageIds, setupContestRoster } from "./contest-roster.js?v=20261206-admin-access-v1";
 import { judgePlatform, judgePlatformOptions, judgeProblemUrl, judgeRecordUrl, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
 let contests = [];
@@ -91,7 +92,7 @@ const contestPageSize = 8;
 const bridgeWaiters = new Map();
 const timerNodes = new Map();
 let contestSubmissionPage = 1;
-const managementMode = () => state.adminMode;
+const managementMode = () => state.adminMode && hasAdminPermission(state.user,'contests');
 const contestPath = (path) => `${managementMode() ? "/admin" : ""}${path}`;
 const LANGUAGES = [["cpp11", "C++11"], ["c", "C"], ["python3", "Python 3"], ["java", "Java"], ["go", "Go"]];
 const languageName = language => LANGUAGES.find(([value]) => value === language)?.[1] || language;
@@ -159,10 +160,10 @@ function deadline(contest) {
   return `剩余 ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 function contestCanEnter(contest) {
-  return (state.user.is_admin || contest.can_access !== false) && canOpenContestProblems(contest, Date.now() / 1000, managementMode());
+  return (hasAdminPermission(state.user,'contests') || contest.can_access !== false) && canOpenContestProblems(contest, Date.now() / 1000, managementMode());
 }
 function contestAvailability(contest) {
-  if (!state.user.is_admin && contest.can_access === false) return "未获本场比赛参赛权限，请联系管理员";
+  if (!hasAdminPermission(state.user,'contests') && contest.can_access === false) return "未获本场比赛参赛权限，请联系管理员";
   return Date.now() / 1000 < contest.starts ? "比赛开始后开放题目" : "";
 }
 function contestEntryLabel(contest) {
@@ -393,7 +394,7 @@ async function deleteContest(contest) {
   notify("比赛及其题目、提交记录已删除。");
 }
 async function openContest(contest, { recordHistory = true } = {}) {
-  if (!state.user.is_admin && contest.can_access === false) {
+  if (!hasAdminPermission(state.user,'contests') && contest.can_access === false) {
     renderContestList();
     if (!recordHistory) writeAppRoute("contest", { replace: true });
     notify("你不在本场比赛的参赛名单中，请联系管理员", "error"); return;
@@ -1492,7 +1493,7 @@ export async function createContest() {
   const editing = editingContestId !== null;
   const body = { title: $("contestTitle").value.trim(), starts, ends,
     show_ranking: $("showRanking").checked, ranking_rule: $("rankingRule").value,
-    participant_ids: contestParticipantIds() };
+    participant_ids: contestParticipantIds(), package_ids: contestPackageIds() };
   if (editing) {
     body.judge_mode = editingContestJudgeMode;
     if (editingContestJudgeMode === "luogu") body.problems = selectedContestProblems;

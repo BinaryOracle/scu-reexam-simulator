@@ -1,4 +1,5 @@
 """Authenticated course catalog, authoring, enrollment, and learner progress API."""
+from app.services.admin_access import require_permission, has_permission
 import secrets
 import time
 import os
@@ -261,6 +262,8 @@ def _apply_positions(db, table, parent_column, parent_id, ids):
 def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'),
             q: str = Query(default='', max_length=100), removed: bool = Query(default=False),
             user=Depends(current_user)):
+    if scope == 'managed' and not has_permission(user, 'courses'):
+        raise HTTPException(403, '没有课程管理权限')
     with connect() as db:
         if scope == 'public':
             rows = db.execute('''SELECT c.id,c.title,c.description,c.publication_status,c.access_mode,
@@ -286,7 +289,7 @@ def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'
                 AND instr(lower(c.title),lower(?))>0
                 ORDER BY COALESCE((SELECT MAX(p.updated) FROM course_progress p
                     JOIN course_lessons l ON l.id=p.lesson_id WHERE l.course_id=c.id AND p.user_id=?),0) DESC,c.id DESC''',
-                (date.today().isoformat(), date.today().isoformat(), time.time(), user['id'], date.today().isoformat(), date.today().isoformat(), user['id'], user['id'], user['id'], user['id'], user['id'], user['id'], user['is_admin'], user['is_superadmin'], user['id'],
+                (date.today().isoformat(), date.today().isoformat(), time.time(), user['id'], date.today().isoformat(), date.today().isoformat(), user['id'], user['id'], user['id'], user['id'], user['id'], user['id'], has_permission(user, 'courses'), user['is_superadmin'], user['id'],
                  q.strip(), user['id'])).fetchall()
         else:
             rows = db.execute('''SELECT DISTINCT c.*,u.username host_name FROM live_courses c
@@ -297,7 +300,7 @@ def catalog(scope: str = Query(default='mine', pattern='^(mine|public|managed)$'
                 ORDER BY CASE WHEN ?='mine' THEN COALESCE((SELECT MAX(p.updated) FROM course_progress p
                     JOIN course_lessons l ON l.id=p.lesson_id WHERE l.course_id=c.id AND p.user_id=?),0)
                     ELSE c.id END DESC,c.id DESC''',
-                (user['id'], user['id'], user['is_admin'], q.strip(),
+                (user['id'], user['id'], has_permission(user, 'courses'), q.strip(),
                  scope, user['id'])).fetchall()
             if scope == 'managed':
                 rows = [row for row in rows if live.manage(row, user)]
@@ -359,7 +362,7 @@ def public_course_preview(course_id: int, user=Depends(current_user)):
 
 
 @router.post('', status_code=201)
-def create_course(payload: CourseWrite, user=Depends(administrator)):
+def create_course(payload: CourseWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         row = _save_course(db, payload, user)
@@ -382,7 +385,7 @@ def get_reading_outline(course_id: int, user=Depends(current_user)):
 
 
 @router.patch('/{course_id}')
-def update_course(course_id: int, payload: CourseWrite, user=Depends(administrator)):
+def update_course(course_id: int, payload: CourseWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         before = db.execute('SELECT cover_asset_id FROM live_courses WHERE id=?', (course_id,)).fetchone()
@@ -399,7 +402,7 @@ def update_course(course_id: int, payload: CourseWrite, user=Depends(administrat
 
 
 @router.post('/{course_id}/cover')
-async def upload_course_cover(course_id: int, file: UploadFile = File(...), user=Depends(administrator)):
+async def upload_course_cover(course_id: int, file: UploadFile = File(...), user=Depends(require_permission('courses'))):
     """Store a decoded raster cover for a course the caller can manage."""
     maximum = load_config()['course_media']['cover_max_mb'] * 1024 * 1024
     content = await file.read(maximum + 1)
@@ -470,7 +473,7 @@ def course_cover(course_id: int, user=Depends(current_user)):
 
 
 @router.put('/{course_id}/cover/preset')
-def select_course_cover(course_id: int, payload: dict, user=Depends(administrator)):
+def select_course_cover(course_id: int, payload: dict, user=Depends(require_permission('courses'))):
     """Select a curated preset cover and discard the previous uploaded cover."""
     value = payload.get('cover_value') if isinstance(payload, dict) else None
     if value not in COVER_PRESETS:
@@ -491,7 +494,7 @@ def select_course_cover(course_id: int, payload: dict, user=Depends(administrato
 
 
 @router.post('/markdown/preview', response_class=HTMLResponse)
-def markdown_preview(payload: MarkdownWrite, user=Depends(administrator)):
+def markdown_preview(payload: MarkdownWrite, user=Depends(require_permission('courses'))):
     """Render untrusted editor Markdown through the same safe renderer as lessons."""
     return HTMLResponse(courses.render_lesson_markdown(payload.markdown), headers={
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -587,7 +590,7 @@ def restore_to_library(course_id: int, user=Depends(current_user)):
 
 
 @router.delete('/{course_id}')
-def delete_course(course_id: int, user=Depends(administrator)):
+def delete_course(course_id: int, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         course = courses.require_access(db, course_id, user, manager=True)
@@ -638,7 +641,7 @@ def delete_course(course_id: int, user=Depends(administrator)):
 
 
 @router.post('/{course_id}/sections', status_code=201)
-def add_section(course_id: int, payload: NamedPosition, user=Depends(administrator)):
+def add_section(course_id: int, payload: NamedPosition, user=Depends(require_permission('courses'))):
     with connect() as db:
         courses.require_access(db, course_id, user, manager=True)
         db.execute('BEGIN IMMEDIATE')
@@ -649,7 +652,7 @@ def add_section(course_id: int, payload: NamedPosition, user=Depends(administrat
 
 
 @router.patch('/sections/{section_id}')
-def update_section(section_id: int, payload: NamedPosition, user=Depends(administrator)):
+def update_section(section_id: int, payload: NamedPosition, user=Depends(require_permission('courses'))):
     with connect() as db:
         section = db.execute('SELECT * FROM course_sections WHERE id=?', (section_id,)).fetchone()
         if not section:
@@ -663,7 +666,7 @@ def update_section(section_id: int, payload: NamedPosition, user=Depends(adminis
 
 
 @router.delete('/sections/{section_id}')
-def delete_section(section_id: int, user=Depends(administrator)):
+def delete_section(section_id: int, user=Depends(require_permission('courses'))):
     with connect() as db:
         section = db.execute('SELECT * FROM course_sections WHERE id=?', (section_id,)).fetchone()
         if not section:
@@ -682,7 +685,7 @@ def delete_section(section_id: int, user=Depends(administrator)):
 
 
 @router.put('/{course_id}/sections/order')
-def reorder_sections(course_id: int, payload: IdOrder, user=Depends(administrator)):
+def reorder_sections(course_id: int, payload: IdOrder, user=Depends(require_permission('courses'))):
     with connect() as db:
         courses.require_access(db, course_id, user, manager=True)
         db.execute('BEGIN IMMEDIATE')
@@ -691,7 +694,7 @@ def reorder_sections(course_id: int, payload: IdOrder, user=Depends(administrato
 
 
 @router.post('/sections/{section_id}/lessons', status_code=201)
-def add_lesson(section_id: int, payload: LessonWrite, user=Depends(administrator)):
+def add_lesson(section_id: int, payload: LessonWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         section = db.execute('SELECT * FROM course_sections WHERE id=?', (section_id,)).fetchone()
         if not section:
@@ -708,7 +711,7 @@ def add_lesson(section_id: int, payload: LessonWrite, user=Depends(administrator
 
 
 @router.patch('/lessons/{lesson_id}')
-def update_lesson(lesson_id: int, payload: LessonWrite, user=Depends(administrator)):
+def update_lesson(lesson_id: int, payload: LessonWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         lesson, _ = courses.require_lesson(db, lesson_id, user, manager=True)
         if db.execute('''SELECT 1 FROM live_lessons WHERE course_lesson_id=? AND status='live' ''',
@@ -723,7 +726,7 @@ def update_lesson(lesson_id: int, payload: LessonWrite, user=Depends(administrat
 
 
 @router.put('/sections/{section_id}/lessons/order')
-def reorder_lessons(section_id: int, payload: IdOrder, user=Depends(administrator)):
+def reorder_lessons(section_id: int, payload: IdOrder, user=Depends(require_permission('courses'))):
     with connect() as db:
         section = db.execute('SELECT * FROM course_sections WHERE id=?', (section_id,)).fetchone()
         if not section:
@@ -735,7 +738,7 @@ def reorder_lessons(section_id: int, payload: IdOrder, user=Depends(administrato
 
 
 @router.delete('/lessons/{lesson_id}')
-def delete_lesson(lesson_id: int, user=Depends(administrator)):
+def delete_lesson(lesson_id: int, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         lesson, _ = courses.require_lesson(db, lesson_id, user, manager=True)
@@ -758,7 +761,7 @@ def delete_lesson(lesson_id: int, user=Depends(administrator)):
 
 
 @router.delete('/lesson-items/{item_id}')
-def delete_lesson_item(item_id: int, user=Depends(administrator)):
+def delete_lesson_item(item_id: int, user=Depends(require_permission('courses'))):
     """Remove one content entry from a lesson while preserving its source record."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -779,7 +782,7 @@ def delete_lesson_item(item_id: int, user=Depends(administrator)):
 
 
 @router.put('/lessons/{lesson_id}/items')
-def order_items(lesson_id: int, payload: ItemOrder, user=Depends(administrator)):
+def order_items(lesson_id: int, payload: ItemOrder, user=Depends(require_permission('courses'))):
     with connect() as db:
         courses.require_lesson(db, lesson_id, user, manager=True)
         db.execute('BEGIN IMMEDIATE')
@@ -789,7 +792,7 @@ def order_items(lesson_id: int, payload: ItemOrder, user=Depends(administrator))
 
 @router.post('/lessons/{lesson_id}/assets', status_code=201)
 async def upload_asset(lesson_id: int, kind: str = Query(pattern='^(video|document)$'),
-                       file: UploadFile = File(...), user=Depends(administrator)):
+                       file: UploadFile = File(...), user=Depends(require_permission('courses'))):
     with connect() as db:
         lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
         suffix = Path((file.filename or '').replace('\\', '/')).suffix.lower()
@@ -873,14 +876,14 @@ async def _store_markdown_image(file, course_id, lesson_id, user):
 
 
 @router.post('/{course_id}/markdown-images', status_code=201)
-async def upload_course_markdown_image(course_id: int, file: UploadFile = File(...), user=Depends(administrator)):
+async def upload_course_markdown_image(course_id: int, file: UploadFile = File(...), user=Depends(require_permission('courses'))):
     with connect() as db:
         courses.require_access(db, course_id, user, manager=True)
     return await _store_markdown_image(file, course_id, None, user)
 
 
 @router.post('/lessons/{lesson_id}/markdown-images', status_code=201)
-async def upload_markdown_image(lesson_id: int, file: UploadFile = File(...), user=Depends(administrator)):
+async def upload_markdown_image(lesson_id: int, file: UploadFile = File(...), user=Depends(require_permission('courses'))):
     with connect() as db:
         lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
     return await _store_markdown_image(file, course['id'], lesson['id'], user)
@@ -914,7 +917,7 @@ def markdown_image(image_id: str, user=Depends(current_user)):
 
 
 @router.post('/lessons/{lesson_id}/markdown', status_code=201)
-def create_markdown_asset(lesson_id: int, payload: MarkdownWrite, user=Depends(administrator)):
+def create_markdown_asset(lesson_id: int, payload: MarkdownWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
         db.execute('BEGIN IMMEDIATE')
@@ -922,7 +925,7 @@ def create_markdown_asset(lesson_id: int, payload: MarkdownWrite, user=Depends(a
 
 
 @router.delete('/assets/{asset_id}')
-def delete_asset(asset_id: int, user=Depends(administrator)):
+def delete_asset(asset_id: int, user=Depends(require_permission('courses'))):
     with connect() as db:
         asset = db.execute('SELECT * FROM course_assets WHERE id=?', (asset_id,)).fetchone()
         if not asset:
@@ -1014,7 +1017,7 @@ def markdown_asset(asset_id: int, user=Depends(current_user)):
 
 
 @router.put('/assets/{asset_id}/markdown')
-def update_markdown_asset(asset_id: int, payload: MarkdownWrite, user=Depends(administrator)):
+def update_markdown_asset(asset_id: int, payload: MarkdownWrite, user=Depends(require_permission('courses'))):
     content = payload.markdown.encode('utf-8')
     if not payload.markdown.strip():
         raise HTTPException(422, 'Markdown 正文不能为空')
@@ -1099,6 +1102,8 @@ def playback_file(token: str):
             raise HTTPException(404, '播放链接已失效，请重新打开课程')
         user = {'id': row['user_id'], 'is_admin': row['is_admin'],
                 'is_superadmin': row['is_superadmin']}
+        from app.services.admin_access import effective_permissions
+        user['admin_permissions'] = effective_permissions(db, user)
         if not (courses.can_access_course(db, row['course_id'], user) or courses.can_preview_lesson(db, row['lesson_id'])):
             raise HTTPException(404, '播放链接已失效，请重新加入课程')
         path = asset_path(row['storage_name'])
@@ -1121,7 +1126,7 @@ def get_lesson(lesson_id: int, user=Depends(current_user)):
 
 
 @router.post('/lessons/{lesson_id}/live', status_code=201)
-def create_live_session(lesson_id: int, payload: LiveSessionWrite, user=Depends(administrator)):
+def create_live_session(lesson_id: int, payload: LiveSessionWrite, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         lesson, course = courses.require_lesson(db, lesson_id, user, manager=True)
@@ -1144,7 +1149,7 @@ def create_live_session(lesson_id: int, payload: LiveSessionWrite, user=Depends(
 
 
 @router.post('/sections/{section_id}/live', status_code=201)
-def create_live_course_unit(section_id: int, payload: LiveCourseUnitWrite, user=Depends(administrator)):
+def create_live_course_unit(section_id: int, payload: LiveCourseUnitWrite, user=Depends(require_permission('courses'))):
     """Create the course lesson and its live session as one atomic course operation."""
     with connect() as db:
         section = db.execute('SELECT * FROM course_sections WHERE id=?', (section_id,)).fetchone()

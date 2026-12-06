@@ -835,6 +835,7 @@ def test_recording_delete_requires_course_management_and_terminal_state(client, 
     admin, host, cid, lid, calls = active_lesson(client, monkeypatch)
     with connect() as db:
         db.execute("INSERT INTO users(username,password,is_admin) VALUES (?,?,1)", ('other-manager', hash_password('password123')))
+        db.execute("INSERT INTO admin_permissions SELECT id,'courses' FROM users WHERE username='other-manager'")
         rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'recording','active.mp4')", (lid,)).lastrowid
     other = login(client, 'other-manager')
     assert client.delete(f'/api/live/recordings/{rid}', headers=other).status_code == 409
@@ -867,3 +868,50 @@ def test_recording_preset_overrides_are_used_and_invalid_config_is_rejected(monk
     for presets in [[], {'4k': {}}, {'720p': {'width': '1280'}}, {'720p': {'video_bitrate': 0}}]:
         with pytest.raises(ValueError, match='recording_presets'):
             _live_config({'live': {'recording_presets': presets}})
+
+
+@pytest.mark.parametrize('username,password', [('manager', 'password123'), ('root', 'root')])
+def test_administrator_recording_ticket_uses_current_module_grants(client, monkeypatch, username, password):
+    from app.db import connect
+    from app.routes.live import private_path
+    from test_admin_permissions import login as account_login
+    _, _, cid, lid, _ = active_lesson(client, monkeypatch)
+    headers = account_login(client, username, password)
+    uid = client.get('/api/me', headers=headers).json()['id']
+    private_path('recordings', 'admin-ticket.mp4').write_bytes(b'admin recording')
+    with connect() as db:
+        db.execute("UPDATE live_courses SET publication_status='draft',host_id=(SELECT id FROM users WHERE username='alice') WHERE id=?", (cid,))
+        rid = db.execute("INSERT INTO live_recordings(lesson_id,status,path) VALUES (?,'ready','admin-ticket.mp4')", (lid,)).lastrowid
+    response = client.post(f'/api/live/recordings/{rid}/playback', headers=headers)
+    assert response.status_code == 200, response.text
+    ticket = response.json()['url']
+    assert client.get(ticket).content == b'admin recording'
+    with connect() as db:
+        db.execute('DELETE FROM admin_permissions WHERE user_id=?', (uid,))
+    assert client.get(ticket).status_code == (200 if username == 'root' else 404)
+
+
+def test_livekit_join_rechecks_administrator_module_grants(client, monkeypatch):
+    import base64
+    import hashlib
+    import json
+    import time
+    from livekit import api
+    from app.db import connect
+    manager, _, cid, lid, calls = active_lesson(client, monkeypatch)
+    uid = client.get('/api/me', headers=manager).json()['id']
+    assert client.post(f'/api/live/lessons/{lid}/join', headers=manager).status_code == 200
+    def joined(event_id):
+        body = json.dumps({'event': 'participant_joined', 'id': event_id,
+            'createdAt': str(int(time.time())), 'room': {'sid': 'RM_test', 'name': f'classroom-{lid}'},
+            'participant': {'sid': 'PA_test', 'identity': str(uid),
+                'permission': {'canSubscribe': True, 'canPublish': False, 'canPublishData': False}}})
+        signature = api.AccessToken('test-key', 'a' * 32).with_sha256(
+            base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()).to_jwt()
+        return client.post('/api/live/webhook', content=body, headers={'Authorization': signature})
+    assert joined('EV_admin_granted').status_code == 200
+    assert not any(call[1] == 'remove_participant' for call in calls)
+    with connect() as db:
+        db.execute('DELETE FROM admin_permissions WHERE user_id=?', (uid,))
+    assert joined('EV_admin_revoked').status_code == 200
+    assert any(call[1] == 'remove_participant' for call in calls)

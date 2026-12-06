@@ -1,4 +1,5 @@
 """Continuous interview audio: replaceable checkpoints, immutable final audio and ASR."""
+from app.services.admin_access import require_permission, has_permission
 import hashlib
 import secrets
 from pathlib import Path
@@ -103,7 +104,7 @@ def get_recording(iid: int, rid: str, user=Depends(interview_user)):
 
 
 @router.get('/api/admin/interviews/{iid}/recordings/{rid}')
-def admin_recording(iid: int, rid: str, user=Depends(administrator)):
+def admin_recording(iid: int, rid: str, user=Depends(require_permission('interviews'))):
     with connect() as db:
         reviewable_interview(db, iid, user)
         return audio_response(db, iid, rid)

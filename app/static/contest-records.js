@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { el, button, emptyState } from "./ui.js?v=20261114-ui-v18";
 
@@ -11,7 +12,7 @@ export function closeContestRecords() {
 /** Open a paginated contest record list for an administrator or the signed-in user. */
 export function openContestRecords(filters, renderTable) {
   closeContestRecords();
-  const adminView = Boolean(state.adminMode && state.user?.is_admin);
+  const adminView = Boolean(state.adminMode && hasAdminPermission(state.user,'contests'));
   if (!state.user?.id || (!adminView && filters.userId !== state.user.id)) return;
   const userId = state.user.id;
   const prior = document.activeElement;
@@ -39,7 +40,7 @@ export function openContestRecords(filters, renderTable) {
   dialog.append(heading, subtitle, toolbar, body, footer);
   let revision = 0;
   const valid = turn => dialog.open && dialog.isConnected && revision === turn && state.user?.id === userId
-    && state.adminMode === adminView && (!adminView || state.user?.is_admin);
+    && state.adminMode === adminView && (!adminView || hasAdminPermission(state.user,'contests'));
   dialog.addEventListener("close", () => {
     revision++;
     dialog.remove();

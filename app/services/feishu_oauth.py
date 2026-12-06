@@ -16,7 +16,7 @@ from app.services.password_vault import decrypt_password, encrypt_password
 
 AUTHORIZE_URL = 'https://accounts.feishu.cn/open-apis/authen/v1/authorize'
 TOKEN_URL = 'https://open.feishu.cn/open-apis/authen/v2/oauth/token'
-SCOPES = frozenset(('docs:permission.member:create', 'offline_access'))
+SCOPES = frozenset(('docs:permission.member:create', 'im:chat.members:write_only', 'offline_access'))
 CONNECTION_KEY = 'feishu_oauth_connection'
 PENDING_KEY = 'feishu_oauth_pending'
 TRANSIENT_KEYS = (CONNECTION_KEY, PENDING_KEY)
@@ -59,7 +59,8 @@ def validate_redirect_uri(value):
 
 def _fingerprint(db):
     config = feishu_settings.credentials(db)
-    return _digest(json.dumps([config['app_id'], config['app_secret'], feishu_settings.redirect_uri(db)]))
+    return _digest(json.dumps([config['app_id'], config['app_secret'], feishu_settings.redirect_uri(db),
+                               sorted(SCOPES)]))
 
 
 def disconnect(db):
@@ -78,8 +79,8 @@ def status(db):
     return {'connected': bool(configured and not reconnect), 'needs_reconnect': reconnect,
             'connected_at': record.get('connected_at'), 'refresh_expires_at': record.get('refresh_expires_at'),
             'redirect_uri': feishu_settings.redirect_uri(db),
-            'message': '授权已失效，请重新连接飞书资料管理账号' if reconnect else
-                       '已连接，文档授权将使用该账号的身份' if configured else '尚未连接飞书资料管理账号'}
+            'message': '授权已失效或权限范围已更新，请重新连接飞书账号' if reconnect else
+                       '已连接；文档授权和群聊操作将使用该账号身份' if configured else '尚未连接飞书管理员账号'}
 
 
 def begin(user_id, session_token):
@@ -141,7 +142,7 @@ def _exchange(config, parameters):
     if (not isinstance(tokens.get('scope'), str) or not SCOPES.issubset(tokens['scope'].split())
             or not all(isinstance(tokens.get(key), str) and tokens[key] for key in ('access_token', 'refresh_token'))
             or not all(type(tokens.get(key)) is int and tokens[key] > 0 for key in ('expires_in', 'refresh_token_expires_in'))):
-        raise OAuthError('飞书授权未包含文档协作者和离线访问权限，请检查权限后重新连接')
+        raise OAuthError('飞书授权未包含文档协作者、群成员管理和离线访问权限，请检查权限后重新连接')
     return {'access_token': tokens['access_token'], 'refresh_token': tokens['refresh_token'],
             'expires_at': time.time() + tokens['expires_in'],
             'refresh_expires_at': time.time() + tokens['refresh_token_expires_in']}
@@ -185,7 +186,7 @@ def access_token():
             if not record.get('tokens_encrypted'):
                 return None
             if status(db)['needs_reconnect']:
-                raise OAuthError('飞书资料管理账号授权已失效，请在系统设置重新连接')
+                raise OAuthError('飞书管理员账号授权已失效或缺少群聊权限，请在系统设置重新连接')
             tokens = json.loads(decrypt_password(record['tokens_encrypted']))
             if tokens['expires_at'] > time.time() + 60:
                 return tokens['access_token']

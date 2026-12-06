@@ -52,7 +52,7 @@ function renderQuestionControls(content) {
   search.addEventListener("input", () => { query = search.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { void refresh(); }, 250); });
   toolbar.append(search, filterSelect("所属阶段", [["","全部阶段"], ...stages.map(stage => [stage.id,stage.title])], stageId, value => { stageId = value; void refresh(); }));
   if (tab === "questions") toolbar.append(filterSelect("审核状态", [["","全部状态"],["pending","等待审核"],["approved","已公开"]], status, value => { status = value; void refresh(); }));
-  const list = el("div", "", "coding-admin-list"); list.id = "codingAdminQuestions"; const pagination = el("div", "", "pagination"); pagination.id = "codingAdminPagination";
+  const list = el("div", "", "coding-admin-list"); list.id = "codingAdminQuestions"; const pagination = el("nav", "", "coding-admin-pagination"); pagination.id = "codingAdminPagination"; pagination.setAttribute("aria-label", "带刷题库分页");
   content.append(toolbar, list, pagination);
 }
 async function loadQuestions(turn, user) {

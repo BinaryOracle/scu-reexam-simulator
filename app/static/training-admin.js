@@ -1,9 +1,10 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 /** Training-only administration; submission review never lists private drafts. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, badge, requestText } from './ui.js?v=20261114-ui-v17';
 import { selectField, chapterNames, pagination, questionEditor, questionPreview, clearLearningMedia } from './training-ui.js?v=20261205-floating-replay-v1';
 let listRequest=0;
-let generation=0, settings=null, tab='pending', page=1, query='', collection='', section='';
+let generation=0, settings=null, tab='public', page=1, query='', collection='', section='';
 function live(key,token) { return key===generation && token===state.token && !$('trainingAdmin').hidden; }
 export function clearTrainingAdmin() { generation++; settings=null; clearLearningMedia(); $('trainingAdminContent')?.replaceChildren(); }
 export async function refreshTrainingAdmin() {
@@ -18,7 +19,7 @@ function render() {
   if(tab==='public')head.append(button('新增公开题',()=>questionEditor(settings.collections,null,async data=>{await api('/admin/training/questions',{method:'POST',body:JSON.stringify(data)});await refreshSavedQuestions('公开训练题已保存');},true,section||'interview',collection),'button primary'));
   root.append(head);
   const tabs=el('div','','learning-tabs');
-  for(const [value,label] of [['pending','投稿审核'],['public','公开题库'],['rewards','打卡奖励'],['settings','训练设置']]) {
+  for(const [value,label] of [['public','公开题库'],['pending','投稿审核'],['rewards','打卡奖励'],['settings','训练设置']]) {
     const control=button(label,async()=>{tab=value;page=1;render();await list();},`button ${tab===value?'primary':'quiet'}`);control.setAttribute('aria-pressed',String(tab===value));tabs.append(control);
   }root.append(tabs);
   if(tab==='settings'){renderSettings(root);return;}
@@ -41,7 +42,7 @@ async function refreshSavedQuestions(message) {
   catch (error) { notify(`题目已保存，但列表刷新失败：${error.message}。请刷新列表查看。`, 'error'); }
 }
 async function list() {
-  if(tab==='settings'||$('trainingAdmin').hidden||!state.user?.is_admin)return;
+  if(tab==='settings'||$('trainingAdmin').hidden||!hasAdminPermission(state.user,'training'))return;
   const request=++listRequest;
   const key=generation,token=state.token,current=tab;
   const params=new URLSearchParams({section_id:section,page,status:tab,collection_id:collection,q:query});

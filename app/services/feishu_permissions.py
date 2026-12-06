@@ -15,6 +15,8 @@ USER_LOOKUP_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/batch_get_i
 USER_CREATE_URL = 'https://open.feishu.cn/open-apis/contact/v3/users'
 USER_INFO_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/{user_id}'
 API_URL = 'https://open.feishu.cn/open-apis/drive/v1/permissions/{token}/members'
+CHATS_URL = 'https://open.feishu.cn/open-apis/im/v1/chats'
+CHAT_MEMBERS_URL = 'https://open.feishu.cn/open-apis/im/v1/chats/{chat_id}/members'
 _lock = threading.Lock()
 _cached_token = ''
 _token_expires = 0.0
@@ -115,6 +117,48 @@ def _safe_log_id(response):
     error = data.get('error') if isinstance(data, dict) else None
     log_id = error.get('log_id') if isinstance(error, dict) else None
     return log_id if isinstance(log_id, str) and re.fullmatch(r'[A-Za-z0-9_-]{8,80}', log_id) else ''
+
+
+def list_chats():
+    """Return group IDs and names visible to the configured Feishu bot."""
+    token_value = _application_token()
+    chats, page_token, seen_tokens = {}, '', set()
+    while True:
+        params = {'page_size': 100}
+        if page_token:
+            params['page_token'] = page_token
+        try:
+            with _client() as client:
+                response = client.get(CHATS_URL, params=params,
+                                      headers={'Authorization': f'Bearer {token_value}'})
+                data = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise TransientGrantError('读取飞书群列表时遇到临时网络错误') from None
+        if not isinstance(data, dict):
+            raise GrantError('飞书群列表响应格式异常，请稍后重试')
+        if not response.is_success or data.get('code') != 0:
+            code = _safe_code(response)
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TransientGrantError(f'飞书群列表暂时不可用（HTTP {response.status_code}）')
+            if code == '232025':
+                raise GrantError('飞书机器人能力尚未启用，请启用机器人并发布应用版本后重试')
+            if code == '99991672':
+                raise GrantError('飞书应用缺少群信息读取权限，请开通应用身份权限并发布应用版本')
+            raise GrantError(f'读取飞书群列表失败（HTTP {response.status_code}，错误码 {code}）')
+        result = data.get('data')
+        items = result.get('items') if isinstance(result, dict) else None
+        if not isinstance(items, list):
+            raise GrantError('飞书群列表响应格式异常，请稍后重试')
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get('chat_id'), str) and isinstance(item.get('name'), str):
+                chats[item['chat_id']] = {'chat_id': item['chat_id'], 'name': item['name']}
+        if not result.get('has_more'):
+            return list(chats.values())
+        next_token = result.get('page_token')
+        if not isinstance(next_token, str) or not next_token or next_token in seen_tokens:
+            raise GrantError('飞书群列表分页响应异常，请稍后重试')
+        seen_tokens.add(next_token)
+        page_token = next_token
 
 
 def _resolve_mobile(mobile):
@@ -230,6 +274,82 @@ def _require_active_member(user_id):
         raise GrantError('无法确认飞书成员是否已接受邀请，请为应用开通 contact:user.employee:readonly 或其他成员状态读取权限后重试')
     if status.get('is_activated') is not True:
         raise PendingAcceptance(user_id)
+
+
+def is_chat_member(chat_id, user_id):
+    """Read actual chat membership; unavailable or malformed results raise GrantError."""
+    token_value = _application_token()
+    page_token, seen = '', set()
+    while True:
+        params = {'member_id_type': 'open_id', 'page_size': 100}
+        if page_token:
+            params['page_token'] = page_token
+        try:
+            with _client() as client:
+                response = client.get(CHAT_MEMBERS_URL.format(chat_id=chat_id), params=params,
+                                      headers={'Authorization': f'Bearer {token_value}'})
+                body = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise TransientGrantError('核实飞书群成员时遇到临时网络错误，将自动重试') from None
+        if not response.is_success or not isinstance(body, dict) or body.get('code') != 0:
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TransientGrantError('飞书群成员查询暂时不可用，将自动重试')
+            raise GrantError(f'无法核实群成员，请检查应用的群成员读取权限及机器人是否在群内（错误码 {_safe_code(response)}）')
+        data = body.get('data')
+        if not isinstance(data, dict) or not isinstance(data.get('items'), list) or type(data.get('has_more')) is not bool:
+            raise GrantError('飞书群成员响应格式异常，无法核实入群状态')
+        for item in data['items']:
+            if not isinstance(item, dict) or not isinstance(item.get('member_id'), str):
+                raise GrantError('飞书群成员响应格式异常，无法核实入群状态')
+            if item['member_id'] == user_id:
+                return True
+        if not data['has_more']:
+            return False
+        page_token = data.get('page_token')
+        if not isinstance(page_token, str) or not page_token or page_token in seen:
+            raise GrantError('飞书群成员分页响应异常，无法核实入群状态')
+        seen.add(page_token)
+
+
+def add_chat_member(chat_id, user_id):
+    """Add an activated organization member using the connected administrator identity."""
+    if (not isinstance(chat_id, str) or not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', chat_id)
+            or not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id)):
+        raise GrantError('飞书群聊或成员标识无效，请刷新群列表后重试')
+    try:
+        user_token = feishu_oauth.access_token()
+    except feishu_oauth.OAuthError as error:
+        raise GrantError(str(error)) from None
+    if not user_token:
+        raise GrantError('尚未连接飞书管理员账号。请在「系统设置」连接有权管理目标群聊的账号，并授权群成员管理权限后重试')
+    token_value = user_token
+    try:
+        with _client() as client:
+            response = client.post(CHAT_MEMBERS_URL.format(chat_id=chat_id),
+                                   params={'member_id_type': 'open_id'},
+                                   headers={'Authorization': f'Bearer {token_value}'},
+                                   json={'id_list': [user_id]})
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise TransientGrantError('添加飞书群成员时遇到临时网络错误') from None
+    if not isinstance(data, dict):
+        raise GrantError('飞书添加群成员响应格式异常，请稍后重试')
+    if not response.is_success or data.get('code') != 0:
+        code = _safe_code(response)
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书添加群成员暂时不可用（HTTP {response.status_code}）')
+        if code == '232025':
+            raise GrantError('飞书机器人能力尚未启用，请启用机器人并发布应用版本后重试')
+        if code == '99991672':
+            raise GrantError('飞书管理员授权缺少群成员管理权限。请在开发者后台开通 im:chat.members:write_only 并重新连接账号')
+        if code == '232024':
+            raise GrantError('飞书管理员账号与目标用户没有协作权限（错误码 232024）。'
+                             '请确认该管理员账号能在飞书客户端中将此用户添加到该群')
+        raise GrantError(f'添加飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
+    result = data.get('data', {})
+    if not isinstance(result, dict) or any(result.get(key) for key in (
+            'invalid_id_list', 'not_existed_id_list', 'pending_approval_id_list')):
+        raise GrantError('飞书未确认成员添加成功，请检查成员身份、群管理策略或入群审批设置')
 
 
 def invite_user(recipient):
