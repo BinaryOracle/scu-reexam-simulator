@@ -91,7 +91,10 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       .catch(() => null);
   }
   let revision = 0;
+  let removalRefreshTimer;
+  dialog.addEventListener('close', () => clearTimeout(removalRefreshTimer), { once: true });
   async function load() {
+    clearTimeout(removalRefreshTimer);
     const current = ++revision;
     body.replaceChildren(el('p', '正在加载购买明细…', 'muted'));
     try {
@@ -126,10 +129,10 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
         el('small', rebateText(data.rebate_status === 'unset' ? 'unset' : item.redeemed ? 'redeemed' : 'pending')));
       row.append(identity, price, rate, rebate);
       if (manage) row.append(button('移除', async () => {
-        if (!await confirmAction(`移除「${item.package_name}」后，该记录将不再计入金额与返利汇总。对应套餐的课程和比赛自动权限将失效；独立手动授权保留，已发放的模块权限和积分保留。`, { title: '移除套餐服务记录？', confirmText: '确认移除', danger: true })) return;
+        if (!await confirmAction(`移除「${item.package_name}」后，该套餐赠送积分会从用户余额中扣回（最多扣到 0），套餐课程与模块权限会撤销。若其他有效套餐没有继续使用相关飞书群聊，系统会将用户移出对应群聊；如果也没有其他飞书套餐，会继续尝试将用户移出飞书组织。组织移除会影响用户在该组织内的访问与数据归属。`, { title: '移除套餐服务？', confirmText: '确认移除', danger: true })) return;
         if (!dialog.open || token !== state.token) return;
         await api(`${base}/${item.id}`, { method: 'DELETE' });
-        notify('套餐服务记录已移除。'); await changed();
+        notify('套餐服务已移除；积分与站内权限已更新，飞书群聊和组织清理已加入后台队列。'); await changed();
       }, 'text-button danger'));
       if (manage) {
         const authorization = el('details', '', 'package-document-authorization');
@@ -179,6 +182,13 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
               });
             }
           }
+          for (const removal of result.removals || []) {
+            const target = removal.kind === 'chat' ? `移出群聊 ${removal.target}` : '移出飞书组织';
+            const label = removal.status === 'granted' ? '已完成' : removal.status === 'skipped' ? '保留成员身份' : removal.status === 'processing' ? '处理中' :
+              removal.status === 'failed' ? '处理失败' : '等待后台处理';
+            status.append(el('p', `${target}：${label}${removal.error ? `：${removal.error}` : ''}`,
+              removal.status === 'failed' ? 'package-benefit-error' : ''));
+          }
           retry.hidden = !grants.some(grant => ['pending', 'failed'].includes(grant.status));
           if (authorization.open) refreshTimer = setTimeout(() => { void run(loadAuthorization, refresh); }, 15000);
         }
@@ -194,7 +204,22 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
     const purchased = el('div'); purchased.append(el('span', '套餐服务总额'), el('strong', packageMoney(data.purchase_total_fen)));
     const earned = el('div'); earned.append(el('span', '总返利金额'), el('strong', packageMoney(data.rebate_total_fen)));
     total.append(purchased, earned, el('span', rebateText(data.rebate_status), `account-rebate-state ${data.rebate_status}`));
-    body.append(note, list, total);
+    body.append(note, list);
+    if (manage && data.removals?.length) {
+      const removals = el('section', '', 'package-benefit-removal-status');
+      removals.append(el('h3', '飞书清理状态'), button('刷新状态', load, 'text-button'));
+      const labels = { pending: '等待后台处理', processing: '处理中', granted: '已完成', failed: '处理失败', skipped: '已保留成员身份' };
+      for (const removal of data.removals) {
+        const action = removal.kind === 'chat' ? `移出群聊 ${removal.target}` : '移出飞书组织';
+        removals.append(el('p', `${removal.package_name} · ${action}：${labels[removal.status] || removal.status}${removal.error ? `：${removal.error}` : ''}`,
+          removal.status === 'failed' ? 'package-benefit-error' : ''));
+      }
+      body.append(removals);
+      if (data.removals.some(item => ['pending', 'processing'].includes(item.status))) {
+        removalRefreshTimer = setTimeout(() => { void run(load); }, 15000);
+      }
+    }
+    body.append(total);
     if (data.rebate_status !== 'unset') body.append(el('p', `待兑换 ${packageMoney(data.pending_rebate_fen)} · 已兑换 ${packageMoney(data.redeemed_rebate_fen)}`, 'package-help package-settlement-breakdown'));
     if (manage) {
       const activeIds = new Set(data.items.map(item => item.package_id));

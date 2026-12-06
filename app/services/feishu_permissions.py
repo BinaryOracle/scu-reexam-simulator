@@ -17,6 +17,7 @@ USER_INFO_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/{user_id}'
 API_URL = 'https://open.feishu.cn/open-apis/drive/v1/permissions/{token}/members'
 CHATS_URL = 'https://open.feishu.cn/open-apis/im/v1/chats'
 CHAT_MEMBERS_URL = 'https://open.feishu.cn/open-apis/im/v1/chats/{chat_id}/members'
+TENANT_USER_URL = 'https://open.feishu.cn/open-apis/contact/v3/users/{user_id}'
 _lock = threading.Lock()
 _cached_token = ''
 _token_expires = 0.0
@@ -350,6 +351,69 @@ def add_chat_member(chat_id, user_id):
     if not isinstance(result, dict) or any(result.get(key) for key in (
             'invalid_id_list', 'not_existed_id_list', 'pending_approval_id_list')):
         raise GrantError('飞书未确认成员添加成功，请检查成员身份、群管理策略或入群审批设置')
+
+
+def remove_chat_member(chat_id, user_id):
+    """Remove a member from a package chat with the connected administrator identity."""
+    if (not isinstance(chat_id, str) or not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', chat_id)
+            or not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id)):
+        raise GrantError('飞书群聊或成员标识无效，无法移除套餐成员')
+    try:
+        user_token = feishu_oauth.access_token()
+    except feishu_oauth.OAuthError as error:
+        raise GrantError(str(error)) from None
+    if not user_token:
+        raise GrantError('尚未连接飞书管理员账号，无法移除套餐群成员')
+    try:
+        with _client() as client:
+            response = client.request('DELETE', CHAT_MEMBERS_URL.format(chat_id=chat_id),
+                                      params={'member_id_type': 'open_id'},
+                                      headers={'Authorization': f'Bearer {user_token}'},
+                                      json={'id_list': [user_id]})
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise TransientGrantError('移除飞书群成员时遇到临时网络错误，将自动重试') from None
+    if not isinstance(data, dict):
+        raise GrantError('飞书移除群成员响应格式异常，请稍后重试')
+    if not response.is_success or data.get('code') != 0:
+        code = _safe_code(response)
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书移除群成员暂时不可用（HTTP {response.status_code}）')
+        if code == '99991672':
+            raise GrantError('飞书管理员授权缺少群成员管理权限，请重新连接并授权 im:chat.members:write_only')
+        raise GrantError(f'移除飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
+    result = data.get('data')
+    if isinstance(result, dict) and any(result.get(key) for key in ('invalid_id_list', 'not_existed_id_list')):
+        invalid = result.get('invalid_id_list') or []
+        missing = result.get('not_existed_id_list') or []
+        if user_id in invalid:
+            raise GrantError('飞书没有确认群成员已移除，请检查成员身份和群管理权限')
+        if user_id in missing:
+            return
+
+
+def remove_tenant_user(user_id):
+    """Remove a package-only Feishu member from the tenant using the application identity."""
+    if not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id):
+        raise GrantError('飞书成员标识无效，无法移出组织')
+    token_value = _application_token()
+    try:
+        with _client() as client:
+            response = client.request('DELETE', TENANT_USER_URL.format(user_id=user_id),
+                                      params={'user_id_type': 'open_id'},
+                                      headers={'Authorization': f'Bearer {token_value}'}, json={})
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise TransientGrantError('移出飞书组织时遇到临时网络错误，将自动重试') from None
+    if not isinstance(data, dict):
+        raise GrantError('飞书移出组织响应格式异常，请稍后重试')
+    if not response.is_success or data.get('code') != 0:
+        code = _safe_code(response)
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientGrantError(f'飞书通讯录暂时不可用（HTTP {response.status_code}）')
+        if code in ('99991672', '99991663'):
+            raise GrantError('飞书应用缺少 contact:contact 权限或通讯录数据范围未覆盖用户所在部门')
+        raise GrantError(f'移出飞书组织失败（HTTP {response.status_code}，错误码 {code}）')
 
 
 def invite_user(recipient):

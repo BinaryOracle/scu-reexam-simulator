@@ -87,7 +87,7 @@ def change_username(payload: UsernameChange, authorization: str = Header(), user
             db.execute('UPDATE users SET username=? WHERE id=?', (payload.username, account['id']))
         except sqlite3.IntegrityError as error:
             raise HTTPException(409, '用户名已存在，请使用其他用户名') from error
-        return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone())
+        return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone(), db=db)
 
 
 @router.put('/feishu-mobile')
@@ -97,7 +97,7 @@ def change_feishu_mobile(payload: FeishuMobileChange, authorization: str = Heade
         db.execute('BEGIN IMMEDIATE')
         account = _current_account(db, user, authorization)
         db.execute('UPDATE users SET feishu_mobile=? WHERE id=?', (payload.feishu_mobile, account['id']))
-        return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone())
+        return public_user(db.execute('SELECT * FROM users WHERE id=?', (account['id'],)).fetchone(), db=db)
 
 
 @router.post('/password')

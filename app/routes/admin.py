@@ -374,7 +374,7 @@ def users(actor=Depends(administrator)):
         from app.services import service_packages
         totals = service_packages.summaries(db)
         package_purchases = service_packages.purchases_by_user(db)
-        return [{**public_user(row, admin_view=True), **{field: row[field] for field in (
+        return [{**public_user(row, admin_view=True, db=db), **{field: row[field] for field in (
                     'wechat_contact','wechat_id','wechat_mobile','wechat_id_updated_at','wechat_mobile_updated_at',
                     'wechat_id_source','wechat_mobile_source','wechat_last_updated')},
                  'password_available': bool(row['password_ciphertext']),
@@ -572,7 +572,7 @@ def create_user(payload: AccountCreate, actor=Depends(administrator)):
         credits.adjust(db, uid, initial, kind='initial')
         initial_points = payload.points if payload.points is not None else (0 if payload.is_admin else points.default_points(db))
         points.adjust(db, uid, initial_points, kind='initial')
-        return public_user(find_user(db, uid), admin_view=True)
+        return public_user(find_user(db, uid), admin_view=True, db=db)
 
 
 @router.patch('/users/{uid}', dependencies=[Depends(require_permission('users'))])
@@ -630,7 +630,7 @@ def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
             'wechat_id': '微信号', 'wechat_contact': '微信联系方式', 'wechat_mobile': '微信手机号',
             'feishu_mobile': '飞书手机号',
         }, action='修改用户')
-        return public_user(find_user(db, uid), admin_view=True)
+        return public_user(find_user(db, uid), admin_view=True, db=db)
 
 
 
@@ -643,7 +643,7 @@ def reset_username(uid: int, payload: UsernameReset, actor=Depends(administrator
             db.execute('UPDATE users SET username=? WHERE id=?', (payload.username, uid))
         except sqlite3.IntegrityError as error:
             raise HTTPException(409, '用户名已存在，请使用其他用户名') from error
-        return public_user(find_user(db, uid), admin_view=True)
+        return public_user(find_user(db, uid), admin_view=True, db=db)
 
 
 
@@ -662,7 +662,7 @@ def update_email(uid: int, payload: AccountEmail, actor=Depends(administrator)):
                 (uid, account['email'], payload.email))
             for email in (account['email'], payload.email):
                 db.execute('DELETE FROM email_challenges WHERE email=? COLLATE NOCASE', (email,))
-        return public_user(find_user(db, uid), admin_view=True)
+        return public_user(find_user(db, uid), admin_view=True, db=db)
 
 
 

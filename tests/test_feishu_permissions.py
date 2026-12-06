@@ -106,6 +106,32 @@ def test_add_chat_member_uses_admin_identity_and_open_id(monkeypatch):
     assert json.loads(calls[0].content) == {'id_list': ['ou_student']}
 
 
+def test_package_removal_uses_admin_identity_for_group_and_application_identity_for_tenant(monkeypatch):
+    import json
+    from app.services import feishu_oauth, feishu_permissions as feishu
+    monkeypatch.setattr(feishu_oauth, 'access_token', lambda: 'admin-token')
+    monkeypatch.setattr(feishu, '_application_token', lambda: 'tenant-token')
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'code': 0, 'data': {}})
+
+    factory = httpx.Client
+    monkeypatch.setattr(feishu, '_client', lambda: factory(transport=httpx.MockTransport(handler)))
+    feishu.remove_chat_member('oc_classroom', 'ou_student')
+    feishu.remove_tenant_user('ou_student')
+    assert [(call.method, call.url.path) for call in calls] == [
+        ('DELETE', '/open-apis/im/v1/chats/oc_classroom/members'),
+        ('DELETE', '/open-apis/contact/v3/users/ou_student'),
+    ]
+    assert calls[0].headers['Authorization'] == 'Bearer admin-token'
+    assert calls[0].url.params['member_id_type'] == 'open_id'
+    assert json.loads(calls[0].content) == {'id_list': ['ou_student']}
+    assert calls[1].headers['Authorization'] == 'Bearer tenant-token'
+    assert calls[1].url.params['user_id_type'] == 'open_id'
+
+
 def test_add_chat_member_requires_admin_identity_when_none_is_connected(monkeypatch):
     from app.services import feishu_oauth, feishu_permissions as feishu
     monkeypatch.setattr(feishu_oauth, 'access_token', lambda: None)

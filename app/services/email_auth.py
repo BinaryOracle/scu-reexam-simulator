@@ -250,7 +250,7 @@ def rebind_email(uid: int, value: str, code: str, token: str):
                 db.execute('DELETE FROM email_challenges WHERE email IN (?,?)', (email, user['email']))
                 db.execute('DELETE FROM account_email_challenges WHERE user_id=? OR email IN (?,?)', (uid, email, user['email']))
                 db.execute('DELETE FROM sessions WHERE user_id=? AND token!=?', (uid, token))
-                result = {**public_user(db.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()), 'reauth_required': False}
+                result = {**public_user(db.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone(), db=db), 'reauth_required': False}
     if failure:
         raise failure
     return result
@@ -299,7 +299,7 @@ def login(value: str, code: str, ip: str, invitation_code=None):
             else:
                 user = user or _create_user(db, email, invitation_code)
                 token = issue_session(db, user['id'])
-                result = {'token': token, **public_user(user)}
+                result = {'token': token, **public_user(user, db=db)}
     # Failed guesses and consumed codes remain committed even when returning an HTTP error.
     if failure:
         raise failure

@@ -138,16 +138,24 @@ def active_package_ids_by_user(db):
     return grouped
 
 
-def purchases(db, uid):
+def purchases(db, uid, *, include_removals=False):
     user = db.execute('SELECT referrer_id FROM users WHERE id=?', (uid,)).fetchone()
     if user is None:
         raise HTTPException(404, '用户不存在')
     rows = db.execute('''SELECT b.* FROM service_package_purchases b JOIN service_packages p ON p.id=b.package_id
                         WHERE b.user_id=? AND p.enabled=1 AND b.removed IS NULL ORDER BY b.id DESC''', (uid,)).fetchall()
-    return {**_summary(rows, user['referrer_id'] is not None), 'items': [
+    result = {**_summary(rows, user['referrer_id'] is not None), 'items': [
         {key: row[key] for key in ('id', 'package_id', 'package_name', 'price_fen', 'rebate_basis_points', 'created')}
         | {'rebate_fen': _rebate(row['price_fen'], row['rebate_basis_points']),
         'redeemed': bool(row['redeemed'])} for row in rows]}
+    if include_removals:
+        removals = [dict(row) for row in db.execute('''SELECT r.id,p.package_name,r.kind,r.target,
+            r.status,r.attempts,r.error,r.updated FROM package_benefit_removals r
+            JOIN service_package_purchases p ON p.id=r.purchase_id WHERE r.user_id=? AND r.updated>=?
+            ORDER BY r.id DESC LIMIT 30''', (uid, time.time()-7*86400))]
+        if removals:
+            result['removals'] = removals
+    return result
 
 
 def benefit_details(db, uid, purchase_id):
@@ -190,10 +198,15 @@ def remove_purchase(db, uid, purchase_id):
         WHERE id=? AND user_id=? AND removed IS NULL''', (purchase_id, uid)).fetchone()
     if not purchase:
         raise HTTPException(404, '购买记录不存在或已移除')
-    from app.services.package_benefits import revoke_gift_points
-    revoke_gift_points(db, uid, purchase['benefit_source_id'] or purchase['id'])
+    source_id = purchase['benefit_source_id'] or purchase['id']
     db.execute('UPDATE service_package_purchases SET removed=? WHERE id=? AND user_id=? AND removed IS NULL',
                (time.time(), purchase_id, uid))
+    still_active = db.execute('''SELECT 1 FROM service_package_purchases
+        WHERE user_id=? AND benefit_source_id=? AND removed IS NULL LIMIT 1''', (uid, source_id)).fetchone()
+    if not still_active:
+        from app.services.package_benefits import queue_removals, revoke_gift_points
+        revoke_gift_points(db, uid, source_id)
+        queue_removals(db, uid, purchase_id, source_id)
 
 
 def settle(db, uid, redeemed):
