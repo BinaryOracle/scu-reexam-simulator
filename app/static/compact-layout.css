@@ -8,10 +8,6 @@ body:not(.live-immersive):not(.course-center-active):not(.coding-immersive):not(
   margin-bottom: 20px;
 }
 
-#training .page-heading .eyebrow {
-  display: none;
-}
-
 #training .page-heading h1 {
   margin: 0 0 4px;
 }

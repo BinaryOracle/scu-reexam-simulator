@@ -63,10 +63,42 @@ def test_purchase_opens_modules_awards_points_and_enrolls_courses_once(client):
     assert client.get(f"/api/profile/referrals/{bid}/package-purchases", headers=alice).json() == client.get(path, headers=manager).json()
     assert client.get(f"{path}/{detail['id']}/benefits", headers=alice).status_code == 403
     assert client.delete(f"{path}/{detail['id']}", headers=manager).status_code == 204
+    assert client.get('/api/me', headers=bob).json()['points'] == 0
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 404
     assert client.post(path, headers=manager, json={'package_id': package['id']}).status_code == 201
-    assert client.get('/api/me', headers=bob).json()['points'] == 21
+    assert client.get('/api/me', headers=bob).json()['points'] == 0
     assert client.get(f"/api/courses/{private['id']}", headers=bob).status_code == 200
+
+
+def test_removing_package_claws_back_points_without_overdraft_or_duplicate_debit(client):
+    from app.db import connect
+
+    manager, _, bob, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'gift_points': 10})
+    path = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(path, headers=manager, json={'package_id': package['id']})
+    assert purchase.status_code == 201, purchase.text
+    purchase_id = purchase.json()['items'][0]['id']
+    assert client.get('/api/me', headers=bob).json()['points'] == 10
+
+    # Spend some of the package gift before the administrator removes the package.
+    with connect() as db:
+        db.execute('UPDATE users SET points=4 WHERE id=?', (uid,))
+    assert client.delete(f'{path}/{purchase_id}', headers=manager).status_code == 204
+    assert client.get('/api/me', headers=bob).json()['points'] == 0
+    with connect() as db:
+        reversal = db.execute("""SELECT delta,balance_after FROM points_ledger
+            WHERE user_id=? AND kind='package_gift_reversal' AND reference=?""",
+            (uid, str(purchase_id))).fetchone()
+        assert tuple(reversal) == (-4, 0)
+
+    assert client.delete(f'{path}/{purchase_id}', headers=manager).status_code == 404
+    assert client.post(path, headers=manager, json={'package_id': package['id']}).status_code == 201
+    assert client.get('/api/me', headers=bob).json()['points'] == 0
+    with connect() as db:
+        assert db.execute("""SELECT COUNT(*) FROM points_ledger
+            WHERE user_id=? AND kind='package_gift_reversal' AND reference=?""",
+            (uid, str(purchase_id))).fetchone()[0] == 1
 
 
 def test_contest_package_selection_grants_existing_package_members(client):
@@ -542,7 +574,7 @@ def test_worker_reconciles_legacy_reregistered_purchase_and_membership(client, m
     members.clear()  # A previously granted member has left the required chat.
     assert tick() == 1
     assert additions == [('oc_classroom', 'ou_student')] * 2
-    assert client.get('/api/me', headers=bob).json()['points'] == 7
+    assert client.get('/api/me', headers=bob).json()['points'] == 0
     client.delete(f'{base}/{current}', headers=manager)
     assert tick() == 0
 

@@ -22,7 +22,7 @@ import {
   requestJudgeSubmit,
 } from "./contest.js?v=20261206-admin-access-v1";
 import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261206-feishu-retry-v1";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-feishu-retry-v1";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-package-gift-reversal-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
@@ -34,7 +34,7 @@ import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-ind
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
 import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261206-admin-access-v1";
-import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-pagination-v1";
+import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-heading-v1";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
 import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-feishu-retry-v1';

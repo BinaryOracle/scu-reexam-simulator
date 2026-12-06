@@ -119,6 +119,9 @@ def initialize(db):
         attempts INTEGER NOT NULL DEFAULT 0, lease_until REAL NOT NULL DEFAULT 0,
         error TEXT NOT NULL DEFAULT '', updated REAL NOT NULL,
         UNIQUE(purchase_id,kind,target))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS package_gift_reversals(
+        purchase_id INTEGER PRIMARY KEY REFERENCES service_package_purchases(id) ON DELETE CASCADE,
+        points_removed INTEGER NOT NULL CHECK(points_removed>=0), created REAL NOT NULL)''')
     db.execute('''CREATE TABLE IF NOT EXISTS package_course_grants(
         purchase_id INTEGER NOT NULL,
         course_id INTEGER NOT NULL REFERENCES live_courses(id) ON DELETE CASCADE,
@@ -216,6 +219,24 @@ def apply(db, purchase_id, uid, pid, benefits, recipient, actor):
         record('feishu', index, {'resource': resource, 'recipient': recipient}, 'pending')
     for chat_id in benefits['feishu_chat_ids']:
         record('feishu', chat_id, {'chat_id': chat_id, 'recipient': recipient}, 'pending')
+
+
+def revoke_gift_points(db, uid, purchase_id):
+    """Revoke a package's one-time point gift, capped at the user's current balance."""
+    grant = db.execute("""SELECT payload FROM package_benefit_grants
+        WHERE purchase_id=? AND kind='points' AND target='wallet'""", (purchase_id,)).fetchone()
+    if not grant or db.execute('SELECT 1 FROM package_gift_reversals WHERE purchase_id=?', (purchase_id,)).fetchone():
+        return
+    granted = int(json.loads(grant['payload']))
+    current = db.execute('SELECT points FROM users WHERE id=?', (uid,)).fetchone()
+    if current is None:
+        return
+    removed = min(current['points'], granted)
+    if removed:
+        from app.services.points import adjust
+        adjust(db, uid, -removed, kind='package_gift_reversal', reference=str(purchase_id))
+    db.execute('INSERT INTO package_gift_reversals(purchase_id,points_removed,created) VALUES (?,?,?)',
+               (purchase_id, removed, time.time()))
 
 
 def details(db, uid, purchase_id):

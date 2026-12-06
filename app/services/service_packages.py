@@ -186,10 +186,14 @@ def add_purchase(db, uid, pid, actor_id, *, recipient=None, actor=None):
 
 
 def remove_purchase(db, uid, purchase_id):
-    changed = db.execute('UPDATE service_package_purchases SET removed=? WHERE id=? AND user_id=? AND removed IS NULL',
-                         (time.time(), purchase_id, uid))
-    if not changed.rowcount:
+    purchase = db.execute('''SELECT id,benefit_source_id FROM service_package_purchases
+        WHERE id=? AND user_id=? AND removed IS NULL''', (purchase_id, uid)).fetchone()
+    if not purchase:
         raise HTTPException(404, '购买记录不存在或已移除')
+    from app.services.package_benefits import revoke_gift_points
+    revoke_gift_points(db, uid, purchase['benefit_source_id'] or purchase['id'])
+    db.execute('UPDATE service_package_purchases SET removed=? WHERE id=? AND user_id=? AND removed IS NULL',
+               (time.time(), purchase_id, uid))
 
 
 def settle(db, uid, redeemed):

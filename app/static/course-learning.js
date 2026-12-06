@@ -295,7 +295,7 @@ async function renderCatalog(turn,initialScope){
   const target=root();const admin=hasAdminPermission(state.user, 'courses');let data=[];
   const shell=el('div','','course-catalog');
   if(initialScope==='managed')shell.classList.add('course-management-workbench');
-  const hero=el('header','','course-library-hero');const heading=pageTitle(initialScope==='public'?'发现课程':initialScope==='managed'?'课程管理':'我的课程',initialScope==='public'?'先看看课程内容，再决定是否加入。':initialScope==='managed'?'创建课程、整理课时并发布给学员。':'查看已加入的课程和学习进度。');hero.append(heading);
+  const hero=el('header','','course-library-hero');const heading=pageTitle(initialScope==='public'?'发现课程':initialScope==='managed'?'课程管理':'我的课程',initialScope==='public'?'先看看课程内容，再决定是否加入。':initialScope==='managed'?'创建课程、整理课时并发布给学员。':'查看已加入的课程和学习进度。');if(initialScope==='managed')heading.prepend(el('span','COURSE MANAGEMENT','eyebrow'));hero.append(heading);
   if(initialScope==='managed')hero.append(button('＋ 新建课程',()=>route('/editor/new/info'),'button primary'));
   let tabs;
   if(initialScope!=='managed'){

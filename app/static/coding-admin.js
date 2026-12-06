@@ -29,8 +29,11 @@ export async function refreshCodingAdmin() {
     const stageResult = await api("/admin/coding/stages");
     if (!valid(turn, user)) return;
     stages = stageResult.items;
-    const header = el("div", "", "coding-admin-heading"); header.append(el("div", "算法带刷管理", "section-title"));
-    if (tab === "questions") header.append(button("＋ 新增题目", () => editQuestion(), "button primary"));
+    const header = el("header", "", "page-heading coding-admin-heading");
+    const title = el("div"); title.append(el("span", "CODING PRACTICE", "eyebrow"),
+      el("h1", "算法带刷管理"), el("p", "维护阶段题库，跟进学习进度与用户投稿。", "muted"));
+    header.append(title);
+    if (tab === "questions") header.append(button("新增公开题", () => editQuestion(), "button primary"));
     const tabs = el("div", "", "coding-mode-tabs");
     for (const [key, label] of [["questions","题库管理"],["reviews","投稿审核"],["stages","学习阶段"]]) {
       const control = button(label, () => { tab = key; page = 1; return refreshCodingAdmin(); }, `button ${tab === key ? "primary" : "secondary"}`); control.setAttribute("aria-pressed", String(tab === key)); tabs.append(control);
