@@ -1,3 +1,4 @@
+import { refreshHeaderPoints } from './header-points.js?v=20261206-v1';
 /** Daily practice cards, sequential review, favorites and private contributions. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, confirmAction, badge } from './ui.js?v=20261114-ui-v17';
@@ -92,6 +93,7 @@ function checkinControl() {
     const result = await api('/training/checkin', { method: 'POST', body: '{}' });
     if (!live(key, token)) return;
     homeData = result.home;
+    void refreshHeaderPoints();
     if (!await loadHome()) return;
     const earnedPoints = result.points ?? result.credits ?? 0;
     notify(result.already_checked ? '今天已经打卡过了' : earnedPoints ? `打卡成功，获得 ${earnedPoints} 积分` : `打卡成功，已连续坚持 ${homeData.streak} 天`);

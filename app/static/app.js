@@ -1,8 +1,9 @@
 import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-audit-v1';
 import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-delete-v1';
 import {setupAdministratorManagement,refreshAdministrators,clearAdministrators} from './administrator-management.js?v=20261206-admin-access-v1';
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-admin-access-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-header-points-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
+import { renderHeaderPoints, refreshHeaderPoints } from "./header-points.js?v=20261206-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import {
   refreshInterviews,
@@ -22,10 +23,10 @@ import {
   requestJudgeSubmit,
 } from "./contest.js?v=20261206-admin-access-v1";
 import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261206-feishu-retry-v1";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-package-gift-reversal-v1";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-header-points-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
-import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
+import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261206-header-points-v1";
 import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-admin-heading-v2";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
@@ -33,7 +34,7 @@ import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncem
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261206-admin-access-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261206-header-points-v1";
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-heading-v2";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
@@ -144,6 +145,7 @@ function allowedViews(user = requireAuthenticatedUser()) {
 }
 function configureAccess() {
   const user = requireAuthenticatedUser();
+  renderHeaderPoints();
   const allowed = allowedViews(user);
   for (const item of document.querySelectorAll("[data-view]"))
     item.hidden = !allowed.includes(item.dataset.view);
@@ -422,6 +424,7 @@ async function logout() {
   clearTrainingAdmin(); clearCoding(); clearCodingAdmin(); clearLive();
   sessionStorage.removeItem("token");
   state.token = null;
+  renderHeaderPoints();
   location.reload();
 }
 for (const id of ["logout", "profileLogout"]) $(id).addEventListener("click", event => run(logout, event.currentTarget));
@@ -455,6 +458,10 @@ window.addEventListener("account-access-updated", () =>
   run(() => show(currentView, false, { historyMode: "none" })),
 );
 let updatingAccess = false;
+window.addEventListener("focus", refreshHeaderPoints);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void refreshHeaderPoints();
+});
 window.addEventListener("session-expired", () => {
   clearOperationLogs();
   document.documentElement.classList.remove("session-restoring", "live-restoring");
@@ -462,6 +469,7 @@ window.addEventListener("session-expired", () => {
   clearTransfers();
   state.token = null;
   state.user = null;
+  renderHeaderPoints();
   sessionStorage.removeItem("token");
   clearInterviewState();
   clearContestState();
@@ -497,6 +505,7 @@ window.addEventListener("account-session-ended", event => {
   }
   state.token = null;
   state.user = null;
+  renderHeaderPoints();
   sessionStorage.removeItem("token");
   clearInterviewState();
   clearContestState();

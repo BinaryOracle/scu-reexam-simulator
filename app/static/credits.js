@@ -1,3 +1,4 @@
+import { renderHeaderPoints } from './header-points.js?v=20261206-v1';
 /** Interview balances and voucher administration have no external shop API. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, emptyState, notify, run, dateTime, badge, confirmAction } from "./ui.js?v=20261114-ui-v17";
@@ -173,6 +174,7 @@ export async function refreshProfile() {
   if (request !== profileRequest || token !== state.token || !state.user) return;
   state.user.interview_credits = data.remaining;
   state.user.points = data.points;
+  renderHeaderPoints();
   profilePoints = data.points;
   unitPointsCost = data.interview_points_cost;
   $("interviewPointsShop").hidden = Boolean(data.is_admin || state.adminMode);
@@ -264,6 +266,7 @@ export async function refreshInterviewShop() {
   if (request !== interviewShopRequest || token !== state.token || !state.user) return;
   state.user.interview_credits = data.remaining;
   state.user.points = data.points;
+  renderHeaderPoints();
   profilePoints = data.points;
   unitPointsCost = data.interview_points_cost;
   $("interviewPointsShop").hidden = Boolean(data.is_admin || state.adminMode);

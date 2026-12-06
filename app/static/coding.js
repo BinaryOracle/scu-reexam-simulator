@@ -1,3 +1,4 @@
+import { refreshHeaderPoints } from './header-points.js?v=20261206-v1';
 import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { testCaseFormat } from "./test-case-formats.mjs?v=20261121-local-cases-v1";
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
@@ -112,6 +113,7 @@ function renderHome() {
       const current = revision; const owner = state.user.id;
       const result = await api("/coding/checkin", { method: "POST" });
       if (!active(current, owner)) return;
+      void refreshHeaderPoints();
       const earnedPoints = result.points ?? result.credits ?? 0;
       notify(result.already_checked ? "今天已经打卡。" : `打卡成功，连续 ${result.streak} 天${earnedPoints ? `，获得 ${earnedPoints} 积分` : ""}。`);
       await refreshCoding();
