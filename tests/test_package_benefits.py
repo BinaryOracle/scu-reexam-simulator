@@ -229,6 +229,35 @@ def test_package_chat_invitation_waits_for_org_acceptance_then_adds_user(client,
     assert additions == [('oc_classroom', 'ou_student')]
 
 
+def test_manual_feishu_retry_resends_organization_invitation(client, monkeypatch):
+    from app.services import feishu_permissions
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    invitations = []
+
+    def invite(recipient):
+        invitations.append(recipient)
+        return {'status': 'invited', 'user_id': 'ou_student'}
+
+    def waiting_for_acceptance(user_id):
+        raise feishu_permissions.PendingAcceptance(user_id)
+
+    monkeypatch.setattr(feishu_permissions, 'invite_user', invite)
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', waiting_for_acceptance)
+    response = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    })
+    assert response.status_code == 201, response.text
+    purchase_id = response.json()['items'][0]['id']
+    assert len(invitations) == 1
+
+    retry = client.post(
+        f'/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits/retry', headers=manager,
+    )
+    assert retry.status_code == 202, retry.text
+    assert len(invitations) == 2
+
+
 def test_package_accepts_admin_managed_courses_and_rejects_invalid_benefits(client):
     manager, alice, _, _ = setup_accounts(client)
     other_course = create_ready_course(client, manager, '其他管理员课程')

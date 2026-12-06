@@ -138,7 +138,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
         const refresh = button('刷新状态', loadAuthorization, 'text-button');
         const retry = button('重试飞书处理', async () => {
           await api(`${base}/${item.id}/benefits/retry`, { method: 'POST' });
-          notify('已重新提交飞书处理任务。', 'info');
+          notify('已重新发送飞书组织邀请，并继续处理群聊。', 'info');
           await loadAuthorization();
         }, 'text-button');
         retry.hidden = true;

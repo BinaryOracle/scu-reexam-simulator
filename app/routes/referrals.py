@@ -1,6 +1,7 @@
 """Invitation history and administrator-managed package purchases and cash rebate state."""
 from app.services.admin_access import require_permission
 from decimal import Decimal
+import json
 import re
 import unicodedata
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
@@ -243,12 +244,20 @@ def purchase_benefits(uid: int, purchase_id: int, user=Depends(require_permissio
 def retry_purchase_benefits(uid: int, purchase_id: int, background_tasks: BackgroundTasks,
                             user=Depends(require_permission('users'))):
     with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
         _ordinary_user(db, uid, user)
         result = service_packages.benefit_details(db, uid, purchase_id)
         retryable = [grant for grant in result['grants'] if grant['kind'] == 'feishu' and
                      grant['status'] in ('pending', 'failed')]
         if not retryable:
             raise HTTPException(409, '沒有待處理或失敗的飛書授權')
+        for grant in retryable:
+            payload = dict(grant['payload'])
+            for field in ('invited_user_id', 'invitation_status', 'organization_active', 'chat_status'):
+                payload.pop(field, None)
+            db.execute('''UPDATE package_benefit_grants SET status='pending',error='',payload=?,lease_until=0,
+                updated=strftime('%s','now') WHERE id=? AND status IN ('pending','failed')''',
+                (json.dumps(payload, ensure_ascii=False), grant['id']))
     background_tasks.add_task(_process_benefit_purchase, purchase_id)
     return {'accepted': True}
 

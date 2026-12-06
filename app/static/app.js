@@ -21,8 +21,8 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261206-admin-access-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261206-feishu-filter-v1";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-admin-access-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261206-feishu-retry-v1";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261206-feishu-retry-v1";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
@@ -37,7 +37,7 @@ import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-pagination-v1";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-admin-access-v1';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-feishu-retry-v1';
 
 configureCodingBridge(requestJudgeSubmit);
 
