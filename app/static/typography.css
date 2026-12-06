@@ -1,0 +1,212 @@
+/* Shared type adjustments; keep controls, spacing and small helper text legible. */
+:root {
+  --text-body: 13px;
+  --text-reading: 14px;
+  --text-card-title: 15px;
+  --text-section-title: 20px;
+  --text-page-title: 26px;
+}
+
+body {
+  font-size: var(--text-body);
+}
+
+.nav-item {
+  font-size: var(--text-body);
+}
+
+.story-content h1 {
+  font-size: clamp(27px, 2.8vw, 42px);
+}
+
+.login-card h2 {
+  font-size: var(--text-page-title);
+}
+
+.page-heading h1 {
+  font-size: var(--text-page-title);
+}
+
+.admin-mode .page-heading h1 {
+  font-size: 23px;
+}
+
+.home-welcome h1 {
+  font-size: 30px;
+}
+
+.home-section-heading h2 {
+  font-size: var(--text-section-title);
+}
+
+.home-action-title {
+  font-size: var(--text-card-title);
+}
+
+.trend-heading-copy h1 {
+  font-size: 28px;
+}
+
+.trend-markdown {
+  font-size: var(--text-reading);
+}
+
+.trend-markdown h1 {
+  font-size: 22px;
+}
+
+.trend-markdown h2 {
+  font-size: 18px;
+}
+
+.trend-markdown h3 {
+  font-size: 16px;
+}
+
+.coding-hero h2 {
+  font-size: 25px;
+}
+
+.coding-daily h3 {
+  font-size: 19px;
+}
+
+.learning-goal h2,
+.learning-streak h2 {
+  font-size: 22px;
+}
+
+.learning-category h3 {
+  font-size: 16px;
+}
+
+.learning-question,
+.learning-question.english {
+  font-size: 21px;
+}
+
+.learning-translation .learning-question.english {
+  font-size: var(--text-section-title);
+}
+
+.package-page-heading h1 {
+  font-size: 24px;
+}
+
+.live-heading-copy h1 {
+  font-size: clamp(23px, 2.4vw, 32px);
+}
+
+.live-lesson-hero .live-heading-copy h1 {
+  font-size: var(--text-page-title);
+}
+
+#liveContent .course-heading-copy h1 {
+  font-size: 25px;
+}
+
+#liveContent .course-heading-copy p,
+#liveContent .course-tab {
+  font-size: var(--text-body);
+}
+
+#liveContent .course-card h3 {
+  font-size: var(--text-card-title);
+}
+
+#liveContent .course-section-title h2 {
+  font-size: 18px;
+}
+
+#liveContent .course-study-nav > .course-section-title h2 {
+  font-size: var(--text-card-title);
+}
+
+#liveContent .course-study-heading .course-heading-copy h1 {
+  font-size: var(--text-page-title);
+}
+
+#liveContent .course-management-header .course-heading-copy h1,
+#liveContent .course-writer-header h1 {
+  font-size: 23px;
+}
+
+#liveContent .course-reading-body {
+  font-size: var(--text-reading);
+}
+
+#liveContent .course-reading-body h1 {
+  font-size: 22px;
+}
+
+#liveContent .course-reading-body h2 {
+  font-size: 18px;
+}
+
+#liveContent .course-reading-body h3 {
+  font-size: 16px;
+}
+
+@media (max-width: 800px) {
+  .home-welcome h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .nav-item {
+    font-size: 12px;
+  }
+
+  .story-content h1 {
+    font-size: 26px;
+  }
+
+  .login-card h2,
+  .page-heading h1,
+  .trend-heading-copy h1 {
+    font-size: 23px;
+  }
+
+  .coding-hero h2 {
+    font-size: 23px;
+  }
+
+  .coding-daily h3 {
+    font-size: 17px;
+  }
+
+  .live-heading-copy h1,
+  .live-lesson-hero .live-heading-copy h1,
+  #liveContent .course-heading-copy h1,
+  #liveContent .course-study-heading .course-heading-copy h1 {
+    font-size: 23px;
+  }
+
+  #liveContent .course-management-header .course-heading-copy h1,
+  #liveContent .course-editor-header .course-heading-copy h1,
+  #liveContent .course-writer-header h1 {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 620px) {
+  .learning-question,
+  .learning-question.english {
+    font-size: 18px;
+  }
+
+  .learning-translation .learning-question.english {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 520px) {
+  .story-content h1 {
+    font-size: 23px;
+  }
+
+  .home-welcome h1 {
+    font-size: 22px;
+  }
+}
