@@ -308,8 +308,10 @@ async function openRebateRequest(item) {
     if (type === 'tel') { input.inputMode = 'tel'; input.pattern = '(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})'; }
     label.append(el('span', caption), input); return { label, input };
   };
-  const wechatId = makeContactField('微信号', 'text', 80, previous?.wechat_id || preview.wechat_id, '请输入微信号');
-  const wechatMobile = makeContactField('微信手机号', 'tel', 16, previous?.wechat_mobile || preview.wechat_mobile, '11 位手机号，海外号码请带 + 国际区号');
+  const wechatId = makeContactField('微信号', 'text', 80,
+    previous ? previous.wechat_id : preview.wechat_id, '请输入微信号');
+  const wechatMobile = makeContactField('微信手机号', 'tel', 16,
+    previous ? previous.wechat_mobile : preview.wechat_mobile, '11 位手机号，海外号码请带 + 国际区号');
   const feedback = el('p', '', 'form-error interest-form-feedback'); feedback.hidden = true;
   feedback.setAttribute('role', 'alert');
   const actions = el('div', '', 'interest-form-actions');
@@ -318,6 +320,7 @@ async function openRebateRequest(item) {
     submit.type = 'submit'; return submit;
   })());
   form.append(el('strong', previous ? '更新返利申请联系方式' : '填写返利申请联系方式', 'interest-contact-heading'),
+    el('p', '微信号和微信手机号任选一项填写即可。', 'package-help interest-contact-hint'),
     wechatId.label, wechatMobile.label,
     el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
   body.append(form);
