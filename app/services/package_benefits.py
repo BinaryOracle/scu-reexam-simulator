@@ -160,13 +160,13 @@ def initialize(db):
 
 
 def validate_courses(db, benefits, actor):
-    """Allow packages to grant only courses managed by the registering administrator."""
-    from app.services.live import manage
+    """Require a module grant before registering published course benefits."""
+    from app.services.admin_access import has_permission
     for cid in benefits['course_ids']:
         course = db.execute('SELECT * FROM live_courses WHERE id=?', (cid,)).fetchone()
         if not course:
             raise HTTPException(422, f'课程 {cid} 不存在，请重新选择')
-        if not manage(course, actor):
+        if not any(has_permission(actor, permission) for permission in ('packages', 'users')):
             raise HTTPException(403, '套餐只能配置当前管理员可管理的课程')
         if course['publication_status'] != 'published':
             raise HTTPException(422, f'课程「{course["title"]}」尚未发布，不能加入套餐')

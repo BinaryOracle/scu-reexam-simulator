@@ -14,17 +14,17 @@ def test_root_identity_survives_rename_and_migration(client):
     account = client.get('/api/me', headers=root).json()
     assert account['is_superadmin'] is True
     assert client.get('/api/me', headers=manager).json()['is_superadmin'] is False
-    assert client.post(f"/api/admin/users/{account['id']}/username", headers=root,
+    assert client.patch(f"/api/admin/administrators/{account['id']}", headers=root,
         json={'username': 'owner'}).status_code == 200
     initialize(); initialize()
     assert client.get('/api/me', headers=root).json()['is_superadmin'] is True
     with connect() as db:
         assert db.execute('SELECT COUNT(*) FROM users WHERE is_superadmin=1').fetchone()[0] == 1
         assert not db.execute('PRAGMA foreign_key_check').fetchall()
-    assert client.delete(f"/api/admin/users/{account['id']}", headers=root).status_code == 409
-    for change in ({'is_admin': False}, {'is_active': False}):
-        assert client.patch(f"/api/admin/users/{account['id']}", headers=root, json=change).status_code == 409
-    assert client.post(f"/api/admin/users/{account['id']}/password", headers=root,
+    assert client.delete(f"/api/admin/administrators/{account['id']}", headers=root).status_code == 409
+    for change in ({'admin_permissions': []}, {'is_active': False}):
+        assert client.patch(f"/api/admin/administrators/{account['id']}", headers=root, json=change).status_code == 409
+    assert client.post(f"/api/admin/administrators/{account['id']}/password", headers=root,
         json={'password': '1'}).status_code == 200
     assert client.get('/api/me', headers=root).status_code == 401
     assert client.get('/api/me', headers=login(client, 'owner', '1')).json()['is_superadmin'] is True
@@ -33,8 +33,9 @@ def test_root_identity_survives_rename_and_migration(client):
 def test_ordinary_admin_cannot_discover_or_modify_administrators(client):
     root, manager, _ = actors(client)
     all_users = client.get('/api/admin/users', headers=root).json()
+    administrators = client.get('/api/admin/administrators', headers=root).json()
     assert {row['username'] for row in client.get('/api/admin/users', headers=manager).json()} == {'alice', 'bob'}
-    for account in (row for row in all_users if row['is_admin']):
+    for account in administrators:
         uid = account['id']
         for method, suffix, payload in [
             ('post', '/reveal-password', None), ('post', '/username', {'username': 'hacked'}),
@@ -47,11 +48,11 @@ def test_ordinary_admin_cannot_discover_or_modify_administrators(client):
         json={'username': 'escape', 'password': '1', 'is_admin': True}).status_code == 403
     alice = next(row for row in all_users if row['username'] == 'alice')
     assert client.patch(f"/api/admin/users/{alice['id']}", headers=manager, json={'is_admin': True}).status_code == 403
-    mid = next(row['id'] for row in all_users if row['username'] == 'manager')
-    assert client.post(f'/api/admin/users/{mid}/username', headers=root, json={'username': 'staff'}).status_code == 200
-    assert client.post(f'/api/admin/users/{mid}/password', headers=root, json={'password': 'x'}).status_code == 200
+    mid = next(row['id'] for row in administrators if row['username'] == 'manager')
+    assert client.patch(f'/api/admin/administrators/{mid}', headers=root, json={'username': 'staff'}).status_code == 200
+    assert client.post(f'/api/admin/administrators/{mid}/password', headers=root, json={'password': 'x'}).status_code == 200
     assert login(client, 'staff', 'x')
-    assert client.delete(f'/api/admin/users/{mid}', headers=root).status_code == 204
+    assert client.delete(f'/api/admin/administrators/{mid}', headers=root).status_code == 204
 
 
 def test_administrator_records_are_hidden_from_ordinary_admin(client, tmp_path):
@@ -126,7 +127,9 @@ def test_logout_revokes_server_session_and_frontend_apis_hide_admin_allowance(cl
     assert client.get('/api/profile', headers=root).json()['remaining'] is None
     assert client.get('/api/me', headers=manager).json()['interview_credits'] is None
     root_rows = client.get('/api/admin/users', headers=root).json()
-    assert next(row for row in root_rows if row['username'] == 'manager')['interview_credits'] == 999999
+    assert all(not row['is_admin'] for row in root_rows)
+    admin_rows = client.get('/api/admin/administrators', headers=root).json()
+    assert next(row for row in admin_rows if row['username'] == 'manager')['interview_credits'] is None
     assert client.post('/api/logout', headers=root).status_code == 204
     assert client.get('/api/me', headers=root).status_code == 401
 

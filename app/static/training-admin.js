@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 /** Training-only administration; submission review never lists private drafts. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, notify, badge, requestText } from './ui.js?v=20261114-ui-v17';
@@ -41,7 +42,7 @@ async function refreshSavedQuestions(message) {
   catch (error) { notify(`题目已保存，但列表刷新失败：${error.message}。请刷新列表查看。`, 'error'); }
 }
 async function list() {
-  if(tab==='settings'||$('trainingAdmin').hidden||!state.user?.is_admin)return;
+  if(tab==='settings'||$('trainingAdmin').hidden||!hasAdminPermission(state.user,'training'))return;
   const request=++listRequest;
   const key=generation,token=state.token,current=tab;
   const params=new URLSearchParams({section_id:section,page,status:tab,collection_id:collection,q:query});

@@ -7,9 +7,9 @@ const admin = await readFile(new URL('../app/static/package-interests.js', impor
 const credits = await readFile(new URL('../app/static/credits.js', import.meta.url), 'utf8');
 
 test('contact-clearing fix invalidates the cached application entry point and module', async () => {
-  assert.match(html, /app\.js\?v=20261206-contact-clear-v2/);
+  assert.match(html, /app\.js\?v=20261206-admin-access-v1/);
   assert.match(await readFile(new URL('../app/static/app.js', import.meta.url), 'utf8'),
-    /package-interests\.js\?v=20261206-contact-clear-v2/);
+    /package-interests\.js\?v=20261206-admin-access-v1/);
 });
 
 test('package management places a deletable rebate-request list after purchase enquiries', () => {

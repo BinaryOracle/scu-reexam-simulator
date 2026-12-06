@@ -41,6 +41,11 @@ def save_package(db, pid, fields, actor=None):
     if pid is not None and not db.execute('SELECT 1 FROM service_packages WHERE id=?', (pid,)).fetchone():
         raise HTTPException(404, '套餐不存在')
     values = dict(fields)
+    if 'description' in values:
+        from app.services.announcements import package_asset_ids, can_read_package_asset
+        for asset_id in package_asset_ids(values['description']):
+            if actor is None or not can_read_package_asset(db, asset_id, actor):
+                raise HTTPException(403, '套餐不能引用当前管理员无权查看的图片')
     if 'name' in values:
         values['name'] = values['name'].strip()
         if not values['name']:

@@ -1,0 +1,135 @@
+.administrator-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  gap: 12px;
+  margin: 24px 0;
+  align-items: center;
+}
+.administrator-toolbar input {
+  width: 100%;
+  min-width: 0;
+}
+.administrator-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr);
+  gap: 18px;
+  padding: 22px;
+  margin: 12px 0;
+  border: 1px solid var(--border, #e6ddd3);
+  border-radius: 16px;
+  background: var(--panel, #fffdf8);
+}
+.administrator-identity {
+  display: grid;
+  gap: 7px;
+}
+.administrator-grants summary {
+  cursor: pointer;
+  color: var(--accent, #ad634d);
+}
+.administrator-grants p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.administrator-actions {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid #eee6dc;
+  padding-top: 14px;
+}
+.administrator-password {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  margin-right: 8px;
+}
+.administrator-dialog {
+  width: min(720px, calc(100vw - 28px));
+}
+.administrator-fields,
+.administrator-grant-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.administrator-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.administrator-field:has(input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.administrator-field input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #ad634d;
+}
+.administrator-grant-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 0 12px;
+}
+.administrator-grant-toolbar span {
+  color: #8e786c;
+  font-size: 13px;
+}
+.administrator-grant-actions {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.administrator-grant-groups fieldset {
+  border: 1px solid #e6ddd3;
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.administrator-grant-groups legend {
+  font-weight: 600;
+  color: #9b604c;
+  padding: 0 6px;
+}
+.administrator-dialog .form-error {
+  margin-top: 16px;
+}
+.administrator-dialog .muted {
+  font-size: 13px;
+  line-height: 1.7;
+}
+@media (max-width: 620px) {
+  .administrator-row {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 12px;
+  }
+  .administrator-fields,
+  .administrator-grant-groups {
+    grid-template-columns: 1fr;
+  }
+  .administrator-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .administrator-toolbar input {
+    grid-column: 1 / -1;
+  }
+  .administrator-actions .button {
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+  .administrator-grant-toolbar {
+    flex-wrap: wrap;
+  }
+  .administrator-dialog .dialog-body {
+    padding: 18px;
+  }
+}

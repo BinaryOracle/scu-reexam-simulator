@@ -16,6 +16,8 @@ def client(tmp_path, monkeypatch):
         for name in ['manager', 'alice', 'bob']:
             db.execute('INSERT INTO users(username,password,is_admin,can_interview,can_exam,can_practice) VALUES (?,?,?,?,?,1)',
                        (name, hash_password('password123'), name == 'manager', 1, 1))
+        from app.services.admin_access import PERMISSION_IDS
+        db.executemany("INSERT INTO admin_permissions SELECT id,? FROM users WHERE username='manager'", [(permission,) for permission in PERMISSION_IDS])
     # Route fixtures use placeholder audio bytes; conversion is covered by provider tests.
     from app.services import ai
     monkeypatch.setattr(ai, 'media_audio', lambda paths: [{'type': 'input_audio', 'input_audio': {'data': 'route-test-audio'}}])

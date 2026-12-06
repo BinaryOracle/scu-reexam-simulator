@@ -1,9 +1,10 @@
 """Contest-specific enrollment; legacy open contests retain their access until edited."""
+from app.services.admin_access import has_permission
 from fastapi import HTTPException
 
 
 def can_access(db, contest, user):
-    return bool(user['is_admin'] or contest['access_mode'] == 'all' or db.execute(
+    return bool(has_permission(user, 'contests') or contest['access_mode'] == 'all' or db.execute(
         '''SELECT 1 WHERE EXISTS (SELECT 1 FROM contest_participants WHERE contest_id=? AND user_id=?)
             OR EXISTS (SELECT 1 FROM contest_service_packages cp
                 JOIN service_package_purchases p ON p.package_id=cp.package_id

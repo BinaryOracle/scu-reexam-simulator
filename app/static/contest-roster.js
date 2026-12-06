@@ -87,7 +87,7 @@ export async function loadContestRoster(cid = null) {
     const [accounts, roster, catalog] = await Promise.all([
       api("/admin/contest-participants"),
       cid ? api(`/admin/contests/${cid}/participants`) : Promise.resolve({ participant_ids: [], package_ids: [], available_packages: [] }),
-      api("/admin/service-packages"),
+      cid ? Promise.resolve([]) : api("/admin/contest-package-options"),
     ]);
     if (current !== turn || token !== state.token) return false;
     users = accounts; selected = new Set(roster.participant_ids); selectedPackages = new Set(roster.package_ids || []);

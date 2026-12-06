@@ -1,4 +1,5 @@
 """Authenticated classroom API; media credentials remain on the server."""
+from app.services.admin_access import require_permission, has_permission, effective_permissions
 import asyncio
 from functools import wraps
 import hashlib
@@ -74,7 +75,7 @@ def course_view(db, row, user):
 
 
 @router.get('/people')
-def people(q: str = Query(default='', max_length=100), user=Depends(administrator)):
+def people(q: str = Query(default='', max_length=100), user=Depends(require_permission('courses'))):
     with connect() as db:
         return [dict(row) for row in db.execute('''SELECT id,username,email,feishu_mobile,wechat_contact FROM users WHERE is_active=1
             AND (is_admin=0 OR ?=1 OR id=?) AND instr(lower(username),lower(?))>0 ORDER BY username''',
@@ -86,7 +87,7 @@ def courses(user=Depends(current_user)):
     with connect() as db:
         rows = db.execute('''SELECT DISTINCT c.* FROM live_courses c LEFT JOIN live_members m ON m.course_id=c.id
             WHERE m.user_id=? OR c.host_id=? OR (?=1 AND (?=1 OR c.owner_id=?)) ORDER BY c.id DESC''',
-            (user['id'], user['id'], user['is_admin'], user['is_superadmin'], user['id']))
+            (user['id'], user['id'], has_permission(user, 'courses'), user['is_superadmin'], user['id']))
         return {'items': [course_view(db, dict(row), user) for row in rows], 'configured': media.configured(),
                 'max_participants': media.settings()['max_participants']}
 
@@ -120,14 +121,14 @@ def save_course(db, payload, user, cid=None):
 
 
 @router.post('/courses')
-def create_course(payload: CourseInput, user=Depends(administrator)):
+def create_course(payload: CourseInput, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return save_course(db, payload, user)
 
 
 @router.patch('/courses/{cid}')
-def update_course(cid: int, payload: CourseInput, user=Depends(administrator)):
+def update_course(cid: int, payload: CourseInput, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return save_course(db, payload, user, cid)
@@ -142,7 +143,7 @@ def get_course(cid: int, user=Depends(current_user)):
 
 
 @router.post('/courses/{cid}/lessons')
-def create_lesson(cid: int, payload: LessonInput, user=Depends(administrator)):
+def create_lesson(cid: int, payload: LessonInput, user=Depends(require_permission('courses'))):
     with connect() as db:
         parent = store.course(db, cid, user)
         if not store.manage(parent, user):
@@ -164,7 +165,7 @@ def create_lesson(cid: int, payload: LessonInput, user=Depends(administrator)):
 
 
 @router.patch('/lessons/{lid}')
-def update_lesson(lid: int, payload: LessonInput, user=Depends(administrator)):
+def update_lesson(lid: int, payload: LessonInput, user=Depends(require_permission('courses'))):
     with connect() as db:
         row, parent = store.lesson(db, lid, user, manager=True)
         if row['status'] == 'live':
@@ -192,7 +193,7 @@ def delete_files(files):
 
 
 @router.delete('/courses/{cid}')
-def delete_course(cid: int, user=Depends(administrator)):
+def delete_course(cid: int, user=Depends(require_permission('courses'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         parent = store.course(db, cid, user)
@@ -207,7 +208,7 @@ def delete_course(cid: int, user=Depends(administrator)):
 
 
 @router.delete('/lessons/{lid}')
-def delete_lesson(lid: int, user=Depends(administrator)):
+def delete_lesson(lid: int, user=Depends(require_permission('courses'))):
     """Delete one inactive live session without deleting its course lesson or sibling content."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -692,7 +693,10 @@ async def webhook(request: Request):
                     WHERE p.lesson_id=? AND p.user_id=? AND l.status='live' AND p.seen>=?''',
                     (lid, uid, time.time()-media.settings()['presence_seconds'])).fetchone()
                 participant = db.execute('SELECT * FROM users WHERE id=? AND is_active=1', (uid,)).fetchone() if admitted else None
-                if not admitted or not participant or not learning.can_access_course(db, admitted['course_id'], dict(participant)):
+                if participant:
+                    participant = dict(participant)
+                    participant['admin_permissions'] = effective_permissions(db, participant)
+                if not admitted or not participant or not learning.can_access_course(db, admitted['course_id'], participant):
                     await media.call('room', 'remove_participant', api.RoomParticipantIdentity(room=room_name, identity=event.participant.identity))
                 else:
                     # Reconcile reconnects carrying a previously issued token with current grants.
@@ -760,6 +764,8 @@ def recording_file(rid: int, request: Request, ticket: str | None = None,
                 (hashlib.sha256(ticket.encode()).hexdigest(), rid, time.time())).fetchone()
             if not user:
                 raise HTTPException(401, '播放链接已过期，请重新打开录播')
+            user = dict(user)
+            user['admin_permissions'] = effective_permissions(db, user)
         else:
             user = current_user(request.headers.get('authorization'))
         row = recording_row(db, rid, user)
@@ -783,7 +789,7 @@ def recording_file(rid: int, request: Request, ticket: str | None = None,
 
 @router.delete('/recordings/{rid}')
 @serialized_media_write
-async def delete_recording(rid: int, user=Depends(administrator)):
+async def delete_recording(rid: int, user=Depends(require_permission('courses'))):
     """Remove a terminal recording and revoke every issued playback ticket."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')

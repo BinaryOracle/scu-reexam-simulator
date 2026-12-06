@@ -1,4 +1,5 @@
 """Authenticated package discovery, purchase enquiries, and administrator follow-up."""
+from app.services.admin_access import require_permission, has_permission
 import re
 import unicodedata
 from typing import Literal
@@ -76,7 +77,7 @@ def create(payload: InterestCreate, response: Response, background_tasks: Backgr
 def interests(response: Response, page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50),
               package_id: int | None = Query(None, gt=0),
               mail_status: Literal['', 'pending', 'processing', 'sent', 'failed'] = '',
-              q: str = Query('', max_length=100), user=Depends(administrator)):
+              q: str = Query('', max_length=100), user=Depends(require_permission('packages'))):
     response.headers['Cache-Control'] = 'no-store'
     with connect() as db:
         db.execute('BEGIN')
@@ -85,7 +86,7 @@ def interests(response: Response, page: int = Query(1, ge=1), page_size: int = Q
 
 
 @router.post('/api/admin/package-interests/{iid}/retry-email', status_code=202)
-def retry(iid: int, background_tasks: BackgroundTasks, user=Depends(administrator)):
+def retry(iid: int, background_tasks: BackgroundTasks, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         package_interests.queue_retry(db, iid, user)
@@ -94,7 +95,7 @@ def retry(iid: int, background_tasks: BackgroundTasks, user=Depends(administrato
 
 
 @router.delete('/api/admin/package-interests/{iid}', status_code=204)
-def delete_interest(iid: int, user=Depends(administrator)):
+def delete_interest(iid: int, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         package_interests.delete_interest(db, iid, user)

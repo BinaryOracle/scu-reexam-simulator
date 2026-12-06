@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 /** Package catalog and shared purchase-detail reader. All money comes from server fen totals. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { closeOnlyAfterBackdropPress } from './dialog-backdrop.mjs?v=20261206-contact-dialog-v1';
@@ -84,6 +85,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
   let chatNamesPromise;
   function chatNames() {
     // Share one lookup across this dialog's rows and status polls, including failures.
+    if(!hasAdminPermission(state.user,'packages')) return Promise.resolve(null);
     return chatNamesPromise ||= api('/admin/feishu/chats')
       .then(chats => new Map(chats.map(chat => [chat.chat_id, chat.name])))
       .catch(() => null);
@@ -94,7 +96,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
     body.replaceChildren(el('p', '正在加载购买明细…', 'muted'));
     try {
       const [data, options] = await Promise.all([
-        api(base), manage ? api('/admin/service-packages') : Promise.resolve([]),
+        api(base), manage ? api('/admin/user-options').then(data=>data.packages) : Promise.resolve([]),
       ]);
       if (!dialog.open || token !== state.token || current !== revision) return;
       render(data, options);
@@ -226,7 +228,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       });
       select.addEventListener('change', () => {
         const chosen = available.find(value => value.id === Number(select.value));
-        const hasFeishu = Boolean(chosen?.benefits?.feishu_chat_ids?.length || chosen?.benefits?.feishu_resources?.length);
+        const hasFeishu = Boolean(chosen?.has_feishu);
         recipientFields.hidden = !hasFeishu;
         recipientId.required = hasFeishu;
         recipientId.disabled = !hasFeishu;
@@ -341,10 +343,10 @@ function openPackageEditor(item = null) {
   form.append(fields, benefitPanel, toolbar, markdown, uploadStatus, preview, help, footer);
   let courseOptionsLoaded = false;
   let feishuChatOptionsLoaded = false;
-  void api('/courses?scope=managed').then(data => {
+  void api('/admin/course-options').then(data => {
     if (!dialog.open || token !== state.token) return;
     const selected = new Set(originalBenefits.course_ids || []);
-    const courses = data.items.filter(course => course.publication_status === 'published');
+    const courses = data.items || data;
     courseList.replaceChildren();
     if (!courses.length) courseList.append(el('p', '暂无已发布课程可选。', 'package-course-empty'));
     for (const course of courses) {

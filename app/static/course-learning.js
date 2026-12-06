@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import {mountReplayPlayback} from './replay-player.js?v=20261204-replay-v2';
 import {api,state} from './api.js?v=20261122-session-guard-v1';
 import {el,button,notify,run,confirmAction} from './ui.js?v=20261114-ui-v17';
@@ -291,7 +292,7 @@ function libraryAction(course,onChanged,className='text-button course-library-ac
 }
 
 async function renderCatalog(turn,initialScope){
-  const target=root();const admin=Boolean(state.user?.is_admin);let data=[];
+  const target=root();const admin=hasAdminPermission(state.user, 'courses');let data=[];
   const shell=el('div','','course-catalog');
   if(initialScope==='managed')shell.classList.add('course-management-workbench');
   const hero=el('header','','course-library-hero');const heading=pageTitle(initialScope==='public'?'发现课程':initialScope==='managed'?'课程管理':'我的课程',initialScope==='public'?'先看看课程内容，再决定是否加入。':initialScope==='managed'?'创建课程、整理课时并发布给学员。':'查看已加入的课程和学习进度。');hero.append(heading);

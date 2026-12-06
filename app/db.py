@@ -8,7 +8,7 @@ from .config import load_config
 from .services.security import hash_password
 from .services.password_vault import encrypt_password, initialize_key
 
-SCHEMA_VERSION = 59
+SCHEMA_VERSION = 60
 
 
 @contextmanager
@@ -344,4 +344,9 @@ def initialize():
         from .services.user_contacts import migrate_legacy as migrate_user_contacts
         migrate_user_contacts(db)
         initialize_default_courses(db, imported_files)
+        db.execute('CREATE TABLE IF NOT EXISTS admin_permissions(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, permission TEXT NOT NULL, PRIMARY KEY(user_id,permission))')
+        if version < 60:
+            from .services.admin_access import PERMISSION_IDS
+            db.executemany('INSERT OR IGNORE INTO admin_permissions SELECT id,? FROM users WHERE is_admin=1',
+                           [(permission,) for permission in PERMISSION_IDS])
         db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')

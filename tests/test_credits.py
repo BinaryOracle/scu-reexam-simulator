@@ -78,8 +78,8 @@ def test_administrator_start_paths_keep_999999_without_charges(client):
     from app.db import connect
     from test_admin_permissions import login as role_login
     creator = role_login(client, 'root', 'root')
-    account = client.post('/api/admin/users', headers=creator,
-        json={'username': 'quota-admin', 'password': 'password123', 'is_admin': True}).json()
+    account = client.post('/api/admin/administrators', headers=creator,
+        json={'username': 'quota-admin', 'password': 'password123'}).json()
     manager = login(client, 'quota-admin')
     direct = client.post('/api/interviews/start', headers=manager,
         files={'file': ('intro.pdf', deck_bytes(), 'application/pdf')})
@@ -201,8 +201,8 @@ def test_repeated_migration_preserves_credits_and_admin_has_numeric_allowance(cl
     manager = login(client, 'manager')
     from test_admin_permissions import login as role_login
     root = role_login(client, 'root', 'root')
-    admin = client.post('/api/admin/users', headers=root,
-        json={'username': 'another-admin', 'password': 'a', 'is_admin': True, 'interview_credits': 1}).json()
-    assert admin['interview_credits'] == 999999
+    admin = client.post('/api/admin/administrators', headers=root,
+        json={'username': 'another-admin', 'password': 'a'}).json()
+    assert admin['interview_credits'] is None
     with connect() as db:
         assert db.execute('SELECT interview_credits FROM users WHERE id=?', (admin['id'],)).fetchone()[0] == 999999

@@ -326,3 +326,27 @@ def image_path(db, asset_id, *, admin=False):
     path=Path(row['path'])
     if not path.is_file(): raise HTTPException(404,'公告图片文件不存在')
     return path,row['mime_type']
+
+
+PACKAGE_ASSET_REFERENCE = re.compile(r'/api/(?:admin/)?announcements/assets/([a-f0-9]{32})')
+
+
+def package_asset_ids(description):
+    """Return shared image IDs referenced by a package description."""
+    return set(PACKAGE_ASSET_REFERENCE.findall(description))
+
+
+def can_read_package_asset(db, asset_id, actor):
+    """Authorize shared images using uploader ownership or existing package references."""
+    from app.services.admin_access import has_permission
+    asset = db.execute('SELECT created_by FROM announcement_assets WHERE id=?', (asset_id,)).fetchone()
+    if not asset:
+        return False
+    if has_permission(actor, 'announcements'):
+        return True
+    if has_permission(actor, 'packages') and asset['created_by'] == actor['id']:
+        return True
+    if not (has_permission(actor, 'packages') or has_permission(actor, 'users')):
+        return False
+    return any(asset_id in package_asset_ids(row['description']) for row in db.execute(
+        'SELECT description FROM service_packages WHERE instr(description,?)>0', (asset_id,)))

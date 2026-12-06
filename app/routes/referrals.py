@@ -1,4 +1,5 @@
 """Invitation history and administrator-managed package purchases and cash rebate state."""
+from app.services.admin_access import require_permission
 from decimal import Decimal
 import re
 import unicodedata
@@ -152,13 +153,13 @@ def create_rebate_request(uid: int, payload: RebateRequestCreate, response: Resp
 
 
 @router.get('/api/admin/service-packages')
-def packages(user=Depends(administrator)):
+def packages(user=Depends(require_permission('packages'))):
     with connect() as db:
         return service_packages.catalog(db)
 
 
 @router.get('/api/admin/feishu/chats')
-def feishu_chats(response: Response, user=Depends(administrator)):
+def feishu_chats(response: Response, user=Depends(require_permission('packages'))):
     response.headers['Cache-Control'] = 'no-store'
     try:
         return feishu_permissions.list_chats()
@@ -170,14 +171,14 @@ def feishu_chats(response: Response, user=Depends(administrator)):
 def admin_rebate_requests(page: int = Query(default=1, ge=1),
                           page_size: int = Query(default=10, ge=1, le=100),
                           mail_status: str = Query(default='', pattern='^(|pending|processing|sent|failed)$'),
-                          q: str = Query(default='', max_length=200), user=Depends(administrator)):
+                          q: str = Query(default='', max_length=200), user=Depends(require_permission('packages'))):
     with connect() as db:
         return rebate_requests.list_requests(db, user, page=page, page_size=page_size,
                                              mail_status=mail_status, q=q)
 
 
 @router.delete('/api/admin/rebate-requests/{request_id}', status_code=204)
-def delete_admin_rebate_request(request_id: int, user=Depends(administrator)):
+def delete_admin_rebate_request(request_id: int, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         rebate_requests.delete_request(db, request_id, user)
@@ -185,21 +186,21 @@ def delete_admin_rebate_request(request_id: int, user=Depends(administrator)):
 
 
 @router.post('/api/admin/service-packages', status_code=201)
-def create_package(payload: PackageCreate, user=Depends(administrator)):
+def create_package(payload: PackageCreate, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return service_packages.save_package(db, None, payload.model_dump(), user)
 
 
 @router.patch('/api/admin/service-packages/{pid}')
-def update_package(pid: int, payload: PackageUpdate, user=Depends(administrator)):
+def update_package(pid: int, payload: PackageUpdate, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         return service_packages.save_package(db, pid, payload.model_dump(exclude_unset=True), user)
 
 
 @router.delete('/api/admin/service-packages/{pid}', status_code=204)
-def delete_package(pid: int, user=Depends(administrator)):
+def delete_package(pid: int, user=Depends(require_permission('packages'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         service_packages.delete_package(db, pid)
@@ -207,7 +208,7 @@ def delete_package(pid: int, user=Depends(administrator)):
 
 
 @router.get('/api/admin/users/{uid}/package-purchases')
-def user_purchases(uid: int, user=Depends(administrator)):
+def user_purchases(uid: int, user=Depends(require_permission('users'))):
     with connect() as db:
         _ordinary_user(db, uid, user)
         return service_packages.purchases(db, uid)
@@ -215,7 +216,7 @@ def user_purchases(uid: int, user=Depends(administrator)):
 
 @router.post('/api/admin/users/{uid}/package-purchases', status_code=201)
 def add_purchase(uid: int, payload: PurchaseCreate, background_tasks: BackgroundTasks,
-                 user=Depends(administrator)):
+                 user=Depends(require_permission('users'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         _ordinary_user(db, uid, user)
@@ -232,7 +233,7 @@ def _process_benefit_purchase(purchase_id):
 
 
 @router.get('/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits')
-def purchase_benefits(uid: int, purchase_id: int, user=Depends(administrator)):
+def purchase_benefits(uid: int, purchase_id: int, user=Depends(require_permission('users'))):
     with connect() as db:
         _ordinary_user(db, uid, user)
         return service_packages.benefit_details(db, uid, purchase_id)
@@ -240,7 +241,7 @@ def purchase_benefits(uid: int, purchase_id: int, user=Depends(administrator)):
 
 @router.post('/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits/retry', status_code=202)
 def retry_purchase_benefits(uid: int, purchase_id: int, background_tasks: BackgroundTasks,
-                            user=Depends(administrator)):
+                            user=Depends(require_permission('users'))):
     with connect() as db:
         _ordinary_user(db, uid, user)
         result = service_packages.benefit_details(db, uid, purchase_id)
@@ -253,7 +254,7 @@ def retry_purchase_benefits(uid: int, purchase_id: int, background_tasks: Backgr
 
 
 @router.delete('/api/admin/users/{uid}/package-purchases/{purchase_id}', status_code=204)
-def remove_purchase(uid: int, purchase_id: int, user=Depends(administrator)):
+def remove_purchase(uid: int, purchase_id: int, user=Depends(require_permission('users'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         _ordinary_user(db, uid, user)
@@ -262,7 +263,7 @@ def remove_purchase(uid: int, purchase_id: int, user=Depends(administrator)):
 
 
 @router.patch('/api/admin/users/{uid}/rebate')
-def update_rebate(uid: int, payload: RebateUpdate, user=Depends(administrator)):
+def update_rebate(uid: int, payload: RebateUpdate, user=Depends(require_permission('users'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         _ordinary_user(db, uid, user)

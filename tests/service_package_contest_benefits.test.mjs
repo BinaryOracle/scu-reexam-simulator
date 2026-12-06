@@ -8,7 +8,7 @@ test('package editor assigns courses while contests own their package access set
   assert.match(source, /course_ids: courseOptionsLoaded/);
   assert.doesNotMatch(source, /contest_ids/);
   const roster = await readFile(new URL('../app/static/contest-roster.js', import.meta.url), 'utf8');
-  assert.match(roster, /api\("\/admin\/service-packages"\)/);
+  assert.match(roster, /api\("\/admin\/contest-package-options"\)/);
   assert.match(roster, /选择套餐后，拥有该套餐的用户会自动获得本场比赛权限/);
   const contest = await readFile(new URL('../app/static/contest.js', import.meta.url), 'utf8');
   assert.match(contest, /package_ids: contestPackageIds\(\)/);

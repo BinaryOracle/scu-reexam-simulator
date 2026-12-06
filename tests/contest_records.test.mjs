@@ -7,7 +7,7 @@ const source = (await readFile(new URL('../app/static/contest-records.js', impor
   .replace(/^import .*;\n/gm, '').replace(/\bexport /g, '');
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-function fixture(api, { user = { id: 1, is_admin: true }, adminMode = true } = {}) {
+function fixture(api, { user = { id: 1, is_admin: true, admin_permissions:['contests'] }, adminMode = true } = {}) {
   class Node {
     constructor(tag, text = '', classes = '') { Object.assign(this, { tag, textContent: text, className: classes, children: [], listeners: {}, open: false, dataset: {} }); }
     get isConnected() { return this === body || Boolean(this.parent?.isConnected); }
@@ -27,7 +27,7 @@ function fixture(api, { user = { id: 1, is_admin: true }, adminMode = true } = {
   const state = { user, adminMode };
   const rendered = [], requests = [];
   const el = (...args) => new Node(...args);
-  const context = vm.createContext({ document, state, el, URLSearchParams,
+  const context = vm.createContext({ document, state, el, URLSearchParams, hasAdminPermission:(user,permission)=>Boolean(user?.is_admin&&(user.is_superadmin||user.admin_permissions?.includes(permission))),
     button: (text, action, classes) => Object.assign(el('button', text, classes), { action }),
     api: async path => { requests.push(path); return api(path); },
     emptyState: (title, description) => el('p', title + description),

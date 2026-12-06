@@ -20,13 +20,21 @@ def issue_session(db, user_id):
     return token
 
 
-def public_user(row, *, admin_view=False):
+def public_user(row, *, admin_view=False, db=None):
     """Return only safe account fields with JSON boolean account state."""
     # Rows written by pre-v29 clients may still carry only the combined grant.
     legacy_grant = bool(row['can_practice'] and not row['can_training'] and not row['can_coding'])
     training = bool(row['is_admin'] or row['can_training'] or legacy_grant)
     coding = bool(row['is_admin'] or row['can_coding'] or legacy_grant)
-    return {'id': row['id'], 'username': row['username'], 'email': row['email'],
+    from app.services.admin_access import effective_permissions
+    if not row['is_admin']:
+        permissions = []
+    elif db is not None:
+        permissions = effective_permissions(db, row)
+    else:
+        with connect() as permission_db:
+            permissions = effective_permissions(permission_db, row)
+    return {'admin_permissions': permissions, 'id': row['id'], 'username': row['username'], 'email': row['email'],
             'feishu_mobile': row['feishu_mobile'],
             'can_training': training,
             'can_coding': coding,
@@ -44,9 +52,9 @@ def current_user(authorization: Annotated[str | None, Header()] = None):
     with connect() as db:
         row = db.execute('''SELECT users.* FROM sessions JOIN users ON users.id=sessions.user_id
             WHERE token=? AND expires>? AND users.is_active=1''', (authorization[7:], time.time())).fetchone()
-    if row is None:
-        raise HTTPException(401, '登录状态已失效；同一账号仅允许一处登录，请重新登录')
-    return public_user(row)
+        if row is None:
+            raise HTTPException(401, '登录状态已失效；同一账号仅允许一处登录，请重新登录')
+        return public_user(row, db=db)
 
 
 def administrator(user=Depends(current_user)):

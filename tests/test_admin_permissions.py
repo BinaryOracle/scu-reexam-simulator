@@ -54,7 +54,7 @@ def test_only_admin_can_manage_users(legacy_client):
     assert legacy_client.post('/api/admin/users', headers=alice, json={'username': 'eve', 'password': 'password123', 'is_admin': True}).status_code == 403
     manager = login(legacy_client, 'manager')
     rows = legacy_client.get('/api/admin/users', headers=manager).json()
-    assert len(rows) == 3
+    assert len(rows) == 2
     assert all('password' not in row and 'token' not in row for row in rows)
 
 
@@ -152,24 +152,25 @@ def test_disabling_account_and_password_reset_invalidate_sessions(legacy_client)
     assert login(legacy_client,'alice','new-password123')
 
 
-def test_administrator_can_use_both_modules_and_be_demoted(legacy_client):
-    manager, alice = login(legacy_client, 'manager'), login(legacy_client, 'alice')
-    uid = legacy_client.get('/api/me', headers=alice).json()['id']
-    legacy_client.patch(f'/api/admin/users/{uid}', headers=manager,json={'is_admin':True})
-    assert legacy_client.get('/api/admin/users',headers=alice).status_code == 200
-    assert legacy_client.post('/api/interviews',headers=alice).status_code == 200
-    assert legacy_client.get('/api/contests',headers=alice).status_code == 200
-    assert legacy_client.get('/api/admin/contests',headers=alice).status_code == 200
-    legacy_client.patch(f'/api/admin/users/{uid}',headers=manager,json={'is_admin':False})
-    assert legacy_client.get('/api/admin/users',headers=alice).status_code == 403
-    assert legacy_client.patch(f'/api/admin/users/{uid}',headers=alice,json={'is_admin':True}).status_code == 403
+def test_administrator_has_learning_access_and_requires_explicit_module_grants(legacy_client):
+    manager = login(legacy_client, 'manager')
+    result = legacy_client.post('/api/admin/administrators', headers=manager,
+        json={'username': 'staff', 'password': 'password123', 'admin_permissions': ['users', 'contests']})
+    assert result.status_code == 201
+    staff = login(legacy_client, 'staff')
+    assert legacy_client.get('/api/admin/users', headers=staff).status_code == 200
+    assert legacy_client.post('/api/interviews', headers=staff).status_code == 200
+    assert legacy_client.get('/api/admin/contests', headers=staff).status_code == 200
+    assert legacy_client.patch('/api/admin/administrators/' + str(result.json()['id']), headers=manager,
+        json={'admin_permissions': []}).status_code == 200
+    assert legacy_client.get('/api/admin/users', headers=staff).status_code == 403
 
 
 def test_admin_cannot_lock_out_own_account(legacy_client):
     manager = login(legacy_client, 'manager')
     uid = legacy_client.get('/api/me',headers=manager).json()['id']
-    for payload in [{'is_admin':False},{'is_active':False}]:
-        assert legacy_client.patch(f'/api/admin/users/{uid}',headers=manager,json=payload).status_code == 409
+    assert legacy_client.patch(f'/api/admin/users/{uid}',headers=manager,json={'is_admin': False}).status_code == 404
+    assert legacy_client.patch(f'/api/admin/administrators/{uid}',headers=manager,json={'is_active': False}).status_code == 409
     assert legacy_client.get('/api/admin/users',headers=manager).status_code == 200
 
 
@@ -195,6 +196,7 @@ def test_old_sessions_and_answers_survive_database_migration(tmp_path, monkeypat
         CREATE TABLE interviews(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),status TEXT NOT NULL DEFAULT 'active',created REAL NOT NULL,feedback TEXT);
         CREATE TABLE answers(id INTEGER PRIMARY KEY,interview_id INTEGER NOT NULL REFERENCES interviews(id),stage INTEGER NOT NULL,question TEXT NOT NULL,transcript TEXT NOT NULL DEFAULT '',audio_path TEXT,UNIQUE(interview_id,stage));''')
         db.execute('INSERT INTO users VALUES (42,?,?,?)',('old-user',hash_password('password123'),'student'))
+        db.execute('INSERT INTO users VALUES (43,?,?,?)',('old-admin',hash_password('password123'),'teacher'))
         db.execute('INSERT INTO sessions VALUES (?,?,?)',('old-token',42,time.time()+3600))
         db.execute('INSERT INTO interviews VALUES (7,42,?,?,?)',('active',time.time(),None))
         db.execute('INSERT INTO answers VALUES (1,7,1,?,?,?)',('Question','Answer','/old/audio.webm'))
@@ -246,8 +248,8 @@ def test_admin_can_review_audio_through_admin_api(legacy_client):
 
 def test_new_admin_receives_both_modules_without_feature_flags(legacy_client):
     manager = login(legacy_client, 'manager')
-    response = legacy_client.post('/api/admin/users', headers=manager,
-        json={'username': 'new-admin', 'password': 'password123', 'is_admin': True})
+    response = legacy_client.post('/api/admin/administrators', headers=manager,
+        json={'username': 'new-admin', 'password': 'password123'})
     assert response.status_code == 201
     assert response.json()['can_interview'] and response.json()['can_exam']
     admin = login(legacy_client, 'new-admin')
@@ -282,7 +284,7 @@ def test_rename_preserves_identity_password_sessions_and_history(legacy_client):
     assert legacy_client.post('/api/login', json={'username': 'alice', 'password': 'password123'}).status_code == 401
     assert login(legacy_client, 'alice-renamed')
     own_id = legacy_client.get('/api/me', headers=manager).json()['id']
-    assert legacy_client.post(f'/api/admin/users/{own_id}/username', headers=manager,
+    assert legacy_client.patch(f'/api/admin/administrators/{own_id}', headers=manager,
         json={'username': 'renamed-manager'}).status_code == 200
     assert legacy_client.get('/api/admin/users', headers=manager).status_code == 200
 
@@ -404,7 +406,7 @@ def test_admin_email_change_preserves_identity_records_balance_and_sessions(lega
     assert changed.json()['interview_credits'] == before['interview_credits']
     assert legacy_client.get('/api/me', headers=alice).json()['email'] == 'new@example.com'
     assert legacy_client.get(f'/api/interviews/{iid}', headers=alice).status_code == 200
-    assert login(legacy_client, 'alice')
+    alice = login(legacy_client, 'alice')
     with connect() as db:
         assert {row['email'] for row in db.execute('SELECT email FROM email_challenges')} == {'other@example.com'}
         assert not db.execute('SELECT 1 FROM account_email_challenges WHERE user_id=?', (uid,)).fetchone()
@@ -430,8 +432,8 @@ def test_email_management_is_admin_only_and_preserves_mailbox_on_conflicts(legac
     assert legacy_client.get('/api/me', headers=bob).json()['email'] is None
     assert legacy_client.post('/api/admin/users/99999/email', headers=manager,
         json={'email': 'missing@example.com'}).status_code == 404
-    legacy_client.post('/api/admin/users', headers=manager,
-        json={'username': 'staff', 'password': 'password123', 'is_admin': True})
+    legacy_client.post('/api/admin/administrators', headers=manager,
+        json={'username': 'staff', 'password': 'password123', 'admin_permissions': ['users']})
     staff = login(legacy_client, 'staff')
     assert legacy_client.post(f'/api/admin/users/{mid}/email', headers=staff,
         json={'email': 'hidden@example.com'}).status_code == 404

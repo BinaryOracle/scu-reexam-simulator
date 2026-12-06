@@ -1,4 +1,5 @@
 """Superadministrator Feishu connection actions and browser-bound OAuth callback."""
+from app.services.admin_access import require_permission
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.db import connect
@@ -16,7 +17,7 @@ def superadministrator(user=Depends(administrator)):
 
 
 @router.get('/status')
-def connection_status(response: Response, user=Depends(administrator)):
+def connection_status(response: Response, user=Depends(require_permission('system_settings'))):
     response.headers['Cache-Control'] = 'no-store'
     with connect() as db:
         return feishu_oauth.status(db)

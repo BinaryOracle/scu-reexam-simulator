@@ -1,4 +1,5 @@
 """Authenticated announcement reads and administrator content management."""
+from app.services.admin_access import require_permission, has_permission, require_any_permission
 from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -43,45 +44,48 @@ def image(asset_id:str,user=Depends(current_user)):
 
 @router.get('/api/admin/announcements')
 def admin_list(status:Literal['','draft','published','withdrawn']='',q:str=Query('',max_length=120),
-               page:int=Query(1,ge=1),page_size:int=Query(10,ge=1,le=100),actor=Depends(administrator)):
+               page:int=Query(1,ge=1),page_size:int=Query(10,ge=1,le=100),actor=Depends(require_permission('announcements'))):
     with connect() as db: return announcements.list_items(db,admin=True,status=status,q=q,page=page,page_size=page_size)
 
 
 @router.post('/api/admin/announcements',status_code=201)
-def create(payload:Announcement,actor=Depends(administrator)):
+def create(payload:Announcement,actor=Depends(require_permission('announcements'))):
     with connect() as db: return announcements.save(db,actor['id'],aid=None,**payload.model_dump())
 
 
 @router.post('/api/admin/announcements/preview')
-def preview(payload:Announcement,actor=Depends(administrator)):
+def preview(payload:Announcement,actor=Depends(require_permission('announcements'))):
     with connect() as db: return announcements.preview(db,**payload.model_dump())
 
 
 @router.put('/api/admin/announcements/{aid}')
-def update(aid:int,payload:Announcement,actor=Depends(administrator)):
+def update(aid:int,payload:Announcement,actor=Depends(require_permission('announcements'))):
     with connect() as db: return announcements.save(db,actor['id'],aid=aid,**payload.model_dump())
 
 
 @router.delete('/api/admin/announcements/{aid}',status_code=204)
-def delete(aid:int,actor=Depends(administrator)):
+def delete(aid:int,actor=Depends(require_permission('announcements'))):
     with connect() as db: announcements.delete_item(db,aid)
     return Response(status_code=204)
 
 
 @router.post('/api/admin/announcements/{aid}/status')
-def status(aid:int,payload:dict,actor=Depends(administrator)):
+def status(aid:int,payload:dict,actor=Depends(require_permission('announcements'))):
     value=payload.get('status') if set(payload)=={'status'} else None
     if value not in ('published','withdrawn','draft'): raise HTTPException(422,'公告状态无效')
     with connect() as db: return announcements.set_status(db,aid,actor['id'],value)
 
 
 @router.post('/api/admin/announcements/assets',status_code=201)
-async def upload(file:UploadFile=File(...),actor=Depends(administrator)):
+async def upload(file:UploadFile=File(...),actor=Depends(require_any_permission('announcements', 'packages'))):
     data=await file.read(5*1024*1024+1)
     with connect() as db: return announcements.upload_image(db,actor['id'],data,file.content_type or '')
 
 
 @router.get('/api/admin/announcements/assets/{asset_id}')
-def admin_image(asset_id:str,actor=Depends(administrator)):
-    with connect() as db: path,mime=announcements.image_path(db,asset_id,admin=True)
+def admin_image(asset_id:str,actor=Depends(require_any_permission('announcements', 'packages', 'users'))):
+    with connect() as db:
+        if not announcements.can_read_package_asset(db, asset_id, actor):
+            raise HTTPException(404, '图片不存在或当前不可查看')
+        path,mime=announcements.image_path(db,asset_id,admin=True)
     return FileResponse(path,media_type=mime,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})

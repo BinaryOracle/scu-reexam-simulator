@@ -36,7 +36,8 @@
       }
     </script>
     <link rel="stylesheet" href="/static/question-markdown.css?v=20261121-v1" />
-  </head>
+  <link rel="stylesheet" href="/static/administrator-management.css?v=20261206-admin-access-v1" />
+</head>
   <body>
     <section id="liveRestoreScreen" class="live-classroom live-restore-shell" aria-label="正在恢复直播课堂" role="status">
       <header class="live-room-header"><strong>直播课堂</strong><span class="live-restore-status">正在重新连接…</span></header>
@@ -181,6 +182,7 @@
           <button type="button" class="nav-item" data-view="trainingAdmin" hidden><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">训练题库</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="announcementsAdmin" hidden><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">公告管理</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="homeLayoutAdmin" hidden><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">首页编排</span><span class="nav-arrow" aria-hidden="true">›</span></button>
+          <button type="button" class="nav-item" data-view="administrators" hidden><span class="nav-icon" aria-hidden="true">♙</span><span class="nav-label">管理员管理</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="users" hidden>
             <span class="nav-icon" aria-hidden="true">◎</span
             ><span class="nav-label">用户管理</span
@@ -267,6 +269,7 @@
           <section id="live" aria-label="课程" hidden><div id="liveContent"></div></section>
           <section id="homeLayoutAdmin" aria-label="首页编排" hidden></section>
           <section id="announcementsAdmin" aria-label="公告管理" hidden></section>
+          <section id="administrators" hidden aria-label="管理员管理"></section>
           <section id="users" aria-labelledby="usersTitle" hidden>
             <div class="page-heading">
               <div>
@@ -310,7 +313,7 @@
               <div class="stat-card">
                 <span class="stat-icon amber" aria-hidden="true">◉</span>
                 <div>
-                  <span class="stat-label">普通用户</span
+                  <span class="stat-label">面试已授权</span
                   ><strong id="userInterview">—</strong>
                 </div>
                 <span class="stat-unit">人</span>
@@ -318,7 +321,7 @@
               <div class="stat-card">
                 <span class="stat-icon teal" aria-hidden="true">⌘</span>
                 <div>
-                  <span class="stat-label">管理员</span
+                  <span class="stat-label">停用用户</span
                   ><strong id="userExam">—</strong>
                 </div>
                 <span class="stat-unit">人</span>
@@ -338,7 +341,7 @@
                     id="userSearch"
                     type="search"
                     placeholder="按用户名筛选…"
-                  /><input id="userEmailSearch" type="search" placeholder="按邮箱筛选" aria-label="按邮箱筛选用户" /><input id="userFeishuMobileSearch" type="search" placeholder="按飞书手机号筛选" aria-label="按飞书手机号筛选用户" /><input id="userWechatSearch" type="search" placeholder="按微信号或微信手机号筛选" aria-label="按微信联系方式筛选用户" /><input id="userReferrerSearch" type="search" placeholder="邀请者邮箱/用户名" aria-label="按邀请者筛选用户" /><select id="userPackageSearch" aria-label="按套餐名称筛选"><option value="all">全部套餐</option></select><select id="userRoleFilter" aria-label="按角色筛选"><option value="all">全部角色</option><option value="user">普通用户</option><option value="admin">管理员</option></select><select id="userRebateFilter" aria-label="按返利状态筛选"><option value="all">全部返利状态</option><option value="pending">待兑换</option><option value="redeemed">已兑换</option><option value="none">未兑换</option></select
+                  /><input id="userEmailSearch" type="search" placeholder="按邮箱筛选" aria-label="按邮箱筛选用户" /><input id="userFeishuMobileSearch" type="search" placeholder="按飞书手机号筛选" aria-label="按飞书手机号筛选用户" /><input id="userWechatSearch" type="search" placeholder="按微信号或微信手机号筛选" aria-label="按微信联系方式筛选用户" /><input id="userReferrerSearch" type="search" placeholder="邀请者邮箱/用户名" aria-label="按邀请者筛选用户" /><select id="userPackageSearch" aria-label="按套餐名称筛选"><option value="all">全部套餐</option></select><select id="userRebateFilter" aria-label="按返利状态筛选"><option value="all">全部返利状态</option><option value="pending">待兑换</option><option value="redeemed">已兑换</option><option value="none">未兑换</option></select
                   /><label class="sr-only" for="userStatus">账号状态筛选</label
                   ><select id="userStatus">
                     <option value="all">全部状态</option>
@@ -616,7 +619,7 @@
             </div>
             <div class="empty-state">
               <span class="empty-icon" aria-hidden="true">⌑</span>
-              <h3>当前账号没有后台管理权限</h3>
+              <h3>暂无后台模块权限，请联系超级管理员</h3>
               <p>请使用管理员账号登录，或返回前台使用已开通的系统。</p>
               <a class="button primary" href="/">返回前台 →</a>
             </div>
@@ -835,34 +838,6 @@
           </button>
         </div>
         <div class="dialog-body">
-          <fieldset class="account-type-selector">
-            <legend>账号类型</legend>
-            <div class="account-type-options">
-              <label class="account-type-option"
-                ><input
-                  id="accountTypeNormal"
-                  type="radio"
-                  name="accountType"
-                  value="user"
-                  checked
-                /><span
-                  ><strong>普通用户</strong
-                  ><small>按剩余次数进行面试</small></span
-                ></label
-              >
-              <label class="account-type-option"
-                ><input
-                  id="accountTypeAdmin"
-                  type="radio"
-                  name="accountType"
-                  value="admin"
-                /><span
-                  ><strong>管理员</strong
-                  ><small>可管理后台，前台功能默认全部开放</small></span
-                ></label
-              >
-            </div>
-          </fieldset>
           <div class="account-form-grid">
           <div class="account-form-field"><label for="accountUsername">用户名</label
           ><input
@@ -893,7 +868,6 @@
               <label id="examPermissionField" class="permission-switch"><input id="accountExam" type="checkbox" checked /><span class="switch-track" aria-hidden="true"></span><span>上机考试</span></label>
             </div>
           </fieldset>
-          <p id="accountAdminNote" class="account-admin-note" hidden>管理员可访问全部功能，并拥有后台管理权限。</p>
           <p id="userFormError" class="form-error" role="alert" hidden></p>
         </div>
         <div class="dialog-footer">
@@ -1016,6 +990,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261206-resource-index-v2"></script>
+    <script type="module" src="/static/app.js?v=20261206-admin-access-v1"></script>
   </body>
 </html>

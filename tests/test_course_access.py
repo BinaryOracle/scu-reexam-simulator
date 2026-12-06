@@ -341,6 +341,7 @@ def test_other_administrator_can_list_and_edit_any_managed_course(client):
     with connect() as db:
         db.execute('INSERT INTO users(username,password,is_admin) VALUES (?,?,1)',
                    ('co-manager', hash_password('password123')))
+        db.execute("INSERT INTO admin_permissions SELECT id,'courses' FROM users WHERE username='co-manager'")
     co_manager = login(client, 'co-manager')
     course = create_ready_course(client, owner, '跨管理员协作课程', access_mode='roster')
     course_id = course['id']
@@ -363,4 +364,4 @@ def test_other_administrator_can_list_and_edit_any_managed_course(client):
     })
     assert response.status_code == 200, response.text
     assert response.json()['title'] == '跨管理员协作课程（已更新）'
-    assert client.get('/api/courses?scope=managed', headers=student).json()['items'] == []
+    assert client.get('/api/courses?scope=managed', headers=student).status_code == 403

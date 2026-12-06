@@ -11,7 +11,7 @@ from app.config import load_config
 
 FORMAT = 'scu-reexam-backup-v2'
 MODULES = (
-    {'id': 'accounts', 'name': '账号与权限', 'description': '账号、权限、密码哈希与加密密码', 'tables': ('users',)},
+    {'id': 'accounts', 'name': '账号与权限', 'description': '账号、权限、密码哈希与加密密码', 'tables': ('users', 'admin_permissions')},
     {'id': 'interviews', 'name': '模拟面试', 'description': '面试、回答、PPT 和录音记录',
      'tables': ('interviews', 'answers', 'presentations', 'interview_start_requests', 'interview_recordings')},
     {'id': 'question_bank', 'name': '面试题库与题目图片', 'description': '面试题库、训练与算法题共用的图片引用',

@@ -2,7 +2,7 @@ import { refreshBackupModules, setupBackups } from './admin-backups.js?v=2026112
 export { refreshBackupModules };
 /** Account management UI. Backend APIs remain the source of authorization. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
-import { readCreditSettings } from "./credits.js?v=20261126-signup-points-v1";
+
 import {
   $,
   el,
@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-contact-dialog-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-admin-access-v1';
 import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261206-feishu-user-token-v1';
 
 let accounts = [];
@@ -119,20 +119,20 @@ export async function refreshUsers() {
   const revision = ++usersRevision;
   const [refreshed, packages] = await Promise.all([
     api("/admin/users"),
-    api("/admin/service-packages"),
+    api("/admin/user-options"),
   ]);
   if (revision !== usersRevision) return;
-  accounts = refreshed;
-  servicePackages = packages;
+  accounts = refreshed.filter(user => !user.is_admin);
+  servicePackages = packages.packages;
   syncUserPackageFilter();
   $("userTotal").textContent = accounts.length;
   $("userActive").textContent = accounts.filter(
     (user) => user.is_active,
   ).length;
   $("userInterview").textContent = accounts.filter(
-    (user) => !user.is_admin,
+    (user) => user.can_interview,
   ).length;
-  $("userExam").textContent = accounts.filter((user) => user.is_admin).length;
+  $("userExam").textContent = accounts.filter((user) => !user.is_active).length;
   renderUsers();
 }
 async function saveUserFields(user, fields, successMessage) {
@@ -188,7 +188,11 @@ export async function refreshFeishuSettings() {
     : `尚未配置 App Secret · 当前来源：${settings.credential_source}`;
   status.hidden = false;
   status.classList.remove('form-error');
-  await refreshFeishuOAuth();
+  const root = Boolean(state.user?.is_superadmin);
+  $('connectFeishuOAuth').closest('.panel').hidden = !root;
+  $('feishuAutoInvite').closest('.feishu-onboarding-settings').hidden = !root;
+  for (const id of ['feishuAutoInvite','feishuDepartmentId','feishuEmployeeType']) $(id).disabled = !root;
+  if(root) await refreshFeishuOAuth();
 }
 let modelSettingsRevision = 0;
 function renderModelSettings(settings) {
@@ -371,7 +375,6 @@ function filteredUsers() {
   const referrerQuery = $("userReferrerSearch").value.trim().toLocaleLowerCase();
   const packageId = $("userPackageSearch").value;
   const status = $("userStatus").value;
-  const roleFilter = $("userRoleFilter").value;
   const rebateFilter = $("userRebateFilter").value;
   return accounts.filter(
     (user) =>
@@ -381,7 +384,6 @@ function filteredUsers() {
       `${user.wechat_id || ""} ${user.wechat_mobile || user.wechat_contact || ""}`.toLocaleLowerCase().includes(wechatQuery) &&
       (!referrerQuery || `${user.referrer_name || ""} ${user.referrer_email || ""}`.toLocaleLowerCase().includes(referrerQuery)) &&
       (packageId === "all" || (user.package_purchases || []).some(purchase => String(purchase.package_id) === packageId)) &&
-      (roleFilter === "all" || (roleFilter === "admin" ? user.is_admin : !user.is_admin)) &&
       (rebateFilter === "all" || user.rebate_status === (rebateFilter === "none" ? "unset" : rebateFilter)) &&
       (status === "all" ||
         (status === "active" ? user.is_active : !user.is_active)),
@@ -462,13 +464,12 @@ function renderUsers() {
       ),
     );
     text.firstChild.title = user.username;
-    const role = el("span", user.is_superadmin ? "超级管理员" : user.is_admin ? "管理员" : "普通用户", `account-role${user.is_admin ? " account-role-admin" : ""}`);
-    text.append(role);
+    text.append(el("span", "普通用户", "account-role"));
     cell.append(
       el(
         "span",
         user.username.slice(0, 1).toUpperCase(),
-        `avatar${user.is_admin ? " admin-avatar" : ""}`,
+        "avatar",
       ),
       text,
     );
@@ -480,10 +481,7 @@ function renderUsers() {
     if (user.referrer_email) referrer.append(el("small", user.referrer_email, "account-email-address"));
     const service = accountCell("套餐服务", "account-purchase-service-cell");
     const rebate = accountCell("返利", "account-rebate-cell");
-    if (user.is_admin) {
-      service.append(el("span", "—", "muted"));
-      rebate.append(el("span", "—", "muted"));
-    } else {
+    {
       service.append(purchaseSummaryButton(user, () => openPurchaseDetails(user, { manage: true, onChange: refreshUsers })));
       const statusButton = button(rebateText(user.rebate_status), async () => {
         if (user.rebate_status !== "pending") return;
@@ -507,8 +505,7 @@ function renderUsers() {
     email.title = user.email || "未绑定邮箱";
     text.append(email);
     const pointsCell = accountCell("积分", "account-points-cell");
-    if (user.is_admin) pointsCell.append(el("span", "无限积分", "account-unlimited-points"));
-    else {
+    {
       const form = el("form", "", "inline-credit-form");
       const input = el("input"); input.type = "number"; input.min = "0"; input.max = "1000000000"; input.step = "1";
       input.required = true; input.value = String(user.points ?? 0);
@@ -565,8 +562,7 @@ function renderUsers() {
     const permissionCell = (key, label, shortLabel) => {
       const cell = el("div", "", "account-permission-item");
       const enabled = Boolean(user[key]);
-      if (user.is_admin) cell.append(el("span", shortLabel, "account-permission-default"));
-      else {
+      {
         const control = button(shortLabel, async () => {
           const next = !Boolean(user[key]);
           await saveUserFields(user, { [key]: next }, `${user.username} 的${label}已${next ? "开启" : "关闭"}。`);
@@ -586,7 +582,6 @@ function renderUsers() {
       permissionCell("can_exam", "上机考试权限", "上机考试"),
     );
     permissions.append(permissionGroup);
-    if (user.is_admin) permissions.append(el("small", "全部功能已开通", "account-permission-note"));
     row.append(name, password, permissions, active, feishuMobile, wechatId, wechatMobile, referrer, service, rebate, pointsCell, actions);
     body.append(row);
   }
@@ -595,25 +590,11 @@ function renderUsers() {
   wrap.setAttribute("aria-label", "用户账号列表");
   $("userList").replaceChildren(wrap);
 }
-function syncAccountType() {
-  const admin = $("accountTypeAdmin").checked;
-  $("accountPermissions").hidden = admin;
-  $("accountAdminNote").hidden = !admin;
-  $("initialPointsField").hidden = admin;
-  $("accountPoints").disabled = admin;
-  $("trainingPermissionField").hidden = admin;
-  $("codingPermissionField").hidden = admin;
-  $("interviewPermissionField").hidden = admin;
-  $("examPermissionField").hidden = admin;
-}
 async function openAccount() {
-  const settings = await readCreditSettings();
+  const settings = await api("/admin/user-options");
   $("userForm").reset();
-  $("accountTypeAdmin").disabled = !state.user.is_superadmin;
-  $("accountTypeAdmin").closest("label").hidden = !state.user.is_superadmin;
   $("userFormError").hidden = true;
   $("accountPoints").value = settings.default_points;
-  syncAccountType();
   $("userDialog").showModal();
 }
 function openUsername(user) {
@@ -678,9 +659,8 @@ async function submitAccount(event) {
     const payload = {
       username: $("accountUsername").value,
       password: $("accountPassword").value,
-      is_admin: $("accountTypeAdmin").checked,
       email: $("accountEmail").value.trim() || null,
-      points: $("accountTypeAdmin").checked ? 0 : Number($("accountPoints").value),
+      points: Number($("accountPoints").value),
       can_training: $("accountTraining").checked,
       can_coding: $("accountCoding").checked,
       can_interview: $("accountInterview").checked,
@@ -695,7 +675,7 @@ async function submitAccount(event) {
     $("accountPassword").value = "";
     await refreshUsers();
     notify(
-      `${payload.is_admin ? "管理员" : "普通用户"}已创建，请将账号信息告知使用者。`,
+      "普通用户已创建，请将账号信息告知使用者。",
     );
   } catch (error) {
     if (saved) {
@@ -802,8 +782,8 @@ export function setupAdmin() {
     void api('/admin/feishu-settings', {
       method: 'PATCH',
       body: JSON.stringify({ app_id: appId.value.trim(),
-        auto_invite_users: autoInvite.checked, onboarding_department_id: departmentId.value.trim(),
-        onboarding_employee_type: Number(employeeType.value), ...(secret.value ? { app_secret: secret.value } : {}) }),
+        ...(state.user.is_superadmin ? {auto_invite_users: autoInvite.checked, onboarding_department_id: departmentId.value.trim(),
+        onboarding_employee_type: Number(employeeType.value)} : {}), ...(secret.value ? { app_secret: secret.value } : {}) }),
     }).then(settings => {
       appId.value = settings.app_id || '';
       secret.value = '';
@@ -818,7 +798,7 @@ export function setupAdmin() {
     }).catch(error => {
       status.textContent = error.message; status.hidden = false; status.classList.add('form-error');
     }).finally(() => { save.disabled = false; appId.readOnly = false; secret.readOnly = false;
-      autoInvite.disabled = departmentId.disabled = employeeType.disabled = false; });
+      autoInvite.disabled = departmentId.disabled = employeeType.disabled = !state.user.is_superadmin; });
   });
   $("clearFeishuAppSecret").addEventListener("click", async () => {
     if (!await confirmAction('清除后台保存的飞书 App Secret 后，服务端将回退到环境变量中的 FEISHU_APP_SECRET。若环境变量也未配置，飞书组织邀请将无法使用。', {
@@ -899,14 +879,11 @@ export function setupAdmin() {
   $("userWechatSearch").addEventListener("input", renderUsers);
   $("userPackageSearch").addEventListener("change", renderUsers);
   $("userReferrerSearch").addEventListener("input", renderUsers);
-  $("userRoleFilter").addEventListener("change", renderUsers);
   $("userRebateFilter").addEventListener("change", renderUsers);
   $("userStatus").addEventListener("change", renderUsers);
   $("userForm").addEventListener("submit", submitAccount);
   $("passwordForm").addEventListener("submit", submitPassword);
   $("usernameForm").addEventListener("submit", submitUsername);
-  for (const node of document.querySelectorAll('[name="accountType"]'))
-    node.addEventListener("change", syncAccountType);
   for (const node of document.querySelectorAll(".username-close"))
     node.addEventListener("click", () => {
       if (!savingUsername) $("usernameDialog").close();

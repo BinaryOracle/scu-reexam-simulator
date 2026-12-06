@@ -1,3 +1,4 @@
+from app.services.admin_access import require_permission, has_permission, require_any_permission
 import json
 import re
 import secrets
@@ -31,6 +32,7 @@ from app.routes.live import router as live_router
 from app.routes.home_layout import router as home_layout_router
 from app.routes.presentations import router as presentations_router
 from app.routes.admin import router as admin_router
+from app.routes.administrators import router as administrators_router
 from app.routes.backups import router as backups_router
 from app.services.backup_maintenance import BackupMaintenanceMiddleware
 from app.routes.recordings import router as recordings_router
@@ -87,6 +89,7 @@ async def password_vault_error(request, error):
 
 
 app.include_router(admin_router)
+app.include_router(administrators_router)
 app.include_router(backups_router)
 app.include_router(recordings_router)
 app.include_router(presentations_router)
@@ -210,7 +213,7 @@ def login(payload: Login):
         if not user['password_ciphertext']:
             db.execute('UPDATE users SET password_ciphertext=? WHERE id=?', (encrypt_password(payload.password), user['id']))
         token = issue_session(db, user['id'])
-        return {'token': token, **public_user(user)}
+        return {'token': token, **public_user(user, db=db)}
 
 @app.get('/api/me')
 def me(user=Depends(current_user)):
@@ -524,7 +527,7 @@ def contest_overview(cid: int, user=Depends(exam_user)):
             (SELECT COUNT(*) FROM submissions JOIN users ON users.id=submissions.user_id
                 WHERE problem_id=problems.id AND status='Accepted' AND users.is_admin=0) AS accepted_count
             FROM problems WHERE contest_id=? ORDER BY id''', (cid,))]
-        if not user['is_admin'] and not contest['show_ranking']:
+        if not has_permission(user, 'contests') and not contest['show_ranking']:
             for problem in problems:
                 problem['attempt_count'] = None
                 problem['accepted_count'] = None
@@ -546,7 +549,7 @@ def contest_ranking(cid: int, user=Depends(exam_user)):
                 WHERE problem_id=problems.id AND status='Accepted' AND users.is_admin=0) AS accepted_count
             FROM problems WHERE contest_id=? ORDER BY id''', (cid,))]
         if not contest['show_ranking']:
-            if not user['is_admin']:
+            if not has_permission(user, 'contests'):
                 for problem in problems:
                     problem['attempt_count'] = None
                     problem['accepted_count'] = None
@@ -557,7 +560,7 @@ def contest_ranking(cid: int, user=Depends(exam_user)):
                 'rewards': reward_summary}
 
 @app.get('/api/admin/luogu/problem-suggestions')
-def luogu_problem_suggestions(q: str = Query(min_length=1, max_length=64), user=Depends(administrator)):
+def luogu_problem_suggestions(q: str = Query(min_length=1, max_length=64), user=Depends(require_any_permission('contests', 'coding'))):
     query = q.strip()
     if not query: raise HTTPException(422, '请输入题目编号或名称')
     try:
@@ -566,7 +569,7 @@ def luogu_problem_suggestions(q: str = Query(min_length=1, max_length=64), user=
         raise HTTPException(502, str(error)) from error
 
 @app.get('/api/admin/leetcode/problem-suggestions')
-def leetcode_problem_suggestions(q: str = Query(min_length=1, max_length=100), user=Depends(administrator)):
+def leetcode_problem_suggestions(q: str = Query(min_length=1, max_length=100), user=Depends(require_any_permission('contests', 'coding'))):
     query = q.strip()
     if not query: raise HTTPException(422, '请输入 LeetCode 题号或名称')
     try:
@@ -575,7 +578,7 @@ def leetcode_problem_suggestions(q: str = Query(min_length=1, max_length=100), u
         raise HTTPException(502, str(error)) from error
 
 @app.get('/api/admin/platforms/{platform}/problem-suggestions')
-def platform_problem_suggestions(platform: str, q: str = Query(min_length=1, max_length=100), user=Depends(administrator)):
+def platform_problem_suggestions(platform: str, q: str = Query(min_length=1, max_length=100), user=Depends(require_any_permission('contests', 'coding'))):
     if platform not in coding_platforms.ADAPTERS:
         raise HTTPException(404, '不支持的评测平台')
     if not q.strip():
@@ -586,14 +589,14 @@ def platform_problem_suggestions(platform: str, q: str = Query(min_length=1, max
         raise HTTPException(502, str(error)) from error
 
 @app.get('/api/admin/luogu/problems/{problem_id}')
-def luogu_problem_details(problem_id: str, user=Depends(administrator)):
+def luogu_problem_details(problem_id: str, user=Depends(require_any_permission('contests', 'coding'))):
     try:
         return luogu_catalog.problem(problem_id)
     except luogu_catalog.LuoguCatalogError as error:
         raise HTTPException(502, str(error)) from error
 
 @app.get('/api/admin/platforms/{platform}/problems/{identifier}')
-def platform_problem_details(platform: str, identifier: str, user=Depends(administrator)):
+def platform_problem_details(platform: str, identifier: str, user=Depends(require_any_permission('contests', 'coding'))):
     """Load a public contest problem through its registered judge adapter."""
     if platform not in coding_platforms.ADAPTERS:
         raise HTTPException(404, '不支持的评测平台')
@@ -606,7 +609,7 @@ def platform_problem_details(platform: str, identifier: str, user=Depends(admini
         raise HTTPException(502, str(error)) from error
 
 @app.post('/api/admin/contests')
-def create_contest(payload: Contest, user=Depends(administrator)):
+def create_contest(payload: Contest, user=Depends(require_permission('contests'))):
     if payload.ends <= payload.starts: raise HTTPException(400, '结束时间必须晚于开始时间')
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -670,7 +673,7 @@ def problem_values(problem):
 
 
 @app.put('/api/admin/contests/{cid}')
-def update_contest(cid: int, payload: ContestUpdate, user=Depends(administrator)):
+def update_contest(cid: int, payload: ContestUpdate, user=Depends(require_permission('contests'))):
     """Update a contest atomically, preserving problem IDs and submitted evidence."""
     if payload.ends <= payload.starts: raise HTTPException(400, '结束时间必须晚于开始时间')
     with connect() as db:
@@ -722,7 +725,7 @@ def update_contest(cid: int, payload: ContestUpdate, user=Depends(administrator)
 
 
 @app.post('/api/admin/problems/{pid}/refresh')
-def refresh_problem(pid: int, user=Depends(administrator)):
+def refresh_problem(pid: int, user=Depends(require_permission('contests'))):
     """Reimport public statement and samples, retaining submissions and local IDs."""
     with connect() as db:
         old = db.execute('SELECT * FROM problems WHERE id=?', (pid,)).fetchone()
@@ -743,7 +746,7 @@ def refresh_problem(pid: int, user=Depends(administrator)):
         return public_problem(db.execute('SELECT * FROM problems WHERE id=?', (pid,)).fetchone())
 
 @app.delete('/api/admin/contests/{cid}', status_code=204)
-def delete_contest(cid: int, user=Depends(administrator)):
+def delete_contest(cid: int, user=Depends(require_permission('contests'))):
     with connect() as db:
         problem_ids = [row['id'] for row in db.execute('SELECT id FROM problems WHERE contest_id=?', (cid,))]
         if not db.execute('SELECT 1 FROM contests WHERE id=?', (cid,)).fetchone():
@@ -756,7 +759,7 @@ def delete_contest(cid: int, user=Depends(administrator)):
     return Response(status_code=204)
 
 @app.post('/api/admin/contests/{cid}/problems')
-def create_problem(cid: int, payload: Problem, user=Depends(administrator)):
+def create_problem(cid: int, payload: Problem, user=Depends(require_permission('contests'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         contest = db.execute('SELECT judge_mode FROM contests WHERE id=?', (cid,)).fetchone()
@@ -777,9 +780,9 @@ def problems(cid: int, user=Depends(exam_user)):
         return [{**public_problem(row), 'judge_mode': 'luogu' if row['remote_platform'] in ('luogu','leetcode') else 'samples',
             'points': row['points'],
             'attempt_count': db.execute('''SELECT COUNT(*) FROM submissions JOIN users ON users.id=submissions.user_id
-                WHERE problem_id=? AND users.is_admin=0''', (row['id'],)).fetchone()[0] if user['is_admin'] or contest['show_ranking'] else None,
+                WHERE problem_id=? AND users.is_admin=0''', (row['id'],)).fetchone()[0] if has_permission(user, 'contests') or contest['show_ranking'] else None,
             'accepted_count': db.execute("""SELECT COUNT(*) FROM submissions JOIN users ON users.id=submissions.user_id
-                WHERE problem_id=? AND status='Accepted' AND users.is_admin=0""", (row['id'],)).fetchone()[0] if user['is_admin'] or contest['show_ranking'] else None}
+                WHERE problem_id=? AND status='Accepted' AND users.is_admin=0""", (row['id'],)).fetchone()[0] if has_permission(user, 'contests') or contest['show_ranking'] else None}
             for row in db.execute('SELECT * FROM problems WHERE contest_id=? ORDER BY id', (cid,))]
 
 @app.post('/api/problems/{pid}/submissions')
@@ -879,7 +882,7 @@ def submissions(page: int = Query(default=1, ge=1), page_size: int = Query(defau
     with connect() as db:
         where = 'submissions.user_id=?'
         params: list[object] = [user['id']]
-        if not user['is_admin']:
+        if not has_permission(user, 'contests'):
             where += " AND (problems.contest_id IN (SELECT id FROM contests WHERE access_mode='all') OR problems.contest_id IN (SELECT contest_id FROM contest_participants WHERE user_id=?))"
             params.append(user['id'])
         if contest_id is not None:

@@ -3,12 +3,13 @@ import time
 from datetime import date
 from fastapi import HTTPException
 from app.services.auth import managed_user
+from app.services.admin_access import has_permission
 from app.services import live_media as media
 
 
 def manage(course, user):
     """Return whether an administrator can manage a course regardless of its creator."""
-    return bool(user['is_admin'])
+    return has_permission(user, 'courses')
 
 
 def course(db, cid, user):

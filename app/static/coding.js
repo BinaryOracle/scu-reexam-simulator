@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { testCaseFormat } from "./test-case-formats.mjs?v=20261121-local-cases-v1";
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, badge, emptyState, notify, confirmAction, statusBadge, renderPagination } from "./ui.js?v=20261114-ui-v17";
@@ -597,11 +598,11 @@ function renderDiscussion(question, request, userId) {
             card.append(replyForm); replyInput.focus();
           }, "coding-comment-action");
           actions.append(like, reply);
-          if (state.user?.is_admin) actions.append(button(comment.pinned ? "取消置顶" : "置顶", async () => {
+          if (hasAdminPermission(state.user, "coding")) actions.append(button(comment.pinned ? "取消置顶" : "置顶", async () => {
             try { await api(`/coding/comments/${comment.id}/pin`, { method: comment.pinned ? "DELETE" : "POST" }); await load(); }
             catch (error) { notify(error.message, "error"); }
           }, "coding-comment-action"));
-          if (comment.user_id === userId || state.user?.is_admin) actions.append(button("删除", async () => {
+          if (comment.user_id === userId || hasAdminPermission(state.user, "coding")) actions.append(button("删除", async () => {
             if (!await confirmAction("确定删除这条评论及其下属回复吗？")) return;
             try { await api(`/coding/comments/${comment.id}`, { method: "DELETE" }); await load(); }
             catch (error) { notify(error.message, "error"); }

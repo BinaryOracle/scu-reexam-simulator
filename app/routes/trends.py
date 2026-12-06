@@ -1,4 +1,5 @@
 """Authenticated AI trend reading and administrator generation/editing APIs."""
+from app.services.admin_access import require_permission, has_permission
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,13 +30,13 @@ def current_period(period: Period = 'week', user=Depends(current_user)):
 
 
 @router.post('/api/admin/trends/generate', status_code=201)
-def generate(payload: TrendGeneration, actor=Depends(administrator)):
+def generate(payload: TrendGeneration, actor=Depends(require_permission('trends'))):
     with connect() as db:
         return trends.generate(db, actor['id'], **payload.model_dump())
 
 
 @router.patch('/api/admin/trends/{trend_id}')
-def edit(trend_id: int, payload: TrendEdit, actor=Depends(administrator)):
+def edit(trend_id: int, payload: TrendEdit, actor=Depends(require_permission('trends'))):
     with connect() as db:
         if not db.execute('SELECT 1 FROM ai_trends WHERE id=?', (trend_id,)).fetchone():
             raise HTTPException(404, '趋势记录不存在')

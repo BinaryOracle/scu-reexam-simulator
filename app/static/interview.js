@@ -1,3 +1,4 @@
+import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { SessionAudio, microphoneCheck, stopMicrophoneTest } from "./interview-audio.js?v=20261115-interview-recovery-v1";
 import {
   presentationView,
@@ -148,7 +149,7 @@ function answerIsComplete(item, answer) {
   if (answer.stage === 1 && item.workflow_version >= 2) return Boolean(item.intro_completed);
   return Boolean(answer.transcript?.trim() || answer.has_audio);
 }
-const reviewMode = () => state.adminMode;
+const reviewMode = () => state.adminMode && hasAdminPermission(state.user,'interviews');
 const interviewPath = (path) => `${reviewMode() ? "/admin" : ""}${path}`;
 const resumeKey = () => `scu:${state.user.id}:interview-in-session`;
 function startRequestKey(file) {

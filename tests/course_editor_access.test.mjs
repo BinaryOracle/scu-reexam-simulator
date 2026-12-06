@@ -71,8 +71,8 @@ test('administrator publish view explains course participation and purchase dura
 });
 
 test('the document and parent imports refresh cached course access forms',()=>{
-  const version='20261205-workbook-pinch-v2';
-  assert.match(read('../app/static/index.html'),/app\.js\?v=20261205-[a-z0-9-]+/);
+  const version='20261206-admin-access-v1';
+  assert.match(read('../app/static/index.html'),/app\.js\?v=20261206-admin-access-v1/);
   assert.ok(read('../app/static/app.js').includes(`live.js?v=${version}`));
   assert.ok(read('../app/static/live.js').includes(`course-learning.js?v=${version}`));
   assert.ok(read('../app/static/course-learning.js').includes('course-outline.mjs?v=20261205-outline-folding-v1'));
