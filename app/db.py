@@ -8,7 +8,7 @@ from .config import load_config
 from .services.security import hash_password
 from .services.password_vault import encrypt_password, initialize_key
 
-SCHEMA_VERSION = 58
+SCHEMA_VERSION = 59
 
 
 @contextmanager
@@ -112,6 +112,19 @@ def initialize():
         wechat_contact_added = 'wechat_contact' not in columns
         if wechat_contact_added:
             db.execute("ALTER TABLE users ADD COLUMN wechat_contact TEXT NOT NULL DEFAULT ''")
+        columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
+        for field, declaration in [
+            ('wechat_id', "TEXT NOT NULL DEFAULT ''"),
+            ('wechat_mobile', "TEXT NOT NULL DEFAULT ''"),
+            ('wechat_id_updated_at', 'REAL NOT NULL DEFAULT 0'),
+            ('wechat_mobile_updated_at', 'REAL NOT NULL DEFAULT 0'),
+            ('wechat_id_source', "TEXT NOT NULL DEFAULT ''"),
+            ('wechat_mobile_source', "TEXT NOT NULL DEFAULT ''"),
+            ('wechat_last_updated', "TEXT NOT NULL DEFAULT ''"),
+        ]:
+            if field not in columns:
+                db.execute(f'ALTER TABLE users ADD COLUMN {field} {declaration}')
+                columns.add(field)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
         for field in ('can_interview', 'can_exam'):
             if field not in columns:
@@ -328,5 +341,7 @@ def initialize():
                     WHERE user_id=users.id AND (contact_type='wechat' OR contact!=users.feishu_mobile))''')
         from .services.rebate_requests import initialize as initialize_rebate_requests
         initialize_rebate_requests(db)
+        from .services.user_contacts import migrate_legacy as migrate_user_contacts
+        migrate_user_contacts(db)
         initialize_default_courses(db, imported_files)
         db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')

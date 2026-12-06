@@ -2,6 +2,7 @@
 import sqlite3
 import time
 import re
+import unicodedata
 from typing import Annotated, Literal
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -63,6 +64,9 @@ class AccountUpdate(BaseModel):
     interview_credits: Annotated[StrictInt, Field(ge=0, le=1000000)] | None = None
     points: Annotated[StrictInt, Field(ge=0, le=1000000000)] | None = None
     feishu_mobile: str | None = Field(default=None, max_length=16)
+    wechat_id: str | None = Field(default=None, max_length=80)
+    wechat_mobile: str | None = Field(default=None, max_length=16)
+    # Compatibility field for older clients; new clients use wechat_mobile.
     wechat_contact: str | None = Field(default=None, max_length=16)
 
     @field_validator('feishu_mobile')
@@ -76,7 +80,7 @@ class AccountUpdate(BaseModel):
             raise ValueError('请输入 11 位手机号或含国际区号的手机号')
         return value
 
-    @field_validator('wechat_contact')
+    @field_validator('wechat_mobile', 'wechat_contact')
     @classmethod
     def validate_wechat_contact(cls, value):
         """Keep the administrator-editable WeChat phone in the phone format."""
@@ -85,6 +89,16 @@ class AccountUpdate(BaseModel):
         value = value.strip()
         if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
             raise ValueError('请输入 11 位手机号或含国际区号的手机号')
+        return value
+
+    @field_validator('wechat_id')
+    @classmethod
+    def validate_wechat_id(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        if any(char.isspace() or unicodedata.category(char).startswith('C') for char in value):
+            raise ValueError('微信号不能包含空白或控制字符')
         return value
 
 
@@ -346,11 +360,13 @@ def update_model_settings(payload: ModelSettingsUpdate):
 def users(actor=Depends(administrator)):
     with connect() as db:
         db.execute('BEGIN')
-        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(',')) + ',u.wechat_contact'
+        user_fields = ','.join('u.' + field for field in PUBLIC_USER_FIELDS.split(',')) + ',u.wechat_contact,u.wechat_id,u.wechat_mobile,u.wechat_id_updated_at,u.wechat_mobile_updated_at,u.wechat_id_source,u.wechat_mobile_source,u.wechat_last_updated'
         from app.services import service_packages
         totals = service_packages.summaries(db)
         package_purchases = service_packages.purchases_by_user(db)
-        return [{**public_user(row, admin_view=True), 'wechat_contact': row['wechat_contact'],
+        return [{**public_user(row, admin_view=True), **{field: row[field] for field in (
+                    'wechat_contact','wechat_id','wechat_mobile','wechat_id_updated_at','wechat_mobile_updated_at',
+                    'wechat_id_source','wechat_mobile_source','wechat_last_updated')},
                  'password_available': bool(row['password_ciphertext']),
                  'referrer_name': row['referrer_name'], 'referrer_email': row['referrer_email'],
                  'package_purchases': package_purchases.get(row['id'], []), **totals[row['id']]}
@@ -382,7 +398,8 @@ def export_users(payload: UserExport, actor=Depends(administrator)):
         ('角色', lambda user: '管理员' if user['is_admin'] else '普通用户'),
         ('账号状态', lambda user: '已启用' if user['is_active'] else '已停用'),
         ('飞书手机号', lambda user: user.get('feishu_mobile') or ''),
-        ('微信手机号', lambda user: user.get('feishu_mobile') or user.get('wechat_contact') or ''),
+        ('微信号', lambda user: user.get('wechat_id') or ''),
+        ('微信手机号', lambda user: user.get('wechat_mobile') or ''),
         ('邀请者用户名', lambda user: user.get('referrer_name') or ''),
         ('邀请者邮箱', lambda user: user.get('referrer_email') or ''),
         ('返利状态', lambda user: {'pending': '待兑换', 'redeemed': '已兑换'}.get(user['rebate_status'], '未兑换')),
@@ -445,7 +462,7 @@ def eligible_contest_users():
         from app.services.service_packages import active_package_ids_by_user
         package_ids = active_package_ids_by_user(db)
         return [{**dict(row), 'package_ids': package_ids.get(row['id'], [])} for row in db.execute(
-            'SELECT id,username,email,feishu_mobile,wechat_contact,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
+            'SELECT id,username,email,feishu_mobile,wechat_contact,wechat_id,wechat_mobile,is_active FROM users WHERE is_admin=0 ORDER BY username COLLATE NOCASE,id')]
 
 
 @router.get('/contests/{cid}/participants')
@@ -552,16 +569,18 @@ def update_user(uid: int, payload: AccountUpdate, actor=Depends(administrator)):
     changes = payload.model_dump(exclude_unset=True)
     if not changes or any(value is None for value in changes.values()):
         raise HTTPException(422, '请提供有效的账号管理信息')
-    phone_fields = {'feishu_mobile', 'wechat_contact'} & changes.keys()
-    if phone_fields:
-        if len(phone_fields) == 2 and changes['feishu_mobile'] != changes['wechat_contact']:
-            raise HTTPException(422, '微信手机号和飞书手机号必须保持一致')
-        phone = changes[next(iter(phone_fields))]
-        changes['feishu_mobile'] = phone
-        changes['wechat_contact'] = phone
+    if 'wechat_contact' in changes:
+        changes['wechat_mobile'] = changes.pop('wechat_contact')
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         old = managed_user(db, uid, actor)
+        contact_fields = {'wechat_id', 'wechat_mobile'} & changes.keys()
+        if contact_fields:
+            from app.services.user_contacts import update_wechat
+            update_wechat(db, uid, changes.get('wechat_id'),
+                          changes.get('wechat_mobile'), '管理员编辑', time.time())
+            changes.pop('wechat_id', None)
+            changes.pop('wechat_mobile', None)
         if changes.get('is_admin') is True and not actor['is_superadmin']:
             raise HTTPException(403, '仅超级管理员可以授予管理权限')
         if uid == actor['id'] and (changes.get('is_admin') is False or changes.get('is_active') is False):

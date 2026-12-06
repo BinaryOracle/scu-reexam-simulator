@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-feishu-user-token-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-contact-dialog-v1';
 import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261206-feishu-user-token-v1';
 
 let accounts = [];
@@ -38,22 +38,32 @@ function accountCell(label, className = "") {
   cell.append(el("span", label, "account-cell-label"));
   return cell;
 }
-function accountPhoneEditor(user, label, className) {
+function accountContactEditor(user, label, className, field, type = "text") {
   const cell = accountCell(label, className);
   const form = el("form", "", "password-control inline-feishu-mobile-form");
-  const input = el("input"); input.type = "tel"; input.maxLength = 16;
-  input.pattern = "(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})?";
-  input.value = user.feishu_mobile || user.wechat_contact || "";
+  const input = el("input"); input.type = type; input.maxLength = field === "wechat_id" ? 80 : 16;
+  if (type === "tel") input.pattern = "(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})?";
+  input.value = user[field] || "";
   input.placeholder = "未填写"; input.setAttribute("aria-label", `${user.username} 的${label}`);
   const save = el("button", "保存", "text-button password-reveal-button"); save.type = "submit";
-  const isSynced = () => input.value.trim() === (user.feishu_mobile || "") && input.value.trim() === (user.wechat_contact || "");
-  save.disabled = isSynced();
-  input.addEventListener("input", () => { save.disabled = isSynced(); });
+  const isUnchanged = () => input.value.trim() === (user[field] || "");
+  save.disabled = isUnchanged();
+  input.addEventListener("input", () => { save.disabled = isUnchanged(); });
+  if (field.startsWith("wechat_")) {
+    const stamp = user[`${field}_updated_at`];
+    const source = user[`${field}_source`];
+    const changedFields = (user.wechat_last_updated || "").split(",");
+    const latest = changedFields.includes(field) || changedFields.length > 1;
+    const latestLabel = changedFields.length > 1 ? "本次同时更新" : latest ? "最近更新" : "历史更新";
+    const note = el("small", `${latestLabel}${stamp ? ` · ${source || "申请表单"} · ${new Date(stamp * 1000).toLocaleString("zh-CN")}` : " · 暂无更新记录"}`, `account-contact-update-note${latest ? " latest" : ""}`);
+    cell.append(note);
+  }
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
-    const phone = input.value.trim();
-    void saveUserFields(user, { feishu_mobile: phone, wechat_contact: phone }, `${user.username} 的微信和飞书手机号已同步保存。`)
+    const value = input.value.trim();
+    void saveUserFields(user, { [field]: value }, `${user.username} 的${label}已保存。`)
+      .then(() => field.startsWith("wechat_") ? refreshUsers() : undefined)
       .catch(error => notify(error.message, "error"));
   });
   form.append(input, save); cell.append(form);
@@ -377,7 +387,7 @@ function filteredUsers() {
       user.username.toLocaleLowerCase().includes(query) &&
       (user.email || "").toLocaleLowerCase().includes(emailQuery) &&
       (user.feishu_mobile || "").toLocaleLowerCase().includes(feishuMobileQuery) &&
-      (user.wechat_contact || "").toLocaleLowerCase().includes(wechatQuery) &&
+      `${user.wechat_id || ""} ${user.wechat_mobile || user.wechat_contact || ""}`.toLocaleLowerCase().includes(wechatQuery) &&
       (!referrerQuery || `${user.referrer_name || ""} ${user.referrer_email || ""}`.toLocaleLowerCase().includes(referrerQuery)) &&
       (packageId === "all" || (user.package_purchases || []).some(purchase => String(purchase.package_id) === packageId)) &&
       (roleFilter === "all" || (roleFilter === "admin" ? user.is_admin : !user.is_admin)) &&
@@ -433,6 +443,7 @@ function renderUsers() {
     "功能权限",
     "账号状态",
     "飞书手机号",
+    "微信号",
     "微信手机号",
     "邀请者",
     "套餐服务",
@@ -496,8 +507,9 @@ function renderUsers() {
         : user.rebate_status === "redeemed" ? "当前有效购买记录的返利已兑换" : "确认发放返利后，点击标记为已兑换";
       rebate.append(statusButton);
     }
-    const feishuMobile = accountPhoneEditor(user, "飞书手机号", "account-feishu-mobile-cell");
-    const wechatContact = accountPhoneEditor(user, "微信手机号", "account-wechat-contact-cell");
+    const feishuMobile = accountContactEditor(user, "飞书手机号", "account-feishu-mobile-cell", "feishu_mobile", "tel");
+    const wechatId = accountContactEditor(user, "微信号", "account-wechat-id-cell", "wechat_id");
+    const wechatMobile = accountContactEditor(user, "微信手机号", "account-wechat-contact-cell", "wechat_mobile", "tel");
     const password = accountCell("密码", "account-password-cell");
     password.append(passwordControl(user));
     const email = el("span", user.email || "未绑定邮箱", "account-email-address");
@@ -584,7 +596,7 @@ function renderUsers() {
     );
     permissions.append(permissionGroup);
     if (user.is_admin) permissions.append(el("small", "全部功能已开通", "account-permission-note"));
-    row.append(name, password, permissions, active, feishuMobile, wechatContact, referrer, service, rebate, pointsCell, actions);
+    row.append(name, password, permissions, active, feishuMobile, wechatId, wechatMobile, referrer, service, rebate, pointsCell, actions);
     body.append(row);
   }
   table.append(head, body);

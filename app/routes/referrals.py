@@ -1,12 +1,13 @@
 """Invitation history and administrator-managed package purchases and cash rebate state."""
 from decimal import Decimal
+import re
+import unicodedata
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator, model_validator
 from app.db import connect
 from app.services.auth import administrator, current_user, managed_user
 from app.services import referrals, rebate_requests, service_packages
 from app.services import feishu_permissions
-from app.contact_details import ContactDetails
 
 router = APIRouter()
 
@@ -55,8 +56,55 @@ class RebateUpdate(BaseModel):
     redeemed: StrictBool
 
 
-class RebateRequestCreate(ContactDetails):
-    pass
+class RebateRequestCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    contact_type: str | None = None
+    contact: StrictStr | None = Field(default=None, max_length=80)
+    wechat_id: StrictStr = Field(default='', max_length=80)
+    wechat_mobile: StrictStr = Field(default='', max_length=16)
+
+    @model_validator(mode='before')
+    @classmethod
+    def accept_legacy_contact(cls, values):
+        if isinstance(values, dict):
+            values = dict(values)
+            if not values.get('wechat_id') and not values.get('wechat_mobile'):
+                if values.get('contact_type') == 'wechat':
+                    values['wechat_id'] = values.get('contact', '')
+                elif values.get('contact_type') == 'phone':
+                    values['wechat_mobile'] = values.get('contact', '')
+        return values
+
+    @field_validator('wechat_id')
+    @classmethod
+    def clean_wechat_id(cls, value):
+        value = value.strip()
+        if any(char.isspace() or unicodedata.category(char).startswith('C') for char in value):
+            raise ValueError('微信号不能包含空白或控制字符')
+        return value
+
+    @field_validator('wechat_mobile')
+    @classmethod
+    def clean_wechat_mobile(cls, value):
+        value = value.strip()
+        if value and not re.fullmatch(r'(?:1\d{10}|\+[1-9]\d{6,14})', value):
+            raise ValueError('请输入有效的微信手机号')
+        return value
+
+    @model_validator(mode='after')
+    def require_contact(self):
+        if not self.wechat_id and not self.wechat_mobile:
+            raise ValueError('请至少填写微信号或微信手机号')
+        if self.contact_type not in (None, 'wechat', 'phone'):
+            raise ValueError('联系方式类型无效')
+        if self.contact is not None and not self.contact.strip():
+            raise ValueError('联系方式不能为空')
+        return self
+
+    def legacy_primary(self):
+        if self.wechat_id:
+            return 'wechat', self.wechat_id
+        return 'phone', self.wechat_mobile
 
 
 def _ordinary_user(db, uid, actor):
@@ -92,8 +140,9 @@ def create_rebate_request(uid: int, payload: RebateRequestCreate, response: Resp
                           background_tasks: BackgroundTasks, user=Depends(current_user)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
+        contact_type, contact = payload.legacy_primary()
         result, created, enqueue = rebate_requests.create(
-            db, user['id'], uid, payload.contact_type, payload.contact)
+            db, user['id'], uid, contact_type, contact, payload.wechat_id, payload.wechat_mobile)
     response.headers['Cache-Control'] = 'no-store'
     if enqueue:
         background_tasks.add_task(rebate_requests.process_notification, result['id'])

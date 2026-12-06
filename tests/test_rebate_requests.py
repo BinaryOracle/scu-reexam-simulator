@@ -41,6 +41,7 @@ def test_request_emails_pending_purchase_breakdown_without_settling(client, monk
     assert '申请返利兑换' in mail['subject']
     receipt = client.get(path, headers=alice).json()['request']
     assert receipt['mail_status'] == 'sent'
+    assert receipt['wechat_id'] == 'my_wechat' and receipt['wechat_mobile'] == ''
     assert submit(client, alice, bid).status_code == 200
     assert len(messages) == 1
     assert submit(client, alice, bid, contact='changed').status_code == 200
@@ -185,5 +186,36 @@ def test_schema_upgrade_and_backup_keep_rebate_requests(client, monkeypatch):
     response = restore(client, owner, archive)
     assert response.status_code == 200, response.text
     with connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 57
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 59
         assert db.execute('SELECT contact FROM rebate_requests WHERE id=?', (iid,)).fetchone()[0] == 'my_wechat'
+
+
+def test_rebate_request_saves_both_contacts_and_newest_request_updates_user_profile(client, monkeypatch):
+    from app.db import connect
+    from app.services import email_auth
+    messages = []
+    monkeypatch.setattr(email_auth, 'send_notification', lambda **kwargs: messages.append(kwargs))
+    manager, alice, _, bid, _ = prepare(client)
+    uid = client.get('/api/me', headers=alice).json()['id']
+    package = create_package(client, manager, name='新购买套餐', price_yuan='100')
+    purchase_interest = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'older-wx',
+        'wechat_id': 'older-wx', 'wechat_mobile': '13800138001', 'feishu_mobile': '13800138002'})
+    assert purchase_interest.status_code == 201, purchase_interest.text
+    client.post(f'/api/admin/users/{bid}/package-purchases', headers=manager, json={'package_id': package['id']})
+    path = f'/api/profile/referrals/{bid}/rebate-request'
+    response = client.post(path, headers=alice, json={'wechat_id': 'alice-wx', 'wechat_mobile': '13800138000'})
+    assert response.status_code == 201, response.text
+    assert response.json()['wechat_id'] == 'alice-wx'
+    assert response.json()['wechat_mobile'] == '13800138000'
+    with connect() as db:
+        profile = db.execute('SELECT wechat_id,wechat_mobile,wechat_last_updated,wechat_id_source,wechat_mobile_source FROM users WHERE id=?', (uid,)).fetchone()
+        assert tuple(profile) == ('alice-wx', '13800138000', 'wechat_id,wechat_mobile', '返利请求', '返利请求')
+    listed = client.get('/api/admin/rebate-requests', headers=manager).json()['items'][0]
+    assert listed['wechat_id'] == 'alice-wx' and listed['wechat_mobile'] == '13800138000'
+    assert '微信号：alice-wx' in messages[-1]['body'] and '微信手机号：13800138000' in messages[-1]['body']
+    interests = client.get('/api/admin/package-interests', headers=manager).json()['items'][0]
+    assert interests['wechat_id'] == 'older-wx' and interests['wechat_mobile'] == '13800138001'
+    account = next(row for row in client.get('/api/admin/users', headers=manager).json() if row['id'] == uid)
+    assert (account['wechat_id'], account['wechat_mobile'], account['wechat_last_updated']) == (
+        'alice-wx', '13800138000', 'wechat_id,wechat_mobile')

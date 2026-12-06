@@ -5,9 +5,9 @@ import { refreshAccountSettings, setupAccountSettings } from "./profile-account.
 
 import { refreshTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-feishu-user-token-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261206-contact-dialog-v1';
 import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';
-import { dialogShell } from './service-packages.js?v=20261206-feishu-user-token-v1';
+import { dialogShell } from './service-packages.js?v=20261206-contact-dialog-v1';
 
 let voucherPackage = "";
 let voucherPage = 1;
@@ -296,26 +296,20 @@ async function openRebateRequest(item) {
   if (previous) {
     const receipt = el('div', '', 'rebate-request-receipt');
     const status = previous.mail_status === 'failed' ? '申请已保存，通知发送失败，可更新联系方式或重试' : previous.mail_status === 'sent' ? '返利申请已提交' : '申请已保存，通知正在发送';
-    receipt.append(el('strong', status), el('span', `${previous.contact_type === 'phone' ? '微信绑定手机号' : '微信号'}：${previous.contact}`));
+    receipt.append(el('strong', status), el('span', `微信号：${previous.wechat_id || '未填写'} · 微信手机号：${previous.wechat_mobile || '未填写'}`));
     if (previous.mail_error) receipt.append(el('small', previous.mail_error));
     body.append(receipt);
   }
   const form = el('form', '', 'interest-contact-form rebate-request-form');
-  const fieldset = el('fieldset', '', 'interest-contact-types');
-  fieldset.append(el('legend', previous ? '更新返利申请联系方式' : '选择联系方式'));
-  const radios = [];
-  for (const [kind, label] of [['wechat', '微信号'], ['phone', '微信绑定手机号']]) {
-    const wrapper = el('label');
-    const radio = el('input'); radio.type = 'radio'; radio.name = 'rebate_contact_type'; radio.value = kind;
-    radio.checked = previous ? previous.contact_type === kind : kind === 'wechat';
-    radios.push(radio); wrapper.append(radio, el('span', label)); fieldset.append(wrapper);
-    radio.addEventListener('change', updateInput);
-  }
-  const field = el('label', '', 'interest-contact-field');
-  const caption = el('span', '微信号');
-  const contact = el('input'); contact.required = true; contact.maxLength = 80;
-  contact.autocomplete = 'off'; contact.spellcheck = false;
-  contact.value = previous?.contact || ''; field.append(caption, contact);
+  const makeContactField = (caption, type, maxLength, value, placeholder) => {
+    const label = el('label', '', 'interest-contact-field');
+    const input = el('input'); input.type = type; input.maxLength = maxLength; input.value = value || '';
+    input.autocomplete = 'off'; input.spellcheck = false; input.placeholder = placeholder;
+    if (type === 'tel') { input.inputMode = 'tel'; input.pattern = '(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})'; }
+    label.append(el('span', caption), input); return { label, input };
+  };
+  const wechatId = makeContactField('微信号', 'text', 80, previous?.wechat_id || preview.wechat_id, '请输入微信号');
+  const wechatMobile = makeContactField('微信手机号', 'tel', 16, previous?.wechat_mobile || preview.wechat_mobile, '11 位手机号，海外号码请带 + 国际区号');
   const feedback = el('p', '', 'form-error interest-form-feedback'); feedback.hidden = true;
   feedback.setAttribute('role', 'alert');
   const actions = el('div', '', 'interest-form-actions');
@@ -323,28 +317,20 @@ async function openRebateRequest(item) {
     const submit = el('button', previous ? (previous.mail_status === 'failed' ? '更新联系方式或重试通知' : '更新联系方式') : '提交兑换申请', 'button primary');
     submit.type = 'submit'; return submit;
   })());
-  form.append(fieldset, field, el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
+  form.append(el('strong', previous ? '更新返利申请联系方式' : '填写返利申请联系方式', 'interest-contact-heading'),
+    wechatId.label, wechatMobile.label,
+    el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
   body.append(form);
-  function updateInput() {
-    const kind = radios.find(radio => radio.checked).value;
-    caption.textContent = kind === 'phone' ? '微信绑定手机号' : '微信号';
-    contact.type = kind === 'phone' ? 'tel' : 'text';
-    contact.inputMode = kind === 'phone' ? 'tel' : 'text';
-    contact.maxLength = kind === 'phone' ? 16 : 80;
-    contact.placeholder = kind === 'phone' ? '11 位手机号，海外号码请带 + 国际区号' : '请输入你的微信号';
-    contact.setCustomValidity(''); feedback.hidden = true;
-  }
-  contact.addEventListener('input', () => { contact.setCustomValidity(''); feedback.hidden = true; });
-  updateInput();
+  for (const input of [wechatId.input, wechatMobile.input]) input.addEventListener('input', () => { input.setCustomValidity(''); feedback.hidden = true; });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const kind = radios.find(radio => radio.checked).value;
-    const value = contact.value.trim();
-    if (!value || /\s/.test(value) || (kind === 'phone' && !/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(value))) {
-      feedback.textContent = kind === 'phone' ? '请输入有效的微信绑定手机号。' : '请输入完整微信号，不要包含空格。';
-      feedback.hidden = false; contact.focus(); return;
+    const idValue = wechatId.input.value.trim(), mobileValue = wechatMobile.input.value.trim();
+    if (!idValue && !mobileValue) {
+      feedback.textContent = '请至少填写微信号或微信手机号。'; feedback.hidden = false; wechatId.input.focus(); return;
     }
-    const unchanged = previous && previous.contact_type === kind && previous.contact === value;
+    if (idValue && /\s/.test(idValue)) { feedback.textContent = '微信号不能包含空格。'; feedback.hidden = false; wechatId.input.focus(); return; }
+    if (mobileValue && !/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(mobileValue)) { feedback.textContent = '请输入有效的微信手机号。'; feedback.hidden = false; wechatMobile.input.focus(); return; }
+    const unchanged = previous && (previous.wechat_id || '') === idValue && (previous.wechat_mobile || '') === mobileValue;
     if (unchanged && previous.mail_status !== 'failed') {
       notify('联系方式没有变化，无需重复更新。', 'info');
       dialog.close();
@@ -353,7 +339,7 @@ async function openRebateRequest(item) {
     const submit = form.querySelector('[type="submit"]');
     void run(async () => {
       try {
-        const result = await api(path, { method: 'POST', body: JSON.stringify({ contact_type: kind, contact: value }) });
+        const result = await api(path, { method: 'POST', body: JSON.stringify({ wechat_id: idValue, wechat_mobile: mobileValue }) });
         if (dialog.open) dialog.close();
         notify(result.mail_status === 'failed' ? '申请已保存，但邮件通知失败；请稍后重试。' : previous && !unchanged ? '返利申请中的联系方式已更新，相关通知已发送。' : '返利兑换申请已提交，平台会核对后联系你。',
           result.mail_status === 'failed' ? 'error' : 'success');
@@ -363,7 +349,7 @@ async function openRebateRequest(item) {
       }
     }, submit);
   });
-  contact.focus();
+  wechatId.input.focus();
 }
 
 async function renderReferrals(request, token) {

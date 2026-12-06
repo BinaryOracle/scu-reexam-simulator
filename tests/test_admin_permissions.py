@@ -87,20 +87,20 @@ def test_admin_can_edit_feishu_mobile_and_invalid_values_are_rejected(legacy_cli
     assert response.status_code == 200
     assert response.json()['feishu_mobile'] == '+8613823456789'
     with connect() as db:
-        assert db.execute('SELECT wechat_contact FROM users WHERE id=?', (uid,)).fetchone()[0] == '+8613823456789'
+        assert db.execute('SELECT feishu_mobile,wechat_mobile FROM users WHERE id=?', (uid,)).fetchone()[:] == ('+8613823456789', '')
     response = legacy_client.patch(f'/api/admin/users/{uid}', headers=manager,
                                    json={'wechat_contact': '13800138000'})
     assert response.status_code == 200
     with connect() as db:
-        assert tuple(db.execute('SELECT feishu_mobile,wechat_contact FROM users WHERE id=?', (uid,)).fetchone()) == (
-            '13800138000', '13800138000')
+        assert tuple(db.execute('SELECT feishu_mobile,wechat_mobile FROM users WHERE id=?', (uid,)).fetchone()) == (
+            '+8613823456789', '13800138000')
     assert legacy_client.patch(f'/api/admin/users/{uid}', headers=manager,
-                               json={'feishu_mobile': '13800138000', 'wechat_contact': '13800138001'}).status_code == 422
+                               json={'feishu_mobile': '13800138000', 'wechat_mobile': '13800138001'}).status_code == 200
     assert legacy_client.patch(f'/api/admin/users/{uid}', headers=manager,
                                json={'feishu_mobile': 'bad-number'}).status_code == 422
     with connect() as db:
-        assert tuple(db.execute('SELECT feishu_mobile,wechat_contact FROM users WHERE id=?', (uid,)).fetchone()) == (
-            '13800138000', '13800138000')
+        assert tuple(db.execute('SELECT feishu_mobile,wechat_mobile FROM users WHERE id=?', (uid,)).fetchone()) == (
+            '13800138000', '13800138001')
 
 
 def test_account_creation_defaults_and_duplicate_validation(legacy_client):

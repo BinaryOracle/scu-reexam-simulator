@@ -1,5 +1,6 @@
 /** Package catalog and shared purchase-detail reader. All money comes from server fen totals. */
 import { api, state } from './api.js?v=20261122-session-guard-v1';
+import { closeOnlyAfterBackdropPress } from './dialog-backdrop.mjs?v=20261206-contact-dialog-v1';
 import { $, el, button, emptyState, notify, confirmAction, run } from './ui.js?v=20261114-ui-v17';
 import { packageMoney, rebateText, filterPackages, insertPastedImages } from './service-package-model.mjs?v=20261204-rebate-states-v1';
 export { rebateText };
@@ -56,10 +57,7 @@ export function dialogShell(title, wide = false) {
   header.lastChild.setAttribute('aria-label', '关闭对话框');
   const body = el('div', '', 'dialog-body package-dialog-body');
   dialog.append(header, body);
-  dialog.addEventListener('click', event => { if (event.target === dialog) {
-    const rect = dialog.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-  } });
+  closeOnlyAfterBackdropPress(dialog);
   dialog.addEventListener('close', () => {
     releasePackageImages(dialog);
     dialog.remove();

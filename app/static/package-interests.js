@@ -2,13 +2,16 @@
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, run, notify, dateTime, renderPagination, confirmAction } from './ui.js?v=20261114-ui-v17';
 import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';
-import { dialogShell, hydratePackageImages, refreshServicePackages } from './service-packages.js?v=20261206-feishu-user-token-v1';
+import { dialogShell, hydratePackageImages, refreshServicePackages } from './service-packages.js?v=20261206-contact-dialog-v1';
 
 let storeRequest = 0, adminRequest = 0, interestPage = 1, rebateRequestPage = 1, adminTab = 'catalog';
 let adminSearch = '', adminStatus = '', rebateRequestSearch = '', rebateRequestStatus = '', searchTimer;
 const labels = { pending: '等待发送', processing: '发送中', sent: '已发送', failed: '发送失败' };
-const contactLabel = kind => kind === 'phone' ? '微信绑定手机号' : '微信号';
-const packageContactLabel = kind => kind === 'phone' ? '手机号' : '微信号';
+function contactValue(label, value) {
+  const line = el('div', '', 'interest-admin-contact-line');
+  line.append(el('small', label), el('strong', value || '未填写'));
+  return line;
+}
 
 function openInterest(item) {
   const token = state.token;
@@ -22,21 +25,21 @@ function openInterest(item) {
     body.append(el('p', '提交意向无需付款。请填写微信联系方式和飞书手机号，便于我们联系并发送飞书邀请。', 'package-help'));
   }
   const form = el('form', '', 'interest-contact-form');
-  const fieldset = el('fieldset', '', 'interest-contact-types');
-  fieldset.append(el('legend', '微信联系方式'));
-  const inferredPhone = /^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(item.wechat_contact || '');
-  const initialType = item.interest?.contact_type || (inferredPhone ? 'phone' : 'wechat');
-  const radios = [];
-  for (const [kind, text] of [['wechat', '微信号'], ['phone', '微信手机号']]) {
-    const option = el('label');
-    const radio = el('input'); radio.type = 'radio'; radio.name = 'wechat_contact_type'; radio.value = kind;
-    radio.checked = initialType === kind; radios.push(radio); option.append(radio, el('span', text)); fieldset.append(option);
-  }
-  const contactLabel = el('label', '', 'interest-contact-field');
-  const contactCaption = el('span', '微信号');
-  const contact = el('input'); contact.required = true; contact.maxLength = 80; contact.autocomplete = 'off';
-  contact.spellcheck = false; contact.value = item.interest?.contact || item.wechat_contact || '';
-  contactLabel.append(contactCaption, contact);
+  const legacyContact = item.interest?.contact || '';
+  const inferredPhone = item.interest?.contact_type === 'phone' || (!item.interest?.contact_type && /^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(legacyContact));
+  const wechatId = el('input'); wechatId.maxLength = 80; wechatId.autocomplete = 'off';
+  wechatId.spellcheck = false;
+  wechatId.value = item.interest?.wechat_id || item.wechat_id || (!inferredPhone ? legacyContact : '');
+  wechatId.placeholder = '请输入微信号';
+  const wechatIdLabel = el('label', '', 'interest-contact-field');
+  wechatIdLabel.append(el('span', '微信号'), wechatId);
+  const wechatMobile = el('input'); wechatMobile.maxLength = 16; wechatMobile.type = 'tel';
+  wechatMobile.inputMode = 'tel'; wechatMobile.autocomplete = 'tel';
+  wechatMobile.pattern = '(?:1[0-9]{10}|\\+[1-9][0-9]{6,14})';
+  wechatMobile.placeholder = '11 位手机号，海外号码请带 + 国际区号';
+  wechatMobile.value = item.interest?.wechat_mobile || item.wechat_mobile || item.wechat_contact || (inferredPhone ? legacyContact : '');
+  const wechatMobileLabel = el('label', '', 'interest-contact-field');
+  wechatMobileLabel.append(el('span', '微信手机号'), wechatMobile);
   const feishuLabel = el('label', '', 'interest-contact-field');
   const feishuCaption = el('span', '飞书手机号');
   const feishuMobile = el('input'); feishuMobile.required = true; feishuMobile.maxLength = 16;
@@ -47,38 +50,37 @@ function openInterest(item) {
   feishuLabel.append(feishuCaption, feishuMobile);
   const feedback = el('p', '', 'form-error interest-form-feedback'); feedback.hidden = true;
   feedback.setAttribute('role', 'alert');
-  const privacy = el('p', '两项联系方式仅用于套餐服务沟通和飞书组织邀请，不会公开展示。', 'package-help interest-privacy');
+  const privacy = el('p', '微信号、微信手机号用于套餐服务沟通；飞书手机号用于组织邀请。这些联系方式不会公开展示。', 'package-help interest-privacy');
   const actions = el('div', '', 'interest-form-actions');
   const cancel = button('取消', () => dialog.close());
   const submit = el('button', '确认提交', 'button primary'); submit.type = 'submit';
-  actions.append(cancel, submit); form.append(fieldset, contactLabel, feishuLabel, privacy, feedback, actions); body.append(form);
-  function syncContactType() {
-    const kind = radios.find(radio => radio.checked).value;
-    contactCaption.textContent = kind === 'phone' ? '微信手机号' : '微信号';
-    contact.type = kind === 'phone' ? 'tel' : 'text';
-    contact.inputMode = kind === 'phone' ? 'tel' : 'text';
-    contact.maxLength = kind === 'phone' ? 16 : 80;
-    contact.placeholder = kind === 'phone' ? '11 位手机号，海外号码请带 + 国际区号' : '请输入你的微信号';
-  }
-  for (const radio of radios) radio.addEventListener('change', syncContactType);
-  syncContactType();
-  for (const input of [contact, feishuMobile]) input.addEventListener('input', () => {
+  actions.append(cancel, submit);
+  form.append(wechatIdLabel, wechatMobileLabel, feishuLabel, privacy, feedback, actions); body.append(form);
+  for (const input of [wechatId, wechatMobile, feishuMobile]) input.addEventListener('input', () => {
     input.setCustomValidity(''); feedback.hidden = true;
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (submit.disabled) return;
-    const kind = radios.find(radio => radio.checked).value;
-    const value = contact.value.trim(), feishuValue = feishuMobile.value.trim();
-    if (!value || /\s/.test(value) || (kind === 'phone' && !/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(value))) {
-      contact.setCustomValidity(kind === 'phone' ? '请输入有效的微信手机号' : '请输入完整微信号，不要包含空格');
-      contact.reportValidity(); return;
+    const idValue = wechatId.value.trim(), phoneValue = wechatMobile.value.trim();
+    const feishuValue = feishuMobile.value.trim();
+    if (!idValue && !phoneValue) {
+      wechatId.setCustomValidity('请至少填写微信号或微信手机号');
+      wechatId.reportValidity(); return;
+    }
+    if (/\s/.test(idValue)) {
+      wechatId.setCustomValidity('微信号不能包含空白字符');
+      wechatId.reportValidity(); return;
+    }
+    if (phoneValue && !/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(phoneValue)) {
+      wechatMobile.setCustomValidity('请输入有效的微信手机号');
+      wechatMobile.reportValidity(); return;
     }
     if (!/^(?:1\d{10}|\+[1-9]\d{6,14})$/.test(feishuValue)) {
       feishuMobile.setCustomValidity('请输入有效的飞书手机号'); feishuMobile.reportValidity(); return;
     }
     const isUpdate = Boolean(item.interest);
-    if (isUpdate && value === item.interest.contact && kind === item.interest.contact_type && feishuValue === (item.feishu_mobile || '')) {
+    if (isUpdate && idValue === (item.interest.wechat_id || '') && phoneValue === (item.interest.wechat_mobile || '') && feishuValue === (item.feishu_mobile || '')) {
       notify('联系方式没有变化，无需重复更新。', 'info');
       dialog.close();
       return;
@@ -86,8 +88,10 @@ function openInterest(item) {
     void run(async () => {
       submit.textContent = '正在提交…'; feedback.hidden = true;
       try {
+        const kind = idValue ? 'wechat' : 'phone', primaryContact = idValue || phoneValue;
         await api('/package-interests', { method: 'POST', body: JSON.stringify({
-          package_id: item.id, contact_type: kind, contact: value, feishu_mobile: feishuValue,
+          package_id: item.id, contact_type: kind, contact: primaryContact,
+          wechat_id: idValue, wechat_mobile: phoneValue, feishu_mobile: feishuValue,
         }) });
         if (token !== state.token) return;
         if (dialog.open) dialog.close();
@@ -99,7 +103,7 @@ function openInterest(item) {
       } finally { submit.textContent = '确认提交'; }
     }, submit);
   });
-  contact.focus();
+  wechatId.focus();
 }
 function openDescription(item) {
   const { dialog, body } = dialogShell(item.name, true);
@@ -207,8 +211,8 @@ export async function refreshRebateRequests() {
         identity.append(el('small', '申请人'), el('strong', item.username), el('small', dateTime(item.created)));
         const referred = el('div', '', 'interest-admin-identity');
         referred.append(el('small', '邀请用户'), el('strong', item.referred_username));
-        const contact = el('div', '', 'interest-admin-contact');
-        contact.append(el('small', contactLabel(item.contact_type)), el('strong', item.contact));
+        const wechatId = contactValue('微信号', item.wechat_id);
+        const wechatMobile = contactValue('微信手机号', item.wechat_mobile);
         const summary = el('div', '', 'interest-admin-package rebate-request-details');
         summary.append(el('small', '返利总额'), el('strong', packageMoney(item.amount_fen)));
         for (const detail of item.details) {
@@ -228,7 +232,7 @@ export async function refreshRebateRequests() {
         }, 'button secondary package-delete-button');
         remove.setAttribute('aria-label', `删除 ${item.username} 的返利请求`);
         actions.append(remove);
-        row.append(identity, referred, contact, summary, mail, actions); list.append(row);
+        row.append(identity, referred, wechatId, wechatMobile, summary, mail, actions); list.append(row);
       }
       root.append(list);
     }
@@ -255,15 +259,16 @@ export async function refreshPurchaseInterests() {
     if (!data.email_configured) root.append(el('p', '邮件服务尚未就绪。购买意向会正常保存，请配置 email_auth 的 SMTP 账号后重试发送失败的通知。', 'interest-mail-warning'));
     if (!data.items.length) root.append(emptyState('暂无购买意向', adminSearch || adminStatus ? '调整搜索或邮件状态筛选。' : '用户提交套餐购买意向后，会显示在这里。', '◇'));
     else {
-      const list = el('div', '', 'interest-admin-list');
+      const list = el('div', '', 'interest-admin-list purchase-interest-list');
       for (const item of data.items) {
         const row = el('article', '', 'interest-admin-row');
         const user = el('div', '', 'interest-admin-identity');
         user.append(el('strong', item.username), el('small', dateTime(item.created)));
         const pack = el('div', '', 'interest-admin-package');
         pack.append(el('small', '意向套餐'), el('strong', item.package_name), el('span', packageMoney(item.price_fen)));
-        const contact = el('div', '', 'interest-admin-contact');
-        contact.append(el('small', packageContactLabel(item.contact_type)), el('strong', item.contact));
+        const wechatId = contactValue('微信号', item.wechat_id);
+        const wechatMobile = contactValue('微信手机号', item.wechat_mobile);
+        const feishuMobile = contactValue('飞书手机号', item.feishu_mobile);
         const mail = el('div', '', 'interest-admin-mail');
         mail.append(el('small', '邮件通知'), el('span', labels[item.mail_status], `interest-mail-state ${item.mail_status}`));
         if (item.mail_error) mail.append(el('small', item.mail_error, 'interest-mail-error'));
@@ -283,7 +288,7 @@ export async function refreshPurchaseInterests() {
         }, 'button secondary package-delete-button');
         remove.setAttribute('aria-label', `删除 ${item.username} 的 ${item.package_name} 购买意向`);
         actions.append(remove);
-        row.append(user, pack, contact, mail, actions); list.append(row);
+        row.append(user, pack, wechatId, wechatMobile, feishuMobile, mail, actions); list.append(row);
       }
       root.append(list);
     }

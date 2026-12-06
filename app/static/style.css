@@ -5549,7 +5549,7 @@ td .badge {
   .account-table tbody tr { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .account-table td { display: grid; align-content: start; gap: 6px; width: auto !important; min-width: 0; padding: 10px 12px !important; border: 0; border-bottom: 1px solid #f1ece5; white-space: normal; overflow-wrap: anywhere; }
   .account-cell-label { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(8), .account-table td:last-child { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-table td:last-child { border-bottom: 0; }
   .account-table td > .badge { justify-self: start; }
   .account-name { min-width: 0; }
@@ -5708,7 +5708,7 @@ td .badge {
 .account-table-wrap::-webkit-scrollbar { height: 8px; }
 .account-table-wrap::-webkit-scrollbar-track { background: #f4f0ea; }
 .account-table-wrap::-webkit-scrollbar-thumb { border: 2px solid #f4f0ea; border-radius: 8px; background: #c5b6a7; }
-.account-table { width: 1797px; min-width: 1797px; table-layout: fixed; white-space: normal; }
+.account-table { width: 1947px; min-width: 1947px; table-layout: fixed; white-space: normal; }
 .account-table th, .account-table td { padding: 14px 11px; vertical-align: middle; overflow-wrap: anywhere; }
 .account-table th { color: #8c7a6c; background: #f8f6f2; font-size: 10px; }
 .account-table tbody tr { border-bottom: 1px solid #eee9e3; transition: background-color .15s ease; }
@@ -5720,10 +5720,11 @@ td .badge {
 .account-table th:nth-child(5), .account-table td:nth-child(5) { width: 150px; }
 .account-table th:nth-child(6), .account-table td:nth-child(6) { width: 150px; }
 .account-table th:nth-child(7), .account-table td:nth-child(7) { width: 150px; }
-.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 220px; }
-.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 120px; }
-.account-table th:nth-child(10), .account-table td:nth-child(10) { width: 150px; }
-.account-table th:nth-child(11), .account-table td:nth-child(11) { width: 190px; }
+.account-table th:nth-child(8), .account-table td:nth-child(8) { width: 150px; }
+.account-table th:nth-child(9), .account-table td:nth-child(9) { width: 220px; }
+.account-table th:nth-child(10), .account-table td:nth-child(10) { width: 120px; }
+.account-table th:nth-child(11), .account-table td:nth-child(11) { width: 150px; }
+.account-table th:nth-child(12), .account-table td:nth-child(12) { width: 190px; }
 .account-table th:nth-child(-n+4), .account-table td:nth-child(-n+4) { position: sticky; z-index: 2; }
 .account-table th:nth-child(1), .account-table td:nth-child(1) { left: 0; }
 .account-table th:nth-child(2), .account-table td:nth-child(2) { left: 210px; }
@@ -5757,7 +5758,7 @@ td .badge {
 @media (max-width: 1250px) {
   .account-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account-filters .button { width: 100%; }
-  .account-table { min-width: 1797px; }
+  .account-table { min-width: 1947px; }
 }
 @media (max-width: 1300px) {
   .account-table-wrap { overflow: visible; }
@@ -5769,7 +5770,7 @@ td .badge {
   .account-cell-label { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
   .account-table td.account-referrer-empty-cell { display: flex; flex-direction: column; align-items: stretch; }
   .account-table td.account-referrer-empty-cell .account-cell-label { align-self: stretch; text-align: left; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-table td:last-child { border-bottom: 0; }
   .account-password-cell .password-control { display: flex; align-items: center; gap: 6px; }
   .account-password-cell input { width: auto; min-width: 0; flex: 1; }
@@ -5789,7 +5790,7 @@ td .badge {
   .account-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; }
   .account-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
   .account-table td { min-width: 0; padding: 10px 12px !important; }
-  .account-table td:nth-child(1), .account-table td:nth-child(2), .account-table td:nth-child(3), .account-table td:nth-child(4), .account-table td:nth-child(5), .account-table td:nth-child(6), .account-table td:nth-child(7), .account-table td:nth-child(9), .account-table td:nth-child(10), .account-table td:nth-child(11) { grid-column: 1 / -1; }
+  .account-table td { grid-column: 1 / -1; }
   .account-service-input { font-size: 12px; }
   .account-table .table-actions .text-button { min-height: 34px; padding: 7px 8px !important; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .account-table .table-actions .text-button.danger { border-color: #ead1c7; background: #fff9f7; }

@@ -24,6 +24,7 @@ def initialize(db):
         snapshot_key TEXT NOT NULL, details TEXT NOT NULL,
         amount_fen INTEGER NOT NULL CHECK(amount_fen>0),
         contact_type TEXT NOT NULL CHECK(contact_type IN ('wechat','phone')), contact TEXT NOT NULL,
+        wechat_id TEXT NOT NULL DEFAULT '', wechat_mobile TEXT NOT NULL DEFAULT '',
         notification_kind TEXT NOT NULL DEFAULT 'new' CHECK(notification_kind IN ('new','contact_update')),
         created REAL NOT NULL, queued_at REAL NOT NULL,
         notification_email TEXT NOT NULL, message_id TEXT NOT NULL UNIQUE,
@@ -36,6 +37,12 @@ def initialize(db):
     columns = {row['name'] for row in db.execute('PRAGMA table_info(rebate_requests)')}
     if 'notification_kind' not in columns:
         db.execute("ALTER TABLE rebate_requests ADD COLUMN notification_kind TEXT NOT NULL DEFAULT 'new'")
+    if 'wechat_id' not in columns:
+        db.execute("ALTER TABLE rebate_requests ADD COLUMN wechat_id TEXT NOT NULL DEFAULT ''")
+    if 'wechat_mobile' not in columns:
+        db.execute("ALTER TABLE rebate_requests ADD COLUMN wechat_mobile TEXT NOT NULL DEFAULT ''")
+    db.execute("UPDATE rebate_requests SET wechat_id=contact WHERE wechat_id='' AND contact_type='wechat'")
+    db.execute("UPDATE rebate_requests SET wechat_mobile=contact WHERE wechat_mobile='' AND contact_type='phone'")
 
 
 def _snapshot(db, uid, referred_uid):
@@ -55,14 +62,16 @@ def _snapshot(db, uid, referred_uid):
 
 def _receipt(row):
     return {key: row[key] for key in ('id', 'amount_fen', 'contact_type', 'contact', 'created',
-                                     'mail_status', 'mail_error', 'notification_kind')}
+                                     'wechat_id', 'wechat_mobile', 'mail_status', 'mail_error', 'notification_kind')}
 
 
 def preview(db, uid, referred_uid):
     name, items, amount, _, key = _snapshot(db, uid, referred_uid)
     previous = db.execute('SELECT * FROM rebate_requests WHERE user_id=? AND referred_user_id=? AND snapshot_key=?',
                           (uid, referred_uid, key)).fetchone()
+    account = db.execute('SELECT wechat_id,wechat_mobile FROM users WHERE id=?', (uid,)).fetchone()
     return {'referred_username': name, 'amount_fen': amount, 'items': items,
+            'wechat_id': account['wechat_id'], 'wechat_mobile': account['wechat_mobile'],
             'request': _receipt(previous) if previous else None}
 
 
@@ -75,8 +84,9 @@ def list_requests(db, actor, *, page, page_size, mail_status='', q=''):
     if q:
         clauses.append('''(instr(lower(r.username),lower(?))>0 OR
             instr(lower(r.referred_username),lower(?))>0 OR instr(r.contact,?)>0 OR
+            instr(r.wechat_id,?)>0 OR instr(r.wechat_mobile,?)>0 OR
             instr(lower(r.details),lower(?))>0)''')
-        params.extend([q, q, q, q])
+        params.extend([q, q, q, q, q, q])
     where = ' AND '.join(clauses)
     total = db.execute(f'''SELECT COUNT(*) FROM rebate_requests r
         JOIN users u ON u.id=r.user_id WHERE {where}''', params).fetchone()[0]
@@ -103,8 +113,10 @@ def delete_request(db, request_id, actor):
     db.execute('DELETE FROM rebate_requests WHERE id=?', (request_id,))
 
 
-def create(db, uid, referred_uid, contact_type, contact):
+def create(db, uid, referred_uid, contact_type, contact, wechat_id='', wechat_mobile=''):
     """Snapshot pending purchases atomically; duplicate submissions do not resend delivered mail."""
+    wechat_id = wechat_id.strip() or (contact if contact_type == 'wechat' else '')
+    wechat_mobile = wechat_mobile.strip() or (contact if contact_type == 'phone' else '')
     name, _, amount, details, key = _snapshot(db, uid, referred_uid)
     previous = db.execute('SELECT * FROM rebate_requests WHERE user_id=? AND referred_user_id=? AND snapshot_key=?',
                           (uid, referred_uid, key)).fetchone()
@@ -112,7 +124,8 @@ def create(db, uid, referred_uid, contact_type, contact):
     settings = config['rebate_requests']
     now = time.time()
     if previous:
-        if previous['contact_type'] != contact_type or previous['contact'] != contact:
+        if (previous['contact_type'] != contact_type or previous['contact'] != contact or
+                previous['wechat_id'] != wechat_id or previous['wechat_mobile'] != wechat_mobile):
             now = time.time()
             if previous['mail_status'] == 'processing' and previous['lease_until'] > now:
                 raise HTTPException(409, '申请通知正在发送，请稍后再更新联系方式')
@@ -120,11 +133,13 @@ def create(db, uid, referred_uid, contact_type, contact):
                                (uid, now - 3600)).fetchone()[0]
             if count >= settings['max_per_hour']:
                 raise HTTPException(429, '更新过于频繁，请稍后重试', headers={'Retry-After': '3600'})
-            db.execute('''UPDATE rebate_requests SET contact_type=?,contact=?,created=?,queued_at=?,
+            db.execute('''UPDATE rebate_requests SET contact_type=?,contact=?,wechat_id=?,wechat_mobile=?,created=?,queued_at=?,
                 notification_email=?,message_id=?,notification_kind='contact_update',mail_status='pending',
                 mail_error='',mail_attempts=0,mail_sent_at=NULL,lease_until=0,lease_token=NULL WHERE id=?''',
-                (contact_type, contact, now, now, settings['notification_email'],
+                (contact_type, contact, wechat_id, wechat_mobile, now, now, settings['notification_email'],
                  f'<rebate-request-{secrets.token_hex(24)}@scu.local>', previous['id']))
+            from app.services.user_contacts import update_wechat
+            update_wechat(db, uid, wechat_id, wechat_mobile, '返利请求', now)
             updated = db.execute('SELECT * FROM rebate_requests WHERE id=?', (previous['id'],)).fetchone()
             return _receipt(updated), False, True
         if previous['mail_status'] != 'failed':
@@ -139,10 +154,12 @@ def create(db, uid, referred_uid, contact_type, contact):
         raise HTTPException(429, '申请过于频繁，请稍后重试', headers={'Retry-After': '3600'})
     username = db.execute('SELECT username FROM users WHERE id=?', (uid,)).fetchone()[0]
     iid = db.execute('''INSERT INTO rebate_requests(user_id,referred_user_id,username,referred_username,
-        snapshot_key,details,amount_fen,contact_type,contact,created,queued_at,notification_email,message_id)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''', (uid, referred_uid, username, name, key, details, amount,
-        contact_type, contact, now, now, settings['notification_email'],
+        snapshot_key,details,amount_fen,contact_type,contact,wechat_id,wechat_mobile,created,queued_at,notification_email,message_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (uid, referred_uid, username, name, key, details, amount,
+        contact_type, contact, wechat_id, wechat_mobile, now, now, settings['notification_email'],
         f'<rebate-request-{secrets.token_hex(24)}@scu.local>')).lastrowid
+    from app.services.user_contacts import update_wechat
+    update_wechat(db, uid, wechat_id, wechat_mobile, '返利请求', now)
     return _receipt(db.execute('SELECT * FROM rebate_requests WHERE id=?', (iid,)).fetchone()), True, True
 
 
@@ -151,10 +168,11 @@ def _money(fen):
 
 
 def _message(row):
-    label = '微信绑定手机号' if row['contact_type'] == 'phone' else '微信号'
     created = datetime.fromtimestamp(row['created'], ZoneInfo('Asia/Shanghai')).strftime('%Y-%m-%d %H:%M:%S')
     lines = [f"申请人：{row['username']}（用户编号 {row['user_id']}）",
-             f"{label}：{row['contact']}", f"被邀请用户：{row['referred_username']}（用户编号 {row['referred_user_id']}）",
+             f"微信号：{row['wechat_id'] or '未填写'}",
+             f"微信手机号：{row['wechat_mobile'] or '未填写'}",
+             f"被邀请用户：{row['referred_username']}（用户编号 {row['referred_user_id']}）",
              f"本次待兑换返利总金额：{_money(row['amount_fen'])}", '', '套餐返利明细：']
     for item in json.loads(row['details']):
         lines.append(f"- {item['package_name']}（购买记录 #{item['id']}）：购买金额 {_money(item['price_fen'])}，"

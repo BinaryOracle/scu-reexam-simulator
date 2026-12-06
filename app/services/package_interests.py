@@ -36,33 +36,44 @@ def initialize(db):
     columns = {row['name'] for row in db.execute('PRAGMA table_info(package_interests)')}
     if 'notification_kind' not in columns:
         db.execute("ALTER TABLE package_interests ADD COLUMN notification_kind TEXT NOT NULL DEFAULT 'new'")
+    if 'wechat_id' not in columns:
+        db.execute("ALTER TABLE package_interests ADD COLUMN wechat_id TEXT NOT NULL DEFAULT ''")
+    if 'wechat_mobile' not in columns:
+        db.execute("ALTER TABLE package_interests ADD COLUMN wechat_mobile TEXT NOT NULL DEFAULT ''")
+    db.execute("UPDATE package_interests SET wechat_id=contact WHERE wechat_id='' AND contact_type='wechat'")
+    db.execute("UPDATE package_interests SET wechat_mobile=contact WHERE wechat_mobile='' AND contact_type='phone'")
 
 
 def public_catalog(db, uid):
-    account = db.execute('SELECT feishu_mobile,wechat_contact FROM users WHERE id=?', (uid,)).fetchone()
+    account = db.execute('SELECT feishu_mobile,wechat_contact,wechat_id,wechat_mobile FROM users WHERE id=?', (uid,)).fetchone()
     rows = db.execute('''SELECT p.id,p.name,p.price_fen,p.rebate_basis_points,p.description,i.id AS interest_id,
-        i.contact_type,i.contact,i.created FROM service_packages p LEFT JOIN package_interests i
+        i.contact_type,i.contact,i.wechat_id,i.wechat_mobile,i.created FROM service_packages p LEFT JOIN package_interests i
         ON i.package_id=p.id AND i.user_id=? WHERE p.enabled=1 ORDER BY p.id DESC''', (uid,))
     return [{'id': row['id'], 'name': row['name'], 'price_fen': row['price_fen'],
              'rebate_basis_points': row['rebate_basis_points'],
              'feishu_mobile': account['feishu_mobile'],
              'wechat_contact': account['wechat_contact'],
+             'wechat_id': account['wechat_id'], 'wechat_mobile': account['wechat_mobile'],
              'description_html': render_markdown(row['description']),
              'interest': ({'id': row['interest_id'], 'contact_type': row['contact_type'],
-                           'contact': row['contact'], 'created': row['created']} if row['interest_id'] else None)}
+                           'contact': row['contact'], 'wechat_id': row['wechat_id'],
+                           'wechat_mobile': row['wechat_mobile'], 'created': row['created']} if row['interest_id'] else None)}
             for row in rows]
 
 
-def create(db, uid, pid, contact_type, contact, feishu_mobile=''):
+def create(db, uid, pid, contact_type, contact, feishu_mobile='', wechat_id='', wechat_mobile=''):
     """Snapshot one enquiry per user/package; callers hold an immediate transaction."""
+    wechat_id = wechat_id.strip() or (contact if contact_type == 'wechat' else '')
+    wechat_mobile = wechat_mobile.strip() or (contact if contact_type == 'phone' else '')
     previous = db.execute('SELECT * FROM package_interests WHERE user_id=? AND package_id=?', (uid, pid)).fetchone()
     if previous:
+        now = time.time()
         account = db.execute('SELECT feishu_mobile FROM users WHERE id=?', (uid,)).fetchone()
         mobile_changed = bool(feishu_mobile and feishu_mobile != account['feishu_mobile'])
-        contact_changed = previous['contact_type'] != contact_type or previous['contact'] != contact
+        contact_changed = (previous['contact_type'] != contact_type or previous['contact'] != contact
+                           or previous['wechat_id'] != wechat_id or previous['wechat_mobile'] != wechat_mobile)
         changed = contact_changed or mobile_changed
         if changed:
-            now = time.time()
             if previous['mail_status'] == 'processing' and previous['lease_until'] > now:
                 raise HTTPException(409, '联系方式通知正在发送，请稍后再更新')
             settings = load_config()['package_interests']
@@ -70,13 +81,15 @@ def create(db, uid, pid, contact_type, contact, feishu_mobile=''):
                                (uid, now - 3600)).fetchone()[0]
             if count >= settings['max_per_hour']:
                 raise HTTPException(429, '更新过于频繁，请稍后再试', headers={'Retry-After': '3600'})
-            db.execute('''UPDATE package_interests SET contact_type=?,contact=?,created=?,notification_email=?,
+            db.execute('''UPDATE package_interests SET contact_type=?,contact=?,wechat_id=?,wechat_mobile=?,created=?,notification_email=?,
                 message_id=?,mail_status='pending',mail_error='',mail_attempts=0,mail_sent_at=NULL,
                 lease_until=0,lease_token=NULL,notification_kind='contact_update' WHERE id=?''',
-                (contact_type, contact, now, settings['notification_email'],
+                (contact_type, contact, wechat_id, wechat_mobile, now, settings['notification_email'],
                  f'<package-interest-{secrets.token_hex(24)}@scu.local>', previous['id']))
-        db.execute('UPDATE users SET wechat_contact=?,feishu_mobile=CASE WHEN ? != \'\' THEN ? ELSE feishu_mobile END WHERE id=?',
-                   (contact, feishu_mobile, feishu_mobile, uid))
+        from app.services.user_contacts import update_wechat
+        update_wechat(db, uid, wechat_id, wechat_mobile, '购买意向', now)
+        db.execute('UPDATE users SET feishu_mobile=CASE WHEN ? != \'\' THEN ? ELSE feishu_mobile END WHERE id=?',
+                   (feishu_mobile, feishu_mobile, uid))
         updated = db.execute('SELECT * FROM package_interests WHERE id=?', (previous['id'],)).fetchone()
         return _receipt(updated), False, changed
     package = db.execute('SELECT * FROM service_packages WHERE id=? AND enabled=1', (pid,)).fetchone()
@@ -88,16 +101,21 @@ def create(db, uid, pid, contact_type, contact, feishu_mobile=''):
     if count >= settings['max_per_hour']:
         raise HTTPException(429, '提交过于频繁，请稍后再试', headers={'Retry-After': '3600'})
     iid = db.execute('''INSERT INTO package_interests(user_id,package_id,package_name,price_fen,
-        contact_type,contact,created,notification_email,message_id) VALUES (?,?,?,?,?,?,?,?,?)''',
+        contact_type,contact,created,notification_email,message_id,wechat_id,wechat_mobile)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
         (uid, pid, package['name'], package['price_fen'], contact_type, contact, now,
-         settings['notification_email'], f'<package-interest-{secrets.token_hex(24)}@scu.local>')).lastrowid
-    db.execute('UPDATE users SET wechat_contact=?,feishu_mobile=CASE WHEN ? != \'\' THEN ? ELSE feishu_mobile END WHERE id=?',
-               (contact, feishu_mobile, feishu_mobile, uid))
+         settings['notification_email'], f'<package-interest-{secrets.token_hex(24)}@scu.local>',
+         wechat_id, wechat_mobile)).lastrowid
+    from app.services.user_contacts import update_wechat
+    update_wechat(db, uid, wechat_id, wechat_mobile, '购买意向', now)
+    db.execute('UPDATE users SET feishu_mobile=CASE WHEN ? != \'\' THEN ? ELSE feishu_mobile END WHERE id=?',
+               (feishu_mobile, feishu_mobile, uid))
     return _receipt(db.execute('SELECT * FROM package_interests WHERE id=?', (iid,)).fetchone()), True, True
 
 
 def _receipt(row):
-    return {key: row[key] for key in ('id', 'package_id', 'package_name', 'price_fen', 'contact_type', 'contact', 'created')}
+    return {key: row[key] for key in ('id', 'package_id', 'package_name', 'price_fen', 'contact_type',
+        'contact', 'wechat_id', 'wechat_mobile', 'created')}
 
 
 def list_interests(db, actor, *, page, page_size, package_id=None, mail_status='', q=''):
@@ -107,12 +125,12 @@ def list_interests(db, actor, *, page, page_size, package_id=None, mail_status='
     if mail_status:
         clauses.append('i.mail_status=?'); params.append(mail_status)
     if q:
-        clauses.append("(instr(lower(u.username),lower(?))>0 OR instr(i.contact,?)>0 OR instr(lower(i.package_name),lower(?))>0)")
-        params.extend([q, q, q])
+        clauses.append("(instr(lower(u.username),lower(?))>0 OR instr(i.contact,?)>0 OR instr(i.wechat_id,?)>0 OR instr(i.wechat_mobile,?)>0 OR instr(lower(i.package_name),lower(?))>0)")
+        params.extend([q, q, q, q, q])
     where = ' AND '.join(clauses)
     total = db.execute(f'SELECT COUNT(*) FROM package_interests i JOIN users u ON u.id=i.user_id WHERE {where}', params).fetchone()[0]
     rows = db.execute(f'''SELECT i.id,i.user_id,u.username,i.package_id,i.package_name,i.price_fen,
-        i.contact_type,i.contact,i.created,i.mail_status,i.mail_error,i.mail_attempts,i.mail_sent_at
+        i.contact_type,i.contact,i.wechat_id,i.wechat_mobile,u.feishu_mobile,i.created,i.mail_status,i.mail_error,i.mail_attempts,i.mail_sent_at
         FROM package_interests i JOIN users u ON u.id=i.user_id WHERE {where}
         ORDER BY i.id DESC LIMIT ? OFFSET ?''', (*params, page_size, (page - 1) * page_size))
     return {'items': [dict(row) for row in rows], 'total': total, 'page': page, 'page_size': page_size,
@@ -165,7 +183,6 @@ def _deliver_notification(iid):
         duration = load_config()['email_auth']['timeout_seconds'] * 8 + 60
         db.execute("""UPDATE package_interests SET mail_status='processing',lease_token=?,lease_until=?,
             mail_attempts=mail_attempts+1 WHERE id=?""", (lease, time.time() + duration, iid))
-    label = '微信绑定手机号' if row['contact_type'] == 'phone' else '微信号'
     created = datetime.fromtimestamp(row['created'], ZoneInfo('Asia/Shanghai')).strftime('%Y-%m-%d %H:%M:%S')
     status, error = 'sent', ''
     try:
@@ -175,7 +192,8 @@ def _deliver_notification(iid):
             message_id=row['message_id'], body=(
                 f"用户 {row['username']}（用户编号 {row['user_id']}）{action}。\n\n"
                 f"套餐：{row['package_name']}\n价格：¥{row['price_fen'] // 100}.{row['price_fen'] % 100:02d}\n"
-                f"{label}：{row['contact']}\n飞书手机号：{row['feishu_mobile']}\n"
+                f"微信号：{row['wechat_id'] or '未填写'}\n微信手机号：{row['wechat_mobile'] or '未填写'}\n"
+                f"飞书手机号：{row['feishu_mobile']}\n"
                 f"提交时间：{created}（北京时间）\n意向编号：{iid}\n\n"
                 '请登录后台「套餐管理 → 购买意向」查看。此记录仅为购买意向，不代表付款或开通权益。'))
     except Exception as failure:
