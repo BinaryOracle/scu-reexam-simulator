@@ -1,6 +1,7 @@
-/* A collapsed directory floats above the homepage without changing its resource grid. */
+/* The directory floats above home and its editor without changing their grids. */
 .home-resource-index {
   position: fixed;
+  width: max-content;
   right: max(22px, env(safe-area-inset-right));
   bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: 24;
@@ -11,6 +12,7 @@
   align-items: center;
   gap: 8px;
   min-height: 42px;
+  white-space: nowrap;
   margin-left: auto;
   padding: 8px 15px;
   border: 1px solid #dfcfc0;
@@ -48,6 +50,11 @@
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
+.home-resource-index-toggle,
+.home-resource-index-heading { touch-action: none; user-select: none; cursor: grab; }
+.home-resource-index[data-dragging="true"] .home-resource-index-toggle,
+.home-resource-index[data-dragging="true"] .home-resource-index-heading { cursor: grabbing; }
+.home-resource-index-item[data-hidden="true"] .home-resource-index-title { color: #89796e; }
 .home-resource-index-heading > span { color: #867468; font-size: 11px; }
 .home-resource-index-list {
   min-height: 0;
@@ -80,7 +87,7 @@
 .home-resource-index-item[aria-current="location"] .home-resource-index-number { color: #a34b37; }
 .home-resource-index-item:focus-visible,
 .home-resource-index-toggle:focus-visible { outline: 2px solid #a65d45; outline-offset: -3px; }
-#home h2[id^="home-resource-"] { scroll-margin-top: 28px; }
+:is(#home, #homeLayoutAdmin) h2[id*="-resource-"] { scroll-margin-top: 28px; }
 @media (max-width: 600px) {
   .home-resource-index { right: 16px; }
   .home-resource-index-toggle { padding: 9px 13px; }

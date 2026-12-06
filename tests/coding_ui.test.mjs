@@ -19,7 +19,7 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
 test('refreshes cached entry modules when the code-draft API changes', () => {
   assert.match(appSource, /contest\.js\?v=20261205-locked-package-rosters-v1/);
   assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
-  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v1/);
+  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
 });
 
 test('refreshes the coding administration pagination assets', () => {
@@ -122,7 +122,7 @@ test('refreshes coding entry modules after reference-code copy changes', () => {
   assert.match(source, /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
   assert.match(readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8'),
     /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
-  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v1/);
+  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
 });
 
 test('keeps coding contribution reward settings only in the points and vouchers page', () => {

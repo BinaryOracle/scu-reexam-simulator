@@ -1,6 +1,7 @@
 /** Shared homepage renderer and structured administration of ordered sections. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify, confirmAction } from "./ui.js?v=20261114-ui-v17";
+import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261206-resource-index-v2";
 import { bindLayoutSort } from "./layout-sort.mjs?v=20261205-drag-sort-v1";
 
 export function renderHomeBlocks(root, blocks, navigate) {
@@ -39,6 +40,7 @@ let baseline = "";
 let loading = 0;
 let saving = false;
 let sortCleanups = [];
+let releaseResourceIndex = () => {};
 function dirty() { return draft && JSON.stringify(draft) !== baseline; }
 const id = () => crypto.randomUUID();
 function icon(label, symbol, action) {
@@ -141,6 +143,7 @@ function preview() {
   renderHomeBlocks(body, draft.blocks, () => notify("预览中不跳转站内页面")); dialog.showModal();
 }
 function renderEditor() {
+  releaseResourceIndex();
   for (const cleanup of sortCleanups) cleanup();
   sortCleanups = [];
   const root = $("homeLayoutAdmin"); root.replaceChildren();
@@ -191,6 +194,7 @@ function renderEditor() {
   sortable(content, draft.blocks);
   const add = el("div", "", "layout-add-block"); add.append(button("＋ 新增备考路线", () => editBlock(null, "roadmap"), "button secondary"), button("＋ 新增资源分组", () => editBlock(), "button secondary")); root.append(add);
   if (saving) for (const control of root.querySelectorAll("button, input")) control.disabled = true;
+  releaseResourceIndex = mountHomeResourceIndex(root, draft.blocks, [...content.children], { includeHidden: true, scope: "admin-home" });
 }
 
 export async function refreshHomeLayoutAdmin() {

@@ -60,6 +60,7 @@ test('deleting content and groups still targets the displayed row after sorting'
   const context = vm.createContext({ el, $: id => roots.get(id), state: {},
     button: (text, action, className) => ({ ...el('button', text, className), action }),
     confirmAction: async () => true, bindLayoutSort: () => () => {},
+    mountHomeResourceIndex: () => () => {},
     window: { addEventListener() {} },
   });
   vm.runInContext(source, context);
@@ -78,4 +79,30 @@ test('deleting content and groups still targets the displayed row after sorting'
   const header = content().children[0].children[0];
   await header.children.find(node => node.className === 'layout-controls').children.at(-1).action();
   assert.equal(vm.runInContext('draft.blocks.map(block => block.id).join(",")', context), 'a');
+});
+
+
+test('editor mounts a directory for all draft groups and cleans it before rebuilding', () => {
+  const el = (tag, text = '', className = '') => ({
+    tag, text, className, children: [], dataset: {},
+    append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; },
+    setAttribute() {}, addEventListener() {}, querySelectorAll() { return []; },
+  });
+  const root = el('main'), mounts = []; let disposed = 0;
+  const context = vm.createContext({ el, $: () => root, state: {},
+    button: (text, action, className) => ({ ...el('button', text, className), action }),
+    bindLayoutSort: () => () => {}, window: { addEventListener() {} },
+    mountHomeResourceIndex(target, blocks, sections, options) {
+      mounts.push({ target, blocks, sections, options }); return () => { disposed++; };
+    },
+  });
+  vm.runInContext(source, context);
+  vm.runInContext(`draft = { revision: 1, blocks: [
+    { id: 'a', title: '显示分组', type: 'resources', enabled: true, items: [] },
+    { id: 'b', title: '隐藏分组', type: 'resources', enabled: false, items: [] }
+  ] }; renderEditor(); renderEditor();`, context);
+  assert.equal(disposed, 1); assert.equal(mounts.length, 2);
+  assert.equal(mounts[1].target, root); assert.equal(mounts[1].blocks.length, 2);
+  assert.equal(mounts[1].sections[1].className, 'layout-block layout-hidden');
+  assert.equal(mounts[1].options.includeHidden, true); assert.equal(mounts[1].options.scope, 'admin-home');
 });

@@ -1,9 +1,9 @@
 /** Renders the authenticated preparation home and published announcement reader. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify, confirmAction } from "./ui.js?v=20261114-ui-v17";
-import { renderHomeBlocks } from "./home-layout.js?v=20261205-drag-sort-v1";
+import { renderHomeBlocks } from "./home-layout.js?v=20261206-resource-index-v2";
 import { homeLayoutErrorMessage } from "./home-feedback.mjs?v=20261115-home-feedback-v1";
-import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261206-resource-index-v1";
+import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261206-resource-index-v2";
 
 let notices = [];
 let announcementIndex = 0;
