@@ -49,15 +49,6 @@ function accountContactEditor(user, label, className, field, type = "text") {
   const isUnchanged = () => input.value.trim() === (user[field] || "");
   save.disabled = isUnchanged();
   input.addEventListener("input", () => { save.disabled = isUnchanged(); });
-  if (field.startsWith("wechat_")) {
-    const stamp = user[`${field}_updated_at`];
-    const source = user[`${field}_source`];
-    const changedFields = (user.wechat_last_updated || "").split(",");
-    const latest = changedFields.includes(field) || changedFields.length > 1;
-    const latestLabel = changedFields.length > 1 ? "本次同时更新" : latest ? "最近更新" : "历史更新";
-    const note = el("small", `${latestLabel}${stamp ? ` · ${source || "申请表单"} · ${new Date(stamp * 1000).toLocaleString("zh-CN")}` : " · 暂无更新记录"}`, `account-contact-update-note${latest ? " latest" : ""}`);
-    cell.append(note);
-  }
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!form.reportValidity()) return;

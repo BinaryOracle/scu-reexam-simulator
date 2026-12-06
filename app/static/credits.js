@@ -318,6 +318,7 @@ async function openRebateRequest(item) {
     submit.type = 'submit'; return submit;
   })());
   form.append(el('strong', previous ? '更新返利申请联系方式' : '填写返利申请联系方式', 'interest-contact-heading'),
+    el('p', '微信号和微信手机号任选一项填写即可。', 'package-help interest-contact-hint'),
     wechatId.label, wechatMobile.label,
     el('p', '联系方式仅用于联系本次返利申请，不会对其他用户公开。', 'package-help interest-privacy'), feedback, actions);
   body.append(form);

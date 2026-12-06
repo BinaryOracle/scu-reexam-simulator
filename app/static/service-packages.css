@@ -69,8 +69,6 @@
 .interest-admin-contact-line { display: grid; grid-template-columns: 82px minmax(0,1fr); align-items: baseline; gap: 8px; width: 100%; }
 .interest-admin-row > .interest-admin-contact-line { display: grid; align-items: baseline; gap: 8px; }
 .interest-admin-contact-line strong { overflow-wrap: anywhere; }
-.account-contact-update-note { display: block; color: #8a7666; font-size: 10px; line-height: 1.6; }
-.account-contact-update-note.latest { color: #8a4e38; font-weight: 650; }
 .interest-admin-row strong { font-size: 13px; line-height: 1.7; color: var(--ink); }
 .interest-admin-row small { color: #7d7063; font-size: 11px; line-height: 1.8; }
 .interest-admin-package > span { font-size: 13px; color: #814b36; font-weight: 600; }

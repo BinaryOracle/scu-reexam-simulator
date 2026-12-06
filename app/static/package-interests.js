@@ -55,7 +55,8 @@ function openInterest(item) {
   const cancel = button('取消', () => dialog.close());
   const submit = el('button', '确认提交', 'button primary'); submit.type = 'submit';
   actions.append(cancel, submit);
-  form.append(wechatIdLabel, wechatMobileLabel, feishuLabel, privacy, feedback, actions); body.append(form);
+  form.append(el('p', '微信号和微信手机号任选一项填写即可；飞书手机号为必填。', 'package-help interest-contact-hint'),
+    wechatIdLabel, wechatMobileLabel, feishuLabel, privacy, feedback, actions); body.append(form);
   for (const input of [wechatId, wechatMobile, feishuMobile]) input.addEventListener('input', () => {
     input.setCustomValidity(''); feedback.hidden = true;
   });
