@@ -129,3 +129,15 @@ def initialize_coding(db):
         db.execute(f'''INSERT INTO coding_questions(source_key,{','.join(fields)},visibility,review_status,created,updated)
             VALUES (?,{','.join('?' for _ in fields)},'public','approved',?,?) ON CONFLICT(source_key) DO NOTHING''',
             (item['source_key'], *(values[key] for key in fields), now, now))
+    for collection in catalog.get('collections', []):
+        db.execute('''INSERT INTO coding_stages(id,title,description,position,active)
+            SELECT ?,?,?,COALESCE(MAX(position),-1)+1,1 FROM coding_stages WHERE true
+            ON CONFLICT(id) DO NOTHING''',
+            (collection['id'], collection['title'], collection['description']))
+        for position, key in enumerate(dict.fromkeys(collection['question_keys'])):
+            question = db.execute('SELECT id FROM coding_questions WHERE source_key=?', (key,)).fetchone()
+            if question is None:
+                raise ValueError(f'题单 {collection["id"]} 引用的题目不存在：{key}')
+            db.execute('''INSERT INTO coding_stage_questions(stage_id,question_id,position)
+                VALUES (?,?,?) ON CONFLICT(stage_id,question_id) DO NOTHING''',
+                (collection['id'], question['id'], position))

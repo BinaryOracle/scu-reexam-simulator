@@ -280,7 +280,13 @@ def build():
         question['position'] = counters[question['stage_id']]
         counters[question['stage_id']] += 1
     stages = [{'id': key, 'title': title, 'description': desc, 'position': index} for index, (key, title, desc) in enumerate(STAGES)]
-    catalog = {'version': 1, 'stages': stages, 'questions': questions}
+    template_keys = list(dict.fromkeys(key for section in sections
+                                      for key in section_questions[section['index']]))
+    catalog = {'version': 1, 'stages': stages, 'questions': questions, 'collections': [{
+        'id': 'high-frequency-templates', 'title': '高频模版题单',
+        'description': '集中练习经典模版与常见考点；与原题单共用题目和学习进度。',
+        'question_keys': template_keys,
+    }]}
     write('catalog.json', catalog)
     inventory = []
     for link in links:
