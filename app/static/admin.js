@@ -876,6 +876,7 @@ export function setupAdmin() {
   questionEditorBaseline = questionEditorState();
   $("userSearch").addEventListener("input", renderUsers);
   $("userEmailSearch").addEventListener("input", renderUsers);
+  $("userFeishuMobileSearch").addEventListener("input", renderUsers);
   $("userWechatSearch").addEventListener("input", renderUsers);
   $("userPackageSearch").addEventListener("change", renderUsers);
   $("userReferrerSearch").addEventListener("input", renderUsers);

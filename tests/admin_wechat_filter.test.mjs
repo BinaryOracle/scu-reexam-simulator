@@ -8,8 +8,14 @@ const [adminSource, htmlSource] = await Promise.all([
   readFile(new URL("../app/static/index.html", import.meta.url), "utf8"),
 ]);
 
+const appSource = await readFile(new URL("../app/static/app.js", import.meta.url), "utf8");
+
+test("refreshes the cached admin module after adding Feishu mobile input filtering", () => {
+  assert.match(appSource, /admin\.js\?v=20261206-feishu-filter-v1/);
+});
+
 test("admin account list filters by WeChat handle or phone", () => {
-  assert.match(htmlSource, /id="userWechatSearch"[^>]*按微信手机号筛选/);
+  assert.match(htmlSource, /id="userWechatSearch"[^>]*按微信号或微信手机号筛选/);
   assert.match(adminSource, /\$\("userWechatSearch"\)\.addEventListener\("input", renderUsers\)/);
   const start = adminSource.indexOf("function filteredUsers()");
   const end = adminSource.indexOf("\nasync function exportUsers()", start);
@@ -39,6 +45,30 @@ test("admin account list filters by WeChat handle or phone", () => {
   assert.deepEqual(Array.from(context.filteredUsers(), user => user.username), ["other"]);
   fields.userWechatSearch = "no-match";
   assert.deepEqual(Array.from(context.filteredUsers()), []);
+});
+
+test("admin account list filters Feishu mobile as the user types", () => {
+  assert.match(htmlSource, /id="userFeishuMobileSearch"[^>]*按飞书手机号筛选/);
+  assert.match(adminSource, /\$\("userFeishuMobileSearch"\)\.addEventListener\("input", renderUsers\)/);
+  const start = adminSource.indexOf("function filteredUsers()");
+  const end = adminSource.indexOf("\nasync function exportUsers()", start);
+  const fields = {
+    userSearch: "", userEmailSearch: "", userFeishuMobileSearch: "1380",
+    userWechatSearch: "", userReferrerSearch: "", userPackageSearch: "all",
+    userStatus: "all", userRebateFilter: "all",
+  };
+  const context = vm.createContext({
+    accounts: [
+      { username: "matched", feishu_mobile: "13800138000", package_purchases: [] },
+      { username: "other", feishu_mobile: "13900139000", package_purchases: [] },
+      { username: "empty", feishu_mobile: "", package_purchases: [] },
+    ],
+    $: id => ({ value: fields[id] }),
+  });
+  vm.runInContext(`${adminSource.slice(start, end)}\nglobalThis.filteredUsers = filteredUsers;`, context);
+  assert.deepEqual(Array.from(context.filteredUsers(), user => user.username), ["matched"]);
+  fields.userFeishuMobileSearch = "";
+  assert.deepEqual(Array.from(context.filteredUsers(), user => user.username), ["matched", "other", "empty"]);
 });
 
 test("admin account list filters by selected package ID", () => {
