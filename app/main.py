@@ -33,6 +33,8 @@ from app.routes.home_layout import router as home_layout_router
 from app.routes.presentations import router as presentations_router
 from app.routes.admin import router as admin_router
 from app.routes.administrators import router as administrators_router
+from app.routes.admin_audit import router as admin_audit_router
+from app.services.admin_audit_middleware import AdminAuditMiddleware
 from app.routes.backups import router as backups_router
 from app.services.backup_maintenance import BackupMaintenanceMiddleware
 from app.routes.recordings import router as recordings_router
@@ -80,6 +82,13 @@ async def lifespan(app):
 
 
 app = FastAPI(title='复试模拟系统', lifespan=lifespan)
+API_ROUTERS = (admin_router, administrators_router, admin_audit_router, backups_router,
+               recordings_router, presentations_router, credits_router, email_auth_router,
+               profile_account_router, training_router, credit_transfers_router,
+               announcements_router, coding_router, trends_router, home_layout_router,
+               question_markdown_router, courses_router, referrals_router,
+               package_interests_router, feishu_oauth_router, live_router)
+app.add_middleware(AdminAuditMiddleware, routers=(*API_ROUTERS, app.router))
 app.add_middleware(BackupMaintenanceMiddleware)
 
 
@@ -88,26 +97,8 @@ async def password_vault_error(request, error):
     return JSONResponse(status_code=503, content={'detail': str(error)}, headers={'Cache-Control': 'no-store'})
 
 
-app.include_router(admin_router)
-app.include_router(administrators_router)
-app.include_router(backups_router)
-app.include_router(recordings_router)
-app.include_router(presentations_router)
-app.include_router(credits_router)
-app.include_router(email_auth_router)
-app.include_router(profile_account_router)
-app.include_router(training_router)
-app.include_router(credit_transfers_router)
-app.include_router(announcements_router)
-app.include_router(coding_router)
-app.include_router(trends_router)
-app.include_router(home_layout_router)
-app.include_router(question_markdown_router)
-app.include_router(courses_router)
-app.include_router(referrals_router)
-app.include_router(package_interests_router)
-app.include_router(feishu_oauth_router)
-app.include_router(live_router)
+for api_router in API_ROUTERS:
+    app.include_router(api_router)
 app.mount('/static', StaticFiles(directory=ROOT / 'app/static'), name='static')
 
 @app.get('/api/home/resources')

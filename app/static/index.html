@@ -37,6 +37,7 @@
     </script>
     <link rel="stylesheet" href="/static/question-markdown.css?v=20261121-v1" />
   <link rel="stylesheet" href="/static/administrator-management.css?v=20261206-admin-access-v1" />
+  <link rel="stylesheet" href="/static/admin-operation-logs.css?v=20261206-admin-audit-v1" />
 </head>
   <body>
     <section id="liveRestoreScreen" class="live-classroom live-restore-shell" aria-label="正在恢复直播课堂" role="status">
@@ -183,6 +184,7 @@
           <button type="button" class="nav-item" data-view="announcementsAdmin" hidden><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">公告管理</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="homeLayoutAdmin" hidden><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">首页编排</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="administrators" hidden><span class="nav-icon" aria-hidden="true">♙</span><span class="nav-label">管理员管理</span><span class="nav-arrow" aria-hidden="true">›</span></button>
+          <button type="button" class="nav-item" data-view="operationLogs" hidden><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">操作日志</span><span class="nav-arrow" aria-hidden="true">›</span></button>
           <button type="button" class="nav-item" data-view="users" hidden>
             <span class="nav-icon" aria-hidden="true">◎</span
             ><span class="nav-label">用户管理</span
@@ -270,6 +272,7 @@
           <section id="homeLayoutAdmin" aria-label="首页编排" hidden></section>
           <section id="announcementsAdmin" aria-label="公告管理" hidden></section>
           <section id="administrators" hidden aria-label="管理员管理"></section>
+          <section id="operationLogs" hidden aria-label="操作日志"></section>
           <section id="users" aria-labelledby="usersTitle" hidden>
             <div class="page-heading">
               <div>
@@ -990,6 +993,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261206-training-public-first-v1"></script>
+    <script type="module" src="/static/app.js?v=20261206-admin-audit-v1"></script>
   </body>
 </html>

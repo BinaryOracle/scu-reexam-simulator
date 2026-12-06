@@ -17,6 +17,8 @@ def issue_session(db, user_id):
     expires = time.time() + load_config()['app']['session_hours'] * 3600
     db.execute('DELETE FROM sessions WHERE user_id=?', (user_id,))
     db.execute('INSERT INTO sessions VALUES (?,?,?)', (token, user_id, expires))
+    from app.services.admin_audit import record_login
+    record_login(db, user_id)
     return token
 
 

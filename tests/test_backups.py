@@ -295,7 +295,7 @@ def test_complete_backup_covers_all_persistent_tables_and_restores_them(client):
     with connect() as db:
         existing = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
     exported = {t for m in backups.MODULES for t in m['tables']}
-    assert existing == exported | set(backups.TRANSIENT_TABLES)
+    assert existing == exported | set(backups.TRANSIENT_TABLES) | set(backups.LOCAL_HISTORY_TABLES)
     response = preview(client, owner, content)
     assert response.status_code == 200, response.text
     assert response.json()['files'] > 0  # The default course assets are included.

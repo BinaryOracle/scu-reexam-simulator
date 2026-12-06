@@ -1,4 +1,5 @@
-import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-access-v1';
+import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-audit-v1';
+import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-v1';
 import {setupAdministratorManagement,refreshAdministrators,clearAdministrators} from './administrator-management.js?v=20261206-admin-access-v1';
 import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-admin-access-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
@@ -53,6 +54,7 @@ const views = {
   servicePackages: { label: "套餐管理", refresh: refreshPackageManagement },
   packageStore: { label: "服务套餐", refresh: refreshPackageStore },
   administrators: { label: "管理员管理", refresh: refreshAdministrators },
+  operationLogs: { label: "操作日志", refresh: refreshOperationLogs },
   users: { label: "用户管理", refresh: refreshUsers },
   questionBank: { label: "面试题库", refresh: refreshQuestionBank },
   vouchers: { label: "积分与卡密", refresh: refreshVouchers },
@@ -167,6 +169,7 @@ async function show(view, force = false, { historyMode = "push", authenticatedUs
   if (view !== "contest") suspendContestWorkspace();
   clearVisiblePasswords();
   clearAdministrators();
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   const user = authenticatedUser || await api("/me");
@@ -410,6 +413,7 @@ async function logout() {
   if (!await allowLiveNavigation()) return;
   if (hasUnsavedWork() && !await confirmAction("有尚未保存的面试内容或已选择的 PPT，退出后需要重新准备。", { title: "退出登录？", confirmText: "退出登录" })) return;
   await api("/logout", { method: "POST" });
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   clearInterviewState();
@@ -452,6 +456,7 @@ window.addEventListener("account-access-updated", () =>
 );
 let updatingAccess = false;
 window.addEventListener("session-expired", () => {
+  clearOperationLogs();
   document.documentElement.classList.remove("session-restoring", "live-restoring");
   clearProfilePassword();
   clearTransfers();
@@ -472,6 +477,7 @@ window.addEventListener("session-expired", () => {
   $("loginError").hidden = false;
 });
 window.addEventListener("account-session-ended", event => {
+  clearOperationLogs();
   clearProfilePassword();
   clearTransfers();
   $("loginEmail").value = event.detail.deleted ? "" : state.user?.email || "";
@@ -523,7 +529,7 @@ window.addEventListener("access-denied", async () => {
         const node = $(key); if(node) node.hidden = true;
       }
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-      clearAdministrators(); clearTrainingAdmin(); clearCodingAdmin();
+      clearAdministrators(); clearOperationLogs(); clearTrainingAdmin(); clearCodingAdmin();
       if (!allowed.includes(currentView)) {
         // Drop the detached restricted content before displaying the next granted view.
         for (const node of document.querySelectorAll('#userList,#questionBankList,#interviewList,#contestList,#administratorRows')) node.replaceChildren();

@@ -8,7 +8,7 @@ from .config import load_config
 from .services.security import hash_password
 from .services.password_vault import encrypt_password, initialize_key
 
-SCHEMA_VERSION = 60
+SCHEMA_VERSION = 61
 
 
 @contextmanager
@@ -349,4 +349,6 @@ def initialize():
             from .services.admin_access import PERMISSION_IDS
             db.executemany('INSERT OR IGNORE INTO admin_permissions SELECT id,? FROM users WHERE is_admin=1',
                            [(permission,) for permission in PERMISSION_IDS])
+        from .services.admin_audit import initialize as initialize_admin_audit
+        initialize_admin_audit(db)
         db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')

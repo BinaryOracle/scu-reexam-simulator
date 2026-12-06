@@ -49,6 +49,8 @@ MODULES = (
 MODULE_BY_ID = {item['id']: item for item in MODULES}
 TRANSIENT_TABLES = ('sessions', 'email_challenges', 'email_auth_limits', 'account_email_challenges',
                     'course_playback_tickets', 'live_playback', 'live_presence', 'speech_cache')
+# These local histories survive every module restore and cannot be overwritten by an archive.
+LOCAL_HISTORY_TABLES = ('admin_operation_logs',)
 PATH_COLUMNS = {'path', 'audio_path', 'directory', 'storage_path'}
 
 

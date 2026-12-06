@@ -24,8 +24,10 @@ export function adminAllowedViews(user) {
   const allowed = Object.keys(ADMIN_VIEW_PERMISSIONS).filter((view) =>
     hasAdminPermission(user, ADMIN_VIEW_PERMISSIONS[view]),
   );
-  if (user?.is_superadmin)
+  if (user?.is_admin && user.is_superadmin) {
     allowed.splice(allowed.indexOf("users") + 1, 0, "administrators");
+    allowed.splice(allowed.indexOf("systemSettings"), 0, "operationLogs");
+  }
   return [...(allowed.length ? allowed : ["adminDenied"]), "profile"];
 }
 export const FRONTEND_VIEW_ORDER = [

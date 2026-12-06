@@ -43,6 +43,7 @@ def require_permission(permission):
         if not has_permission(user, permission):
             raise HTTPException(403, '没有此后台模块的管理权限')
         return user
+    authorized.audit_modules = (permission,)
     return authorized
 
 
@@ -65,4 +66,5 @@ def require_any_permission(*permissions):
         if not any(has_permission(user, permission) for permission in permissions):
             raise HTTPException(403, '没有此后台模块的管理权限')
         return user
+    authorized.audit_modules = permissions
     return authorized
