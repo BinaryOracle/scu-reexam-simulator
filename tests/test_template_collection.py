@@ -51,11 +51,19 @@ def test_template_memberships_preserve_questions_progress_and_admin_changes(clie
         assert [tuple(row) for row in db.execute('SELECT * FROM coding_questions ORDER BY id')] == before
         assert db.execute('SELECT COUNT(*) FROM coding_stage_questions WHERE stage_id=?',
                           (STAGE_ID,)).fetchone()[0] == 117
+        db.execute('UPDATE coding_stages SET description=? WHERE id=?',
+                   ('集中练习经典模版与常见考点；与原题单共用题目和学习进度。', STAGE_ID))
+        initialize_coding(db)
+        assert db.execute('SELECT description FROM coding_stages WHERE id=?',
+                          (STAGE_ID,)).fetchone()[0] == '集中练习经典模版与常见考点。'
         qid = db.execute("SELECT id FROM coding_questions WHERE source_key='template-2-0'").fetchone()[0]
-        db.execute('UPDATE coding_stages SET title=?,active=0 WHERE id=?', ('管理员修订', STAGE_ID))
+        db.execute('UPDATE coding_stages SET title=?,description=?,active=0 WHERE id=?',
+                   ('管理员修订', '管理员自定义题单说明', STAGE_ID))
         initialize_coding(db)
         assert tuple(db.execute('SELECT title,active FROM coding_stages WHERE id=?',
                                 (STAGE_ID,)).fetchone()) == ('管理员修订', 0)
+        assert db.execute('SELECT description FROM coding_stages WHERE id=?',
+                          (STAGE_ID,)).fetchone()[0] == '管理员自定义题单说明'
         assert [tuple(row) for row in db.execute('SELECT * FROM coding_questions ORDER BY id')] == before
         assert db.execute('SELECT COUNT(*) FROM coding_stage_questions WHERE stage_id=?',
                           (STAGE_ID,)).fetchone()[0] == 117

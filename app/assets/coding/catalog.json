@@ -23335,7 +23335,7 @@
     {
       "id": "high-frequency-templates",
       "title": "高频模版题单",
-      "description": "集中练习经典模版与常见考点；与原题单共用题目和学习进度。",
+      "description": "集中练习经典模版与常见考点。",
       "question_keys": [
         "template-2-0",
         "template-3-1",

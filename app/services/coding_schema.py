@@ -134,6 +134,12 @@ def initialize_coding(db):
             SELECT ?,?,?,COALESCE(MAX(position),-1)+1,1 FROM coding_stages WHERE true
             ON CONFLICT(id) DO NOTHING''',
             (collection['id'], collection['title'], collection['description']))
+        # Update the release-provided copy while preserving administrator edits.
+        if collection['id'] == 'high-frequency-templates':
+            db.execute('''UPDATE coding_stages SET description=?
+                WHERE id=? AND description=?''',
+                       (collection['description'], collection['id'],
+                        '集中练习经典模版与常见考点；与原题单共用题目和学习进度。'))
         for position, key in enumerate(dict.fromkeys(collection['question_keys'])):
             question = db.execute('SELECT id FROM coding_questions WHERE source_key=?', (key,)).fetchone()
             if question is None:
