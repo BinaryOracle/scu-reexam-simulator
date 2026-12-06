@@ -104,6 +104,20 @@ test('successful public create closes the editor even when the list refresh fail
   assert.ok(env.notices.some(([message]) => message.includes('已保存') && message.includes('刷新')));
 });
 
+test('training bank places the new public question action on the right of its page heading', async () => {
+  const env = environment(async path => {
+    if (path === '/admin/training/settings') return { collections };
+    return { total: 0, page: 1, page_size: 20, items: [] };
+  });
+  for (const id of ['trainingAdmin', 'trainingAdminContent']) { const node = env.el('section'); node.id = id; env.body.append(node); }
+  env.load('training-ui'); env.load('training-admin'); await env.context.refreshTrainingAdmin();
+  const heading = env.body.querySelector('.page-heading');
+  assert.equal(heading.children.length, 2);
+  assert.equal(heading.children[0].tag, 'div');
+  assert.equal(heading.children[0].querySelector('h1').textContent, '训练题库');
+  assert.equal(heading.children[1].textContent, '新增公开题');
+});
+
 test('import stays open during submission and reports the completed import once', async () => {
   const pending = deferred(); let refreshed = 0, writes = 0;
   const env = environment(async path => {

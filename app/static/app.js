@@ -26,7 +26,7 @@ import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261205-floating-replay-v1";
-import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-public-first-v1";
+import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-heading-v2";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
 import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261206-resource-index-v2";

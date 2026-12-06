@@ -16,6 +16,7 @@ function render() {
   listRequest++;
   const root=$('trainingAdminContent');root.replaceChildren();
   const head=el('div','','page-heading');const title=el('div');title.append(el('span','DAILY PRACTICE','eyebrow'),el('h1','训练题库'),el('p','维护参考答案，认真对待每一份分享。','muted'));
+  head.append(title);
   if(tab==='public')head.append(button('新增公开题',()=>questionEditor(settings.collections,null,async data=>{await api('/admin/training/questions',{method:'POST',body:JSON.stringify(data)});await refreshSavedQuestions('公开训练题已保存');},true,section||'interview',collection),'button primary'));
   root.append(head);
   const tabs=el('div','','learning-tabs');
