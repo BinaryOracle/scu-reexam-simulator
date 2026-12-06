@@ -366,6 +366,28 @@ def test_purchase_interest_stores_and_lists_wechat_id_and_phone_independently(cl
     }).status_code == 422
 
 
+def test_clearing_wechat_phone_keeps_it_blank_when_purchase_interest_is_reopened(client):
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    package = create_package(client, manager)
+    original = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '13800138001', 'feishu_mobile': '13800138002',
+    })
+    assert original.status_code == 201
+
+    cleared = client.post('/api/package-interests', headers=alice, json={
+        'package_id': package['id'], 'contact_type': 'wechat', 'contact': 'alice_id',
+        'wechat_id': 'alice_id', 'wechat_mobile': '', 'feishu_mobile': '13800138002',
+    })
+    assert cleared.status_code == 200
+    assert cleared.json()['wechat_id'] == 'alice_id'
+    assert cleared.json()['wechat_mobile'] == ''
+
+    reopened = client.get('/api/service-packages', headers=alice).json()[0]['interest']
+    assert reopened['wechat_id'] == 'alice_id'
+    assert reopened['wechat_mobile'] == ''
+
+
 def test_delete_interest_blocks_active_delivery_and_cancels_pending_mail(client, monkeypatch):
     from app.db import connect
     from app.services import package_interests, email_auth

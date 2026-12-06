@@ -34,7 +34,7 @@ import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261205-centralized-rewards-v1";
 import { refreshTrends } from "./trends.js?v=20261116-trends-admin-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-contact-choice-v1';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261206-contact-clear-v2';
 
 configureCodingBridge(requestJudgeSubmit);
 
