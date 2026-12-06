@@ -3,6 +3,7 @@ import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify, confirmAction } from "./ui.js?v=20261114-ui-v17";
 import { renderHomeBlocks } from "./home-layout.js?v=20261205-drag-sort-v1";
 import { homeLayoutErrorMessage } from "./home-feedback.mjs?v=20261115-home-feedback-v1";
+import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261206-resource-index-v1";
 
 let notices = [];
 let announcementIndex = 0;
@@ -13,6 +14,7 @@ let homeRevision = 0;
 let announcementRequestRevision = 0;
 let reminderToDismiss = null;
 let reminderCheckRevision = 0;
+let releaseHomeResourceIndex = null;
 
 /** Load private images with the current session; closing the reader cancels and releases them. */
 function prepareAnnouncementImage(image, source, session) {
@@ -159,6 +161,7 @@ function navigate(view, section) {
 }
 
 function renderHome() {
+  releaseHomeResourceIndex?.(); releaseHomeResourceIndex = null;
   const root = $("home");
   root.replaceChildren();
   renderNotices(root);
@@ -190,6 +193,7 @@ function renderHome() {
   api("/home/layout").then(layout => {
     if (revision !== homeRevision || token !== state.token || !content.isConnected) return;
     content.replaceChildren(); renderHomeBlocks(content, layout.blocks, navigate);
+    releaseHomeResourceIndex = mountHomeResourceIndex(root, layout.blocks, [...content.children]);
   }).catch(error => {
     if (revision === homeRevision && token === state.token && content.isConnected)
       content.replaceChildren(el("p", homeLayoutErrorMessage(error), "form-error"), button("重新加载", refreshHome, "button secondary"));
