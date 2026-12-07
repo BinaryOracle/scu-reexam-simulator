@@ -30,7 +30,7 @@
           const lesson = sessionStorage.getItem("live-room-lesson");
           if (lesson && location.hash === `#view=live/lesson/${lesson}`)
             document.documentElement.classList.add("live-restoring");
-          setTimeout(() => {
+          const releaseRestore = () => {
             if (!document.documentElement.classList.contains("session-restoring")) return;
             document.documentElement.classList.remove("session-restoring", "live-restoring");
             try { sessionStorage.removeItem("token"); }
@@ -38,9 +38,13 @@
             document.getElementById("app").hidden = true;
             document.getElementById("login").hidden = false;
             const notice = document.getElementById("notification");
-            notice.textContent = "登录状态恢复超时，请刷新页面；如仍无法进入，请重新登录。";
+            notice.textContent = "应用未能完成加载，已退出恢复状态。请刷新页面后重新登录。";
             notice.hidden = false;
-          }, 20000);
+          };
+          window.addEventListener("error", event => {
+            if (event.target?.tagName === "SCRIPT" && event.target.type === "module") releaseRestore();
+          }, true);
+          setTimeout(releaseRestore, 20000);
         }
       } catch (error) {
         // The app will show login if session storage is unavailable.
