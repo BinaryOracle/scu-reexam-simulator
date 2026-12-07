@@ -28,6 +28,9 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+body.admin-mode .topbar-points {
+  display: none;
+}
 @media (max-width: 850px) {
   .topbar .topbar-summary time {
     display: none;
