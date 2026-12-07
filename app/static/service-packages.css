@@ -152,7 +152,12 @@
 .package-document-authorization summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .package-document-authorization > div { overflow-wrap: anywhere; }
 .package-benefit-removal-status { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid #e7dfd5; border-radius: 9px; background: #faf7f1; }
-.package-benefit-removal-status h3 { display: inline-flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; font-size: 13px; }
+.package-benefit-status-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.package-benefit-status-header h3 { margin: 0; font-size: 13px; }
+.package-benefit-status-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.package-benefit-status-actions .text-button { min-height: 34px; padding: 6px 10px; border-radius: 7px; }
+.package-benefit-status-actions .text-button:hover { background: #f0e8de; }
+.package-benefit-status-list { display: grid; gap: 6px; min-width: 0; }
 .package-benefit-removal-status p { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .package-removal-status-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .package-removal-status-line .text-button { flex: 0 0 auto; }

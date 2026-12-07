@@ -92,6 +92,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
   }
   let revision = 0;
   let removalRefreshTimer;
+  let removalStatusCleared = false;
   dialog.addEventListener('close', () => clearTimeout(removalRefreshTimer), { once: true });
   async function load() {
     clearTimeout(removalRefreshTimer);
@@ -207,9 +208,23 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
     body.append(note, list);
     if (manage && data.removals?.length) {
       const removals = el('section', '', 'package-benefit-removal-status');
-      removals.append(el('h3', '飞书清理状态'), button('刷新状态', load, 'text-button'));
+      const header = el('div', '', 'package-benefit-status-header');
+      const heading = el('h3', '飞书清理状态');
+      const actions = el('div', '', 'package-benefit-status-actions');
+      const statusList = el('div', '', 'package-benefit-status-list');
+      actions.append(button('刷新状态', () => {
+        removalStatusCleared = false;
+        void load();
+      }, 'text-button'), button('清屏', () => {
+        removalStatusCleared = true;
+        clearTimeout(removalRefreshTimer);
+        removalRefreshTimer = undefined;
+        statusList.replaceChildren();
+      }, 'text-button'));
+      header.append(heading, actions);
+      removals.append(header);
       const labels = { pending: '等待后台处理', processing: '处理中', granted: '已完成', failed: '处理失败', skipped: '已保留成员身份' };
-      for (const removal of data.removals) {
+      for (const removal of removalStatusCleared ? [] : data.removals) {
         const action = removal.kind === 'chat' ? `移出群聊 ${removal.target}` : '移出飞书组织';
         const line = el('div', '', 'package-removal-status-line');
         line.append(el('p', `${removal.package_name} · ${action}：${labels[removal.status] || removal.status}${removal.error ? `：${removal.error}` : ''}`,
@@ -219,10 +234,11 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
           notify('已重新加入飞书清理队列。');
           await load();
         }, 'text-button'));
-        removals.append(line);
+        statusList.append(line);
       }
+      removals.append(statusList);
       body.append(removals);
-      if (data.removals.some(item => ['pending', 'processing'].includes(item.status))) {
+      if (!removalStatusCleared && data.removals.some(item => ['pending', 'processing'].includes(item.status))) {
         removalRefreshTimer = setTimeout(() => { void run(load); }, 15000);
       }
     }
