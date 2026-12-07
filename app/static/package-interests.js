@@ -2,7 +2,7 @@
 import { api, state } from './api.js?v=20261122-session-guard-v1';
 import { $, el, button, emptyState, run, notify, dateTime, renderPagination, confirmAction } from './ui.js?v=20261114-ui-v17';
 import { packageMoney } from './service-package-model.mjs?v=20261204-rebate-states-v1';
-import { dialogShell, hydratePackageImages, refreshServicePackages } from './service-packages.js?v=20261207-feishu-chat-refresh-v1';
+import { dialogShell, hydratePackageImages, refreshServicePackages } from './service-packages.js?v=20261207-feishu-chat-refresh-v2';
 
 let storeRequest = 0, adminRequest = 0, interestPage = 1, rebateRequestPage = 1, adminTab = 'catalog';
 let adminSearch = '', adminStatus = '', rebateRequestSearch = '', rebateRequestStatus = '', searchTimer;

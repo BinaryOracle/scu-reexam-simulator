@@ -215,6 +215,16 @@ def user_purchases(uid: int, user=Depends(require_permission('users'))):
         return service_packages.purchases(db, uid, include_removals=True)
 
 
+@router.delete('/api/admin/users/{uid}/package-benefit-removals', status_code=204)
+def clear_package_benefit_removals(uid: int, user=Depends(require_permission('users'))):
+    """Hide the user's current Feishu cleanup history without cancelling queued work."""
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        _ordinary_user(db, uid, user)
+        db.execute('UPDATE package_benefit_removals SET dismissed=1 WHERE user_id=? AND dismissed=0', (uid,))
+    return Response(status_code=204, headers={'Cache-Control': 'no-store'})
+
+
 @router.post('/api/admin/users/{uid}/package-purchases', status_code=201)
 def add_purchase(uid: int, payload: PurchaseCreate, background_tasks: BackgroundTasks,
                  user=Depends(require_permission('users'))):

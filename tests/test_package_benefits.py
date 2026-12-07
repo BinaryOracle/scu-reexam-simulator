@@ -186,6 +186,42 @@ def test_package_removal_queues_feishu_chat_and_organization_cleanup(client, mon
     assert removed_users == ['ou_student']
 
 
+def test_admin_clear_removal_history_hides_records_without_cancelling_cleanup(client, monkeypatch):
+    from app.services import feishu_permissions, package_benefits
+    from app.db import connect
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager, benefits={'feishu_chat_ids': ['oc_classroom']})
+    monkeypatch.setattr(feishu_permissions, 'invite_user', lambda recipient: {
+        'status': 'already_member', 'user_id': 'ou_student',
+    })
+    monkeypatch.setattr(feishu_permissions, '_require_active_member', lambda user_id: None)
+    monkeypatch.setattr(feishu_permissions, 'add_chat_member', lambda chat_id, user_id: None)
+    monkeypatch.setattr(feishu_permissions, 'is_chat_member', lambda chat, user: True)
+    base = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(base, headers=manager, json={
+        'package_id': package['id'], 'feishu_recipient': {'member_type': 'mobile', 'member_id': '13800138000'},
+    }).json()['items'][0]['id']
+    assert client.delete(f'{base}/{purchase}', headers=manager).status_code == 204
+    assert client.get(base, headers=manager).json()['removals']
+
+    response = client.delete(f'/api/admin/users/{uid}/package-benefit-removals', headers=manager)
+
+    assert response.status_code == 204, response.text
+    assert 'removals' not in client.get(base, headers=manager).json()
+    with connect() as db:
+        jobs = db.execute('SELECT status,dismissed FROM package_benefit_removals ORDER BY id').fetchall()
+    assert len(jobs) == 2
+    assert all(row['status'] == 'pending' and row['dismissed'] == 1 for row in jobs)
+
+    removed_chats, removed_users = [], []
+    monkeypatch.setattr(feishu_permissions, 'remove_chat_member', lambda chat, user: removed_chats.append((chat, user)))
+    monkeypatch.setattr(feishu_permissions, 'remove_tenant_user', lambda user: removed_users.append(user))
+    assert package_benefits.process_pending_removals() == 2
+    assert removed_chats == [('oc_classroom', 'ou_student')]
+    assert removed_users == ['ou_student']
+    assert 'removals' not in client.get(base, headers=manager).json()
+
+
 def test_failed_package_removal_is_not_retried_every_worker_cycle(client, monkeypatch):
     import time
     from app.db import connect

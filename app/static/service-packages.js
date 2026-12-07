@@ -92,7 +92,6 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
   }
   let revision = 0;
   let removalRefreshTimer;
-  let removalStatusCleared = false;
   dialog.addEventListener('close', () => clearTimeout(removalRefreshTimer), { once: true });
   async function load() {
     clearTimeout(removalRefreshTimer);
@@ -212,19 +211,25 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       const heading = el('h3', '飞书清理状态');
       const actions = el('div', '', 'package-benefit-status-actions');
       const statusList = el('div', '', 'package-benefit-status-list');
-      actions.append(button('刷新状态', () => {
-        removalStatusCleared = false;
-        void load();
-      }, 'text-button'), button('清屏', () => {
-        removalStatusCleared = true;
-        clearTimeout(removalRefreshTimer);
-        removalRefreshTimer = undefined;
-        statusList.replaceChildren();
+      actions.append(button('刷新状态', () => { void load(); }, 'text-button'), button('清屏', async () => {
+        const clearButton = actions.lastChild;
+        clearButton.disabled = true;
+        try {
+          await api(`/admin/users/${user.id}/package-benefit-removals`, { method: 'DELETE' });
+          clearTimeout(removalRefreshTimer);
+          removalRefreshTimer = undefined;
+          statusList.replaceChildren();
+          notify('已清除当前飞书清理状态记录；后台未完成任务会继续处理。', 'info');
+          await load();
+        } catch (error) {
+          notify(`清屏失败：${error.message}`, 'error');
+          clearButton.disabled = false;
+        }
       }, 'text-button'));
       header.append(heading, actions);
       removals.append(header);
       const labels = { pending: '等待后台处理', processing: '处理中', granted: '已完成', failed: '处理失败', skipped: '已保留成员身份' };
-      for (const removal of removalStatusCleared ? [] : data.removals) {
+      for (const removal of data.removals) {
         const action = removal.kind === 'chat' ? `移出群聊 ${removal.target}` : '移出飞书组织';
         const line = el('div', '', 'package-removal-status-line');
         line.append(el('p', `${removal.package_name} · ${action}：${labels[removal.status] || removal.status}${removal.error ? `：${removal.error}` : ''}`,

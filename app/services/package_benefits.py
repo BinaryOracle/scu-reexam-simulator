@@ -135,8 +135,12 @@ def initialize(db):
         target TEXT NOT NULL, payload TEXT NOT NULL,
         status TEXT NOT NULL CHECK(status IN ('pending','processing','granted','failed','skipped')),
         attempts INTEGER NOT NULL DEFAULT 0, lease_until REAL NOT NULL DEFAULT 0,
+        dismissed INTEGER NOT NULL DEFAULT 0 CHECK(dismissed IN (0,1)),
         error TEXT NOT NULL DEFAULT '', updated REAL NOT NULL,
         UNIQUE(purchase_id,kind,target))''')
+    removal_columns = {row['name'] for row in db.execute('PRAGMA table_info(package_benefit_removals)')}
+    if 'dismissed' not in removal_columns:
+        db.execute('ALTER TABLE package_benefit_removals ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0 CHECK(dismissed IN (0,1))')
     db.execute('''CREATE TABLE IF NOT EXISTS package_course_grants(
         purchase_id INTEGER NOT NULL,
         course_id INTEGER NOT NULL REFERENCES live_courses(id) ON DELETE CASCADE,

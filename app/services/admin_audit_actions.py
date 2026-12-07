@@ -12,6 +12,7 @@ RESOURCES = {
     '/api/admin/rebate-requests': '返利申请', '/api/admin/rebate-requests/{request_id}': '返利申请',
     '/api/admin/package-interests': '套餐购买意向', '/api/admin/package-interests/{iid}': '套餐购买意向',
     '/api/admin/users/{uid}/package-purchases': '用户套餐购买记录',
+    '/api/admin/users/{uid}/package-benefit-removals': '飞书清理状态记录',
     '/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits': '套餐权益发放状态',
     '/api/admin/question-bank': '面试题目', '/api/admin/question-bank/{qid}': '面试题目',
     '/api/admin/interviews': '面试记录', '/api/admin/interviews/{iid}': '面试记录详情',
