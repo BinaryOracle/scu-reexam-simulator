@@ -298,6 +298,7 @@ window.addEventListener("popstate", () => {
   void show(route, true, { historyMode: "none" }).catch(error => notify(error.message, "error"));
 });
 let loginMethod = state.adminMode ? "password" : "email";
+const emailAuthBase = state.adminMode ? "/auth/admin/email" : "/auth/email";
 let codeRequestPending = false;
 let codeCooldownUntil = 0;
 let emailCooldownTimer = null;
@@ -339,7 +340,7 @@ $("sendEmailCode").addEventListener("click", async () => {
   $("loginError").hidden = true;
   $("emailCodeStatus").hidden = true;
   try {
-    const result = await api("/auth/email/code", { method: "POST", body: JSON.stringify({ email: requestedEmail }) });
+    const result = await api(`${emailAuthBase}/code`, { method: "POST", body: JSON.stringify({ email: requestedEmail }) });
     startCodeCooldown(result.retry_after || 60);
     $("emailCodeStatus").textContent = `验证码已发送至 ${requestedEmail}，请查收邮件。`;
     $("emailCodeStatus").hidden = false;
@@ -358,8 +359,10 @@ $("sendEmailCode").addEventListener("click", async () => {
 });
 selectLoginMethod(loginMethod);
 if (state.adminMode) {
-  $("loginMethods").hidden = true;
-  $("loginAccountNote").textContent = "请使用管理员用户名与密码登录。普通用户请返回前台。";
+  $("loginInvitationFields").hidden = true;
+  $("loginInvitationCode").disabled = true;
+  $("loginEmail").placeholder = "请输入已绑定的管理员邮箱";
+  $("loginAccountNote").textContent = "支持管理员账号密码或已绑定的管理员邮箱验证码登录。此入口不注册新账号，普通用户请返回前台。";
 }
 
 $("loginForm").addEventListener("submit", async (event) => {
@@ -372,12 +375,12 @@ $("loginForm").addEventListener("submit", async (event) => {
   $("loginMethods").querySelectorAll("button").forEach(button => { button.disabled = true; });
   try {
     const email = loginMethod === "email";
-    const result = await api(email ? "/auth/email/login" : "/login", {
+    const result = await api(email ? `${emailAuthBase}/login` : "/login", {
       method: "POST",
       body: JSON.stringify(email ? {
         email: $("loginEmail").value.trim(),
         code: $("loginCode").value,
-        invitation_code: $("loginInvitationCode").value.trim() || null,
+        invitation_code: state.adminMode ? undefined : $("loginInvitationCode").value.trim() || null,
       } : {
         username: $("username").value,
         password: $("password").value,

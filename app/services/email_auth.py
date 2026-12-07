@@ -133,7 +133,13 @@ def _active_user(db, uid, token=None):
     return user
 
 
-def _send_code(value, ip, *, uid=None, purpose='login'):
+def _require_admin_mailbox(user):
+    """Reject mailboxes without a current, enabled administrator account."""
+    if user is None or not user['is_admin'] or not user['is_active']:
+        raise HTTPException(403, '后台仅支持已存在且启用的管理员邮箱，请使用已绑定邮箱或联系超级管理员')
+
+
+def _send_code(value, ip, *, uid=None, purpose='login', admin_only=False):
     """Reserve persisted limits, then deliver outside a write transaction."""
     config = _smtp_config()
     now = _now()
@@ -145,7 +151,9 @@ def _send_code(value, ip, *, uid=None, purpose='login'):
         db.execute('BEGIN IMMEDIATE')
         if uid is None:
             email = normalize_email(value)
-            user = db.execute('SELECT is_active FROM users WHERE email=? COLLATE NOCASE', (email,)).fetchone()
+            user = db.execute('SELECT is_active,is_admin FROM users WHERE email=? COLLATE NOCASE', (email,)).fetchone()
+            if admin_only:
+                _require_admin_mailbox(user)
             if user and not user['is_active']:
                 raise HTTPException(403, '账号已停用，请联系管理员')
             identity = (email,)
@@ -199,9 +207,9 @@ def _send_code(value, ip, *, uid=None, purpose='login'):
     return {'message': '验证码已发送，请检查收件箱及垃圾邮件', 'retry_after': config['resend_seconds']}
 
 
-def send_code(value: str, ip: str):
-    """Send a login-only verification code to a canonical mailbox."""
-    return _send_code(normalize_email(value), ip)
+def send_code(value: str, ip: str, *, admin_only=False):
+    """Send a login code; administrator requests require an existing enabled admin mailbox."""
+    return _send_code(normalize_email(value), ip, admin_only=admin_only)
 
 
 def send_rebind_code(uid: int, value: str, ip: str):
@@ -273,8 +281,8 @@ def _create_user(db, email, invitation_code=None):
     return db.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()
 
 
-def login(value: str, code: str, ip: str, invitation_code=None):
-    """Consume a delivered code, create an account if needed, and issue a session atomically."""
+def login(value: str, code: str, ip: str, invitation_code=None, *, admin_only=False):
+    """Consume a code and issue a session; only public login may create an account."""
     email = normalize_email(value)
     config = _smtp_config()
     now, result, failure = _now(), None, None
@@ -284,6 +292,7 @@ def login(value: str, code: str, ip: str, invitation_code=None):
         if wait:
             raise _too_many(wait)
         _count(db, 'login_ip', ip, now, config['rate_window_seconds'])
+        user = db.execute('SELECT * FROM users WHERE email=? COLLATE NOCASE', (email,)).fetchone()
         challenge = db.execute('SELECT * FROM email_challenges WHERE email=?', (email,)).fetchone()
         if (not challenge or challenge['status'] != 'ready' or challenge['expires'] <= now
                 or challenge['attempts'] >= config['max_attempts']):
@@ -293,8 +302,9 @@ def login(value: str, code: str, ip: str, invitation_code=None):
             failure = HTTPException(401, '验证码无效或已过期，请重新获取')
         else:
             db.execute("UPDATE email_challenges SET status='used' WHERE email=?", (email,))
-            user = db.execute('SELECT * FROM users WHERE email=? COLLATE NOCASE', (email,)).fetchone()
-            if user and not user['is_active']:
+            if admin_only and (user is None or not user['is_admin'] or not user['is_active']):
+                failure = HTTPException(403, '后台仅支持已存在且启用的管理员邮箱，请使用已绑定邮箱或联系超级管理员')
+            elif user and not user['is_active']:
                 failure = HTTPException(403, '账号已停用，请联系管理员')
             else:
                 user = user or _create_user(db, email, invitation_code)

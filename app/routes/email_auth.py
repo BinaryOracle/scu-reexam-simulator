@@ -13,8 +13,11 @@ class EmailCodeRequest(BaseModel):
     email: str = Field(min_length=1, max_length=320)
 
 
-class EmailLoginRequest(EmailCodeRequest):
+class AdminEmailLoginRequest(EmailCodeRequest):
     code: str = Field(pattern=r'^[0-9]{6}$')
+
+
+class EmailLoginRequest(AdminEmailLoginRequest):
     invitation_code: str | None = Field(default=None, max_length=32)
 
 
@@ -39,6 +42,20 @@ def send_code(payload: EmailCodeRequest, request: Request, response: Response):
 def login(payload: EmailLoginRequest, request: Request, response: Response):
     response.headers['Cache-Control'] = 'no-store'
     return email_auth.login(payload.email, payload.code, _ip(request), payload.invitation_code)
+
+
+@router.post('/api/auth/admin/email/code')
+def send_admin_code(payload: EmailCodeRequest, request: Request, response: Response):
+    """Send a code only to an existing, enabled administrator mailbox."""
+    response.headers['Cache-Control'] = 'no-store'
+    return email_auth.send_code(payload.email, _ip(request), admin_only=True)
+
+
+@router.post('/api/auth/admin/email/login')
+def admin_login(payload: AdminEmailLoginRequest, request: Request, response: Response):
+    """Recheck administrator membership before consuming a code and issuing a session."""
+    response.headers['Cache-Control'] = 'no-store'
+    return email_auth.login(payload.email, payload.code, _ip(request), admin_only=True)
 
 
 class SecurityCodeRequest(BaseModel):

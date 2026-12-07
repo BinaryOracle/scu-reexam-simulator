@@ -123,7 +123,7 @@
               <div class="input-icon"><span aria-hidden="true">＠</span><input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="请输入你的邮箱" maxlength="254" required /></div>
               <label for="loginCode">验证码</label>
               <div class="email-code-row"><input id="loginCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 位邮件验证码" required /><button id="sendEmailCode" type="button" class="button secondary">获取验证码</button></div>
-              <details class="email-invite-toggle"><summary>首次注册可填写邀请码</summary><p>仅首次注册创建账号时有效，已有账号登录无需填写。</p><label for="loginInvitationCode">邀请码（选填）</label><input id="loginInvitationCode" name="invitation_code" type="text" maxlength="32" autocomplete="off" placeholder="输入邀请人的邀请码" /></details>
+              <details id="loginInvitationFields" class="email-invite-toggle"><summary>首次注册可填写邀请码</summary><p>仅首次注册创建账号时有效，已有账号登录无需填写。</p><label for="loginInvitationCode">邀请码（选填）</label><input id="loginInvitationCode" name="invitation_code" type="text" maxlength="32" autocomplete="off" placeholder="输入邀请人的邀请码" /></details>
               <p id="emailCodeStatus" class="field-help" role="status" aria-live="polite" hidden></p>
             </fieldset>
             <fieldset id="passwordLoginFields" class="login-fields" hidden disabled>
@@ -1014,6 +1014,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261207-package-cleanup-clear-v3"></script>
+    <script type="module" src="/static/app.js?v=20261207-admin-email-login-v1"></script>
   </body>
 </html>

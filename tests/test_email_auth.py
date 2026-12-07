@@ -709,3 +709,72 @@ def test_email_signup_receives_three_points_by_default(email_client):
     assert result.status_code == 200
     assert result.json()['points'] == 3
     assert result.json()['interview_credits'] == 0
+
+
+@pytest.mark.parametrize('superadmin', [False, True])
+def test_admin_email_login_uses_existing_admin_without_creating_account(email_client, superadmin):
+    from app.db import connect
+    client, _, messages, _, _ = email_client
+    with connect() as db:
+        db.execute("UPDATE users SET email='admin@example.com',is_superadmin=? WHERE username='root'", (int(superadmin),))
+        uid = db.execute("SELECT id FROM users WHERE username='root'").fetchone()[0]
+        count = db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+    sent = client.post('/api/auth/admin/email/code', json={'email': ' Admin@Example.COM '})
+    assert sent.status_code == 200, sent.text
+    assert client.post('/api/auth/admin/email/code', json={'email': 'admin@example.com'}).status_code == 429
+    wrong_code = f'{(int(code(messages[-1])) + 1) % 1000000:06d}'
+    assert client.post('/api/auth/admin/email/login', json={'email': 'admin@example.com', 'code': wrong_code}).status_code == 401
+    response = client.post('/api/auth/admin/email/login', json={'email': 'ADMIN@example.com', 'code': code(messages[-1])})
+    assert response.status_code == 200, response.text
+    assert response.json()['id'] == uid
+    assert response.json()['is_admin'] is True
+    assert response.json()['is_superadmin'] is superadmin
+    assert response.headers['cache-control'] == 'no-store'
+    assert client.get('/me', headers={'Authorization': 'Bearer ' + response.json()['token']}).status_code == 200
+    assert client.post('/api/auth/admin/email/login', json={'email': 'admin@example.com', 'code': code(messages[-1])}).status_code == 401
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == count
+
+
+@pytest.mark.parametrize('account', ['unknown', 'ordinary', 'inactive'])
+def test_admin_email_send_rejects_non_admin_mailboxes_without_sending(email_client, account):
+    from app.db import connect
+    client, _, messages, _, _ = email_client
+    with connect() as db:
+        if account != 'unknown':
+            db.execute("UPDATE users SET email='rejected@example.com',is_admin=?,is_active=? WHERE username='root'",
+                       (int(account == 'inactive'), int(account != 'inactive')))
+        count = db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+    response = client.post('/api/auth/admin/email/code', json={'email': 'rejected@example.com'})
+    assert response.status_code == 403, response.text
+    assert '已存在且启用的管理员邮箱' in response.json()['detail']
+    assert messages == []
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == count
+        assert not db.execute('SELECT 1 FROM email_challenges').fetchone()
+
+
+@pytest.mark.parametrize('changed', ['unknown', 'ordinary', 'inactive', 'deleted'])
+def test_admin_email_login_rechecks_role_and_never_registers_or_issues_session(email_client, changed):
+    from app.db import connect
+    client, _, messages, _, _ = email_client
+    email = 'not-admin@example.com'
+    if changed != 'unknown':
+        with connect() as db:
+            db.execute('UPDATE users SET email=? WHERE username=?', (email, 'root'))
+    # Even a valid front-office code cannot authorize an unknown mailbox or revoked admin.
+    assert send(client, email).status_code == 200
+    with connect() as db:
+        if changed == 'ordinary':
+            db.execute("UPDATE users SET is_admin=0,is_superadmin=0 WHERE username='root'")
+        elif changed == 'inactive':
+            db.execute("UPDATE users SET is_active=0 WHERE username='root'")
+        elif changed == 'deleted':
+            db.execute("DELETE FROM users WHERE username='root'")
+        count = db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+    response = client.post('/api/auth/admin/email/login', json={'email': email, 'code': code(messages[-1])})
+    assert response.status_code == 403, response.text
+    assert 'token' not in response.json()
+    with connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == count
+        assert not db.execute('SELECT 1 FROM sessions').fetchone()
