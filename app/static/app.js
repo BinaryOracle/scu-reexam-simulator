@@ -21,7 +21,7 @@ import {
   suspendContestWorkspace,
   setupContestCreation,
   requestJudgeSubmit,
-} from "./contest.js?v=20261206-admin-access-v1";
+} from "./contest.js?v=20261207-workspace-cases-v1";
 import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-user-delete-packages-v1";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261207-package-cleanup-clear-v3";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
@@ -34,7 +34,7 @@ import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncem
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261206-header-points-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261207-workspace-cases-v1";
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-heading-v2";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 

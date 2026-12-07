@@ -39,11 +39,12 @@ test('waiting and judging are visible without a success or failure animation', (
   f.view.update({ id: 15, status: 'Submitted' });
   assert.equal(f.renders.at(-1)[0].status, 'Judging');
 });
-test('compile and runtime errors keep their verdict without pretending to be wrong answers', () => {
-  for (const status of ['Compile Error', 'Runtime Error', 'Time Limit Exceeded', 'Memory Limit Exceeded', 'Output Limit Exceeded']) {
+test('compiler and runtime failures use bombs while resource limits use wilted flowers', () => {
+  for (const [status, effect] of [['Compile Error', 'bomb'], ['Runtime Error', 'bomb'], ['Judge Error', 'bomb'],
+    ['System Error', 'bomb'], ['Time Limit Exceeded', 'flower'], ['Memory Limit Exceeded', 'flower'], ['Output Limit Exceeded', 'flower']]) {
     const f = fixture(); f.view.update({ id: 15, status });
     assert.equal(f.renders.at(-1)[0].status, status);
-    assert.equal(f.renders.at(-1)[1].effect, null);
+    assert.deepEqual(f.renders.at(-1)[1], { effect, animate: true });
   }
 });
 test('request failures display the actionable error even without a saved record', () => {

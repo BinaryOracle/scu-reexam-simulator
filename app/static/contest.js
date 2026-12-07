@@ -28,6 +28,9 @@ import { openContestRecords, closeContestRecords } from "./contest-records.js?v=
 import { loadContestRoster, resetContestRoster, contestParticipantIds, contestPackageIds, setupContestRoster } from "./contest-roster.js?v=20261206-admin-access-v1";
 import { judgePlatform, judgePlatformOptions, judgeProblemUrl, judgeRecordUrl, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
+import { createTestCaseEditor, renderRunResult } from "./test-case-editor.mjs?v=20261207-shared-cases-v1";
+import { createSubmissionFeedback, renderRemoteResult } from "./remote-result.mjs?v=20261207-verdicts-v2";
+
 let contests = [];
 let selectedContest = null;
 let currentProblems = [];
@@ -35,6 +38,7 @@ let selectedProblem = null;
 let clock;
 let workspaceEntryRevision = 0;
 let submitting = false;
+let contestFeedback = null;
 let luoguConnected = false;
 let luoguConnectionUserId = null;
 let luoguStatusChecked = false;
@@ -53,6 +57,7 @@ let workspaceLayoutUser = null;
 
 /** Release active resize gestures and workspace listeners before navigation. */
 export function suspendContestWorkspace() {
+  contestFeedback?.clear(); contestFeedback = null;
   closeContestRecords();
   if ($("submissionDetailDialog")?.open) $("submissionDetailDialog").close();
   disposeWorkspaceLayout?.();
@@ -773,7 +778,7 @@ function renderWorkspace() {
   };
   restorePane("statement", "题面");
   restorePane("editor", "代码区");
-  restorePane("panels", "样例与提交记录");
+  restorePane("panels", "测试用例与运行结果");
   const expandAll = button("展开全部", () => {}, "workspace-expand-all");
   expandAll.hidden = true;
   restoreBar.append(expandAll);
@@ -849,10 +854,35 @@ function renderWorkspace() {
     closeControls.statement = closeStatement;
     const statementActions = el("div", "", "workspace-pane-actions");
     statementActions.append(statementControl, closeStatement);
-    statementHeading.append(el("span", "题目描述", "workspace-panel-label"), statementActions);
+    statementHeading.append(el("span", "题目", "workspace-panel-label"), statementActions);
     const statementBody = el("div", "", "workspace-statement-content");
     statementBody.append(...statement.childNodes);
-    statement.replaceChildren(statementHeading, statementBody);
+    const records = el("div", "", "editor-bottom-content submissions-tab-content contest-statement-records");
+    records.id = "contestSubmissions";
+    const statementTabs = el("div", "", "coding-statement-tabs");
+    statementTabs.setAttribute("role", "tablist");
+    statementTabs.setAttribute("aria-label", "题目与提交记录");
+    const statementViews = [["题目描述", statementBody], ["提交记录", records]];
+    for (const [label, target] of statementViews) {
+      const viewId = target === statementBody ? "contestStatement" : "contestSubmissions";
+      target.id = viewId;
+      const control = button(label, () => {
+        statementViews.forEach(([, pane], index) => {
+          const selected = target === pane;
+          pane.hidden = !selected;
+          const tab = statementTabs.childNodes[index];
+          tab.classList.toggle("selected", selected);
+          tab.setAttribute("aria-selected", String(selected)); tab.tabIndex = selected ? 0 : -1;
+        });
+      }, `coding-statement-tab${target === statementBody ? " selected" : ""}`);
+      control.setAttribute("role", "tab"); control.setAttribute("aria-selected", String(target === statementBody));
+      control.id = `${viewId}Tab`; control.setAttribute("aria-controls", viewId);
+      target.setAttribute("aria-labelledby", control.id);
+      control.tabIndex = target === statementBody ? 0 : -1; target.hidden = target !== statementBody;
+      target.setAttribute("role", "tabpanel"); statementTabs.append(control);
+    }
+    enableTabKeyboard(statementTabs);
+    statement.replaceChildren(statementHeading, statementTabs, statementBody, records);
     const splitter = el("div", "", "problem-splitter");
     splitter.setAttribute("role", "separator");
     splitter.setAttribute("aria-label", "调整题面和代码区宽度");
@@ -864,13 +894,17 @@ function renderWorkspace() {
     verticalSplitter.setAttribute("aria-label", "调整代码区和下方面板高度");
     verticalSplitter.setAttribute("aria-orientation", "horizontal");
     verticalSplitter.tabIndex = 0;
-    const panels = renderEditorPanels(samplePanel);
-    const editor = renderEditor(problem, resetLayout);
+    const cases = createTestCaseEditor({ samples, key: `scu:${state.user.id}:contest-cases:${problem.id}`,
+      platform: problem.remote_platform, metadata: problem.source_info?.leetcode_metadata });
+    const panels = renderEditorPanels(cases.element, () => {
+      if (!restoreControls.panels.hidden) restoreControls.panels.click();
+    });
+    const editor = renderEditor(problem, panels, cases);
     const closeEditor = button("×", () => {}, "workspace-icon-button workspace-pane-close");
     closeEditor.setAttribute("aria-label", "收起代码区"); closeEditor.title = "收起代码区";
     closeControls.editor = closeEditor;
     const closePanels = button("×", () => {}, "workspace-icon-button workspace-pane-close");
-    closePanels.setAttribute("aria-label", "收起样例与提交记录"); closePanels.title = "收起样例与提交记录";
+    closePanels.setAttribute("aria-label", "收起测试用例与运行结果"); closePanels.title = "收起测试用例与运行结果";
     closeControls.panels = closePanels;
     const editorControl = expandPaneButton();
     const editorActions = el("div", "", "workspace-pane-actions");
@@ -911,26 +945,28 @@ function renderWorkspace() {
   loadContestSubmissions();
   tick();
 }
-function renderEditorPanels(samplePanel) {
+function renderEditorPanels(casePanel, reveal = () => {}) {
   const panel = el("section", "", "editor-bottom-panel");
   const tabs = el("div", "", "editor-bottom-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "代码工作区辅助面板");
-  const sampleTab = button("样例", () => activate("samples"), "editor-bottom-tab selected");
-  const submissionsTab = button("提交记录", () => activate("submissions"), "editor-bottom-tab");
+  const sampleTab = button("测试用例", () => activate("samples"), "editor-bottom-tab selected");
+  const submissionsTab = button("运行结果", () => activate("results"), "editor-bottom-tab");
   sampleTab.setAttribute("role", "tab");
   submissionsTab.setAttribute("role", "tab");
   sampleTab.setAttribute("aria-selected", "true");
   submissionsTab.setAttribute("aria-selected", "false");
-  const sampleContent = el("div", "", "editor-bottom-content");
+  const sampleContent = casePanel;
   sampleContent.setAttribute("role", "tabpanel");
-  sampleContent.append(samplePanel);
-  const submissionContent = el("div", "", "editor-bottom-content submissions-tab-content");
+  sampleContent.id = "contestTestCases";
+  const submissionContent = el("div", "", "editor-bottom-content coding-test-results");
   submissionContent.setAttribute("role", "tabpanel");
   submissionContent.hidden = true;
-  const records = el("div", "", "inline-submissions");
-  records.id = "contestSubmissions";
-  submissionContent.append(records);
+  submissionContent.id = "contestRunResults";
+  for (const [tab, pane] of [[sampleTab, sampleContent], [submissionsTab, submissionContent]]) {
+    tab.id = `${pane.id}Tab`; tab.setAttribute("aria-controls", pane.id);
+    pane.setAttribute("aria-labelledby", tab.id);
+  }
   tabs.append(sampleTab, submissionsTab);
   enableTabKeyboard(tabs);
   const heading = el("div", "", "workspace-panel-heading auxiliary-panel-heading");
@@ -948,6 +984,10 @@ function renderEditorPanels(samplePanel) {
     submissionsTab.classList.toggle("selected", !showSamples);
   }
   activate("samples");
+  panel.activateResults = () => {
+    activate("results");
+    reveal();
+  };
   return panel;
 }
 function enableTabKeyboard(tablist) {
@@ -994,7 +1034,7 @@ function renderMobilePaneSwitcher(columns) {
   enableTabKeyboard(switcher);
   return switcher;
 }
-function renderEditor(problem, resetLayout) {
+function renderEditor(problem, resultPanels, cases) {
   const panel = el("section", "", "panel editor-panel");
   const heading = el("div", "", "editor-heading");
   heading.append(el("h4", "代码工作区"));
@@ -1068,48 +1108,47 @@ function renderEditor(problem, resetLayout) {
   area.append(numbers, input);
   const footer = el("div", "", "editor-footer");
   const row = el("div", "", "editor-footer-top");
-  const run = button(
-    "本地运行样例",
-    async () => {
-      if (!input.value.trim()) throw new Error("请先输入代码，再运行样例。");
-      run.disabled = true;
-      run.textContent = "运行中…";
-      runResult.hidden = false;
-      runResult.replaceChildren(el("span", "正在运行公开样例…", "muted"));
-      try {
-        const result = await api(`/problems/${problem.id}/run`, {
-          method: "POST",
-          body: JSON.stringify({ language: language.value, source: input.value }),
-        });
-        runResult.replaceChildren(el("strong", `通过 ${result.passed_cases ?? 0} / ${result.total_cases ?? 0}`, `contest-run-verdict${result.status === "Accepted" ? " accepted" : " failed"}`));
-        if (result.detail) runResult.append(el("pre", result.detail, "contest-run-detail"));
-      } catch (error) {
-        runResult.replaceChildren(el("span", error.message, "contest-run-verdict failed"));
-        throw error;
-      } finally {
-        run.disabled = false;
-        run.textContent = "本地运行样例";
-      }
-    },
-    "button secondary contest-run-button",
-  );
-  const runResult = el("div", "", "contest-run-result");
-  runResult.hidden = true;
-  runResult.setAttribute("role", "status");
-  runResult.setAttribute("aria-live", "polite");
+  const userId = state.user.id;
+  const feedbackRevision = workspaceEntryRevision;
+  const runResult = resultPanels.querySelector("#contestRunResults");
+  let execution = 0;
+  const activeEditor = () => state.user?.id === userId && workspaceEntryRevision === feedbackRevision && panel.isConnected;
+  const feedback = createSubmissionFeedback({
+    render: (result, options) => renderRemoteResult(runResult, result, options),
+    activate: () => resultPanels.activateResults(), isActive: activeEditor,
+  });
+  contestFeedback = feedback;
+  const run = button("运行测试用例", async () => {
+    if (!input.value.trim()) throw new Error("请先输入代码，再运行测试用例。");
+    const operation = ++execution; feedback.clear();
+    run.disabled = true; run.textContent = "运行中…";
+    runResult.replaceChildren(el("span", "正在运行测试用例…", "muted")); resultPanels.activateResults();
+    try {
+      const result = await api(`/problems/${problem.id}/run`, { method: "POST",
+        body: JSON.stringify({ language: language.value, source: input.value, cases: cases.read() }) });
+      if (activeEditor() && operation === execution) renderRunResult(runResult, result);
+    } catch (error) {
+      if (activeEditor() && operation === execution) runResult.replaceChildren(el("p", error.message, "form-error"));
+    } finally { run.disabled = false; run.textContent = "运行测试用例"; }
+  }, "button secondary contest-run-button");
   const submit = button(
     "提交评测 →",
     async () => {
       if (!input.value.trim()) throw new Error("请先输入代码，再提交评测。");
+      ++execution;
+      const attempt = feedback.start(judgePlatform(problem.remote_platform)?.label || "本站");
+      let received = false;
       const source = input.value;
       const submittedLanguage = language.value;
       submitting = true;
-      submit.textContent = "评测中…";
+      submit.textContent = "评测中…"; tick();
       try {
         const response = await api(`/problems/${problem.id}/submissions`, {
           method: "POST",
           body: JSON.stringify({ source, language: submittedLanguage }),
         });
+        if (!activeEditor()) return;
+        feedback.bind(attempt, response.id); feedback.update(response);
         if (response.remote_platform === "luogu" || response.remote_platform === "leetcode") {
           const identity = { platform: response.remote_platform, remote_problem_id: response.remote_problem_id };
           let remote;
@@ -1125,15 +1164,20 @@ function renderEditor(problem, resetLayout) {
             void loadContestSubmissions();
             throw new Error(message);
           }
+          received = true;
           const saved = await updateRemoteResult(response.id, { ...remote, ...identity })
             .catch(() => { throw new Error("平台已受理提交，本站暂未同步。请先查看提交记录，避免重复提交。"); });
-          response.status = saved.status;
+          Object.assign(response, saved);
         }
+        feedback.update(response);
         await loadContestSubmissions();
         if (response.status === "Judge Error")
           notify("评测服务暂不可用，提交记录已保存，请联系管理员。", "error");
+      } catch (error) {
+        feedback.fail(attempt, error.message, { received });
+        if (activeEditor()) void loadContestSubmissions();
       } finally {
-        submitting = false;
+        submitting = false; tick();
         submit.textContent = "提交评测 →";
       }
     },
@@ -1143,10 +1187,8 @@ function renderEditor(problem, resetLayout) {
   if (problem.remote_platform === "luogu" || problem.remote_platform === "leetcode") {
     row.append(renderRemoteSetup(problem.remote_platform));
   }
-  run.disabled = !problem.samples?.length;
-  if (run.disabled) run.title = "该题尚无公开样例，请在算法带刷中配置用例后测试";
   row.append(saved, run, submit);
-  footer.append(row, runResult);
+  footer.append(row);
   panel.append(heading, area, footer);
   return panel;
 }
@@ -1265,7 +1307,8 @@ window.addEventListener("scu-luogu-status", event => {
   const { submission_id, remote_submission_id, remote_problem_id, platform = "luogu", status, detail = "" } = event.detail || {};
   if (!Number.isInteger(submission_id) || !remote_submission_id || !status) return;
   void updateRemoteResult(submission_id, { platform, remote_problem_id, remote_submission_id, status, detail })
-    .then(() => {
+    .then(saved => {
+      contestFeedback?.update(saved);
       if (selectedProblem) void loadContestSubmissions();
     })
     .catch(error => notify(`${judgePlatform(platform)?.label || "平台"}评测状态同步失败：${error.message}`, "error"));

@@ -1,6 +1,6 @@
 import { refreshHeaderPoints } from './header-points.js?v=20261206-v1';
 import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
-import { testCaseFormat } from "./test-case-formats.mjs?v=20261121-local-cases-v1";
+import { createTestCaseEditor, renderRunResult } from "./test-case-editor.mjs?v=20261207-shared-cases-v1";
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, badge, emptyState, notify, confirmAction, statusBadge, renderPagination } from "./ui.js?v=20261114-ui-v17";
 import { appendProblemStatement } from "./problem-content.js?v=20261115-resource-limits-v1";
@@ -13,7 +13,7 @@ import { judgePlatform, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261
 import { codingQuestionId, filterCodingQuestions, codingDraftKey, acceptsCodingStatus } from "./coding-model.mjs?v=20261115-coding-v1";
 import { renderSubmissionDetails } from "./submission-details.mjs?v=20261121-judge-platforms-v2";
 import { mountLeaderboard } from "./leaderboard.js?v=20261122-points-display-v1";
-import { createSubmissionFeedback, renderRemoteResult } from "./remote-result.mjs?v=20261204-feedback-v1";
+import { createSubmissionFeedback, renderRemoteResult } from "./remote-result.mjs?v=20261207-verdicts-v2";
 
 let revision = 0;
 let requestRemoteSubmit;
@@ -268,7 +268,7 @@ function renderWorkspace(question, request, userId) {
   navigation.append(favorite);
   const columns = el("div", "", "problem-columns candidate-workspace"); columns.dataset.activePane = "statement";
   const restoreBar = el("div", "", "workspace-pane-restores"); const restoreControls = {}; const closeControls = {};
-  for (const [pane, label] of [["statement", "题面"], ["editor", "代码区"], ["panels", "样例与提交记录"]]) {
+  for (const [pane, label] of [["statement", "题面"], ["editor", "代码区"], ["panels", "测试用例与运行结果"]]) {
     const restore = button(`展开${label}`, () => {}, "workspace-pane-restore"); restore.hidden = true; restoreControls[pane] = restore; restoreBar.append(restore);
   }
   const expandAll = button("展开全部", () => {}, "workspace-expand-all"); expandAll.hidden = true; restoreBar.append(expandAll);
@@ -345,7 +345,6 @@ function renderWorkspace(question, request, userId) {
   const closeEditor = closePaneControl("代码区"); closeControls.editor = closeEditor;
   const platform = question.judge_mode === "luogu" ? judgePlatform(question.remote_platform) : null;
   const platformLabel = platform?.label || "在线";
-  const caseFormat = testCaseFormat(question.judge_mode === "luogu" ? question.remote_platform : "samples", question.source_info?.leetcode_metadata);
   const judgeBadge = badge(question.judge_mode === "luogu" ? `${platformLabel} 评测` : "本地运行", "blue");
   judgeBadge.title = question.judge_mode === "luogu" ? `不限时练习 · 运行使用自定义用例，提交通过浏览器插件发送至${platformLabel}` : "不限时练习 · 使用本地测试用例运行，不提供远程提交";
   editorHead.append(el("h4", "代码工作区"));
@@ -383,7 +382,7 @@ function renderWorkspace(question, request, userId) {
   const run = button("运行测试用例", async () => {
     const operation = ++execution; feedback.clear();
     if (!input.value.trim()) { runResult.replaceChildren(el("span", "请先输入代码，再运行。", "coding-form-error")); activateResults(); return; }
-    if (!testCases.length) testCases.push({ input: "", output: "" });
+    const testCases = cases.read();
     runResult.replaceChildren(el("span", `正在运行 ${testCases.length} 个测试用例…`, "muted")); activateResults();
     try {
       const evaluated = await api(`/coding/questions/${question.id}/run`, { method: "POST", body: JSON.stringify({
@@ -466,68 +465,38 @@ function renderWorkspace(question, request, userId) {
   footer.append(run);
   footer.append(submit); editor.append(editorHead, area, footer);
   const panels = el("section", "", "editor-bottom-panel"); const tabs = el("div", "", "workspace-panel-heading auxiliary-panel-heading"); const tabsInner = el("div", "", "editor-bottom-tabs"); const panelControl = paneControl();
-  const casePanel = el("div", "", "editor-bottom-content coding-test-case-panel");
-  const caseKey = `scu:${userId}:coding-cases:${question.id}`;
-  let testCases;
-  const defaultCases = (question.samples || []).map(sample => ({ input: sample.input || "", output: sample.output || "" }));
-  try {
-    const storedCases = JSON.parse(window.localStorage.getItem(caseKey) || "null");
-    testCases = Array.isArray(storedCases)
-      ? storedCases.slice(0, 50).map(item => ({ input: typeof item?.input === "string" ? item.input.slice(0, 100000) : "", output: typeof item?.output === "string" ? item.output.slice(0, 100000) : "" }))
-      : defaultCases;
-  } catch { testCases = defaultCases; }
-  if (!testCases.length) testCases = [{ input: "", output: "" }];
-  let selectedCase = 0;
-  const caseTabs = el("div", "", "coding-test-case-tabs");
-  const caseFields = el("div", "", "coding-test-case-fields");
-  const saveCases = () => { try { window.localStorage.setItem(caseKey, JSON.stringify(testCases)); } catch { /* Keep edits in the current page if browser storage is unavailable. */ } };
-  const renderCaseEditor = () => {
-    selectedCase = Math.min(selectedCase, testCases.length - 1);
-    caseTabs.replaceChildren();
-    testCases.forEach((_, index) => {
-      const tabItem = el("div", "", `coding-test-case-item${index === selectedCase ? " selected" : ""}`);
-      const tab = button(`Case ${index + 1}`, () => { selectedCase = index; renderCaseEditor(); }, `coding-test-case-tab${index === selectedCase ? " selected" : ""}`);
-      tab.setAttribute("aria-pressed", String(index === selectedCase)); tabItem.append(tab);
-      if (testCases.length > 1) {
-        const remove = button("×", () => {
-          testCases.splice(index, 1);
-          if (index < selectedCase) selectedCase--;
-          else if (index === selectedCase) selectedCase = Math.max(0, index - 1);
-          saveCases(); renderCaseEditor();
-        }, "coding-test-case-remove");
-        remove.title = `删除测试用例 ${index + 1}`; remove.setAttribute("aria-label", `删除测试用例 ${index + 1}`); tabItem.append(remove);
-      }
-      caseTabs.append(tabItem);
-    });
-    const addCase = button("+", () => { testCases.push({ input: "", output: "" }); selectedCase = testCases.length - 1; saveCases(); renderCaseEditor(); }, "coding-test-case-add");
-    addCase.disabled = testCases.length >= 50;
-    addCase.title = "添加测试用例"; addCase.setAttribute("aria-label", "添加测试用例"); caseTabs.append(addCase);
-    const current = testCases[selectedCase];
-    const inputField = el("textarea", current.input, "coding-test-case-value mono"); inputField.maxLength = 100000; inputField.setAttribute("aria-label", `测试用例 ${selectedCase + 1} 输入`); inputField.placeholder = caseFormat.input;
-    const outputField = el("textarea", current.output, "coding-test-case-value mono"); outputField.maxLength = 100000; outputField.setAttribute("aria-label", `测试用例 ${selectedCase + 1} 期望输出`); outputField.placeholder = caseFormat.output;
-    inputField.addEventListener("input", () => { current.input = inputField.value; saveCases(); });
-    outputField.addEventListener("input", () => { current.output = outputField.value; saveCases(); });
-    const inputGroup = el("label", "", "coding-test-case-group"); inputGroup.append(el("span", "输入", "coding-test-case-label"), inputField);
-    const outputGroup = el("label", "", "coding-test-case-group"); outputGroup.append(el("span", "期望输出", "coding-test-case-label"), outputField);
-    caseFields.replaceChildren(inputGroup, outputGroup);
-  };
-  const formatHelp = el("details", "", "muted coding-case-format");
-  formatHelp.append(el("summary", `${caseFormat.label} · 格式说明`), el("p", caseFormat.hint));
-  renderCaseEditor(); casePanel.append(formatHelp, caseTabs, caseFields);
+  const cases = createTestCaseEditor({ samples: question.samples, key: `scu:${userId}:coding-cases:${question.id}`,
+    platform: question.judge_mode === "luogu" ? question.remote_platform : "samples", metadata: question.source_info?.leetcode_metadata });
+  const casePanel = cases.element;
   const results = el("div", "", "editor-bottom-content coding-test-results"); results.hidden = true; results.append(runResult);
   const tabButtons = [];
   const selectBottomPanel = pane => {
     casePanel.hidden = pane !== casePanel; results.hidden = pane !== results;
-    tabButtons.forEach(([control, target]) => { control.classList.toggle("selected", pane === target); control.setAttribute("aria-pressed", String(pane === target)); });
+    tabButtons.forEach(([control, target]) => {
+      control.classList.toggle("selected", pane === target); control.setAttribute("aria-selected", String(pane === target));
+      control.tabIndex = pane === target ? 0 : -1;
+    });
   };
+  tabsInner.setAttribute("role", "tablist"); tabsInner.setAttribute("aria-label", "测试用例与运行结果");
   const bottomPanes = [["测试用例", casePanel], ["运行结果", results]];
   for (const [label, pane] of bottomPanes) {
     const control = button(label, () => selectBottomPanel(pane), `editor-bottom-tab${pane === casePanel ? " selected" : ""}`);
-    control.setAttribute("aria-pressed", String(pane === casePanel)); tabButtons.push([control,pane]); tabsInner.append(control);
+    pane.id = `coding-bottom-${question.id}-${pane === casePanel ? "cases" : "results"}`;
+    control.id = `${pane.id}-tab`; control.setAttribute("role", "tab"); control.setAttribute("aria-controls", pane.id);
+    pane.setAttribute("role", "tabpanel"); pane.setAttribute("aria-labelledby", control.id);
+    control.setAttribute("aria-selected", String(pane === casePanel)); control.tabIndex = pane === casePanel ? 0 : -1;
+    tabButtons.push([control,pane]); tabsInner.append(control);
   }
+  tabsInner.addEventListener("keydown", event => {
+    const index = tabButtons.findIndex(([control]) => control === event.target);
+    if (index < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabButtons.length - 1 : (index + 1) % tabButtons.length;
+    selectBottomPanel(tabButtons[next][1]); tabButtons[next][0].focus();
+  });
   activateResults = () => { selectBottomPanel(results); if (layoutStore.read().collapsed.panels) restoreControls.panels.click(); };
   const layoutStore = createLayoutStore((() => { try { return window.localStorage; } catch { return undefined; } })(), `scu:${userId}:coding-layout:v1`);
-  const closePanels = closePaneControl("样例与提交记录"); closeControls.panels = closePanels;
+  const closePanels = closePaneControl("测试用例与运行结果"); closeControls.panels = closePanels;
   const panelActions = el("div", "", "workspace-pane-actions"); panelActions.append(panelControl, closePanels);
   tabs.append(tabsInner, panelActions); panels.append(tabs, casePanel, results);
   const horizontal = splitter("problem-splitter", "调整题面和代码区宽度", "vertical"); const vertical = splitter("editor-splitter", "调整代码与样例区高度", "horizontal");
@@ -632,19 +601,6 @@ function renderDiscussion(question, request, userId) {
 }
 function renderResult(target, result) {
   renderSubmissionDetails(target, result);
-}
-function renderRunResult(target, result) {
-  const passed = result.passed_cases ?? 0; const total = result.total_cases ?? 0;
-  target.replaceChildren(el("div", `通过 ${passed} / ${total}`, `coding-run-summary${result.status === "Accepted" ? " accepted" : " failed"}`));
-  for (const [index, item] of (result.cases || []).entries()) {
-    const row = el("details", "", "coding-run-case");
-    row.append(el("summary", `Case ${index + 1} · ${item.status}`, item.status === "Accepted" ? "accepted" : "failed"));
-    for (const [label, value] of [["输入", item.input], ["期望输出", item.expected_output], ["实际输出", item.actual_output]]) {
-      const output = el("div", "", "coding-run-output"); output.append(el("span", label), el("pre", value || "（空）")); row.append(output);
-    }
-    target.append(row);
-  }
-  if (result.detail && !result.cases?.length) target.append(el("pre", result.detail, "submission-result-detail"));
 }
 async function loadRecords(id, request, userId) {
   const turn = ++recordsRevision; const target = recordTarget;

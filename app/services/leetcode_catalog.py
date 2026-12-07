@@ -4,6 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 import httpx
+from app.services.problem_content import statement_markdown
 
 GRAPHQL_URL = 'https://leetcode.cn/graphql/'
 PROBLEM_SLUG = re.compile(r'^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$')
@@ -115,16 +116,23 @@ def _markdown(html):
     return parser.markdown()
 
 
-def _examples(markdown):
-    samples = []
-    for block in re.findall(r'(?ms)^```text\n(.*?)\n```$', markdown):
-        example = re.search(
-            r'(?ms)^\s*(?:输入|Input)\s*[:：]\s*(.*?)\n\s*(?:输出|Output)\s*[:：]\s*(.*?)(?=\n\s*(?:解释|说明|Explanation)\s*[:：]|\Z)',
-            block,
-        )
-        if example and all(example.groups()):
-            samples.append(dict(zip(('input', 'output'), (value.strip() for value in example.groups()))))
-    return samples
+def examples(markdown):
+    """Read public input/output pairs from fenced or paragraph-based LeetCode statements."""
+    lines = []
+    for token in statement_markdown().parse(markdown or ''):
+        if token.type in ('fence', 'code_block'):
+            lines.append(token.content)
+        elif token.type == 'inline':
+            lines.append(''.join('\n' if child.type in ('softbreak', 'hardbreak') else child.content
+                                 for child in token.children or []
+                                 if child.type in ('text', 'code_inline', 'softbreak', 'hardbreak')))
+    text = '\n'.join(lines)
+    pattern = (r'(?:^|\n)\s*(?:输入|Input)\s*[:：]\s*(.*?)\s*(?:输出|Output)\s*[:：]\s*'
+               r'(.*?)(?=\n\s*(?:解释|说明|Explanation|示例|Example|提示|约束|Constraints|输入|Input)\b|'
+               r'\n\s*(?:解释|说明|示例|提示|约束)[：:\s\d]|\Z)')
+    return [{'input': match[1].strip(), 'output': match[2].strip()}
+            for match in re.finditer(pattern, text, re.S | re.I)
+            if match[1].strip() and match[2].strip()]
 
 
 def search(query):
@@ -196,7 +204,7 @@ def problem(slug):
     return {
         'title': item.get('translatedTitle') or item['title'],
         'statement': statement,
-        'samples': _examples(statement),
+        'samples': examples(statement),
         'difficulty': difficulty,
         'remote_problem_id': normalized,
         'remote_platform': 'leetcode',

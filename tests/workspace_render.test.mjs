@@ -12,6 +12,9 @@ class Node {
     this.tag = tag; this.textContent = text; this.className = classes;
     this.childNodes = []; this.dataset = {}; this.style = {}; this.hidden = false;
     this.classList = { add: name => { this.className += ` ${name}`; } };
+    this.classList.toggle = (name, enabled) => {
+      this.className = this.className.split(' ').filter(item => item !== name).concat(enabled ? [name] : []).join(' ');
+    };
   }
   append(...nodes) { this.childNodes.push(...nodes); }
   prepend(...nodes) { this.childNodes.unshift(...nodes); }
@@ -32,6 +35,8 @@ function fixture() {
     document: { body: { classList: { contains: () => true } } },
     currentProblems: [{id:1,title:'区间查询',statement:'完整题面',statement_html:'<p>完整题面</p>',samples:[{input:'1',output:'2'}],remote_platform:'luogu'}],
     selectedProblem:1,selectedContest:{id:1,title:'模拟赛',judge_mode:'luogu'}, mobilePane:'statement',
+    state: { user: { id: 3 } }, enableTabKeyboard() {},
+    createTestCaseEditor: () => ({ element: new Node('div', '', 'coding-test-case-panel'), read: () => [] }),
     luoguStatusChecked:true,
     judgePlatform: platform => platform === 'luogu' ? { label: '洛谷' } : null,
     judgeProblemUrl: (platform, id) => `https://${platform}.example/problem/${id}`,
@@ -68,6 +73,21 @@ test('opens a candidate workspace with usable editor controls and independent co
 test('keeps the editor and sample splitter adjustable after closing the statement pane', () => {
   assert.match(layoutStyles, /\.candidate-workspace\s*>\s*\.editor-stack\s*\{\s*grid-template-rows:\s*minmax\(0,\s*calc\(var\(--editor-size,\s*\.72\)\s*\*\s*\(100%\s*-\s*8px\)\)\)\s*8px\s*minmax\(0,\s*1fr\)/);
   assert.doesNotMatch(layoutStyles, /data-statement-hidden="true"\]:not\(\[data-editor-hidden="true"\]\):not\(\[data-panels-hidden="true"\]\)\s*>\s*\.editor-stack\s*\{\s*grid-template-rows:\s*minmax\(0,\s*1fr\)\s*8px\s*minmax\(0,\s*1fr\)/);
+});
+
+test('places submission history beside the statement and switches its view independently', () => {
+  const f = fixture(); f.context.renderWorkspace();
+  const workspace = f.roots.get('problemList').childNodes[0];
+  const tabs = workspace.querySelector('.coding-statement-tabs');
+  const statement = workspace.querySelector('.workspace-statement-content');
+  const records = workspace.querySelector('.contest-statement-records');
+  assert.deepEqual(tabs.childNodes.map(node => node.textContent), ['题目描述', '提交记录']);
+  assert.equal(records.hidden, true);
+  tabs.childNodes[1].action();
+  assert.equal(statement.hidden, true); assert.equal(records.hidden, false);
+  assert.equal(tabs.childNodes[1]['aria-selected'], 'true');
+  tabs.childNodes[0].action();
+  assert.equal(statement.hidden, false); assert.equal(records.hidden, true);
 });
 
 test('keeps the submission panel in the remaining outer grid columns when the code editor closes', () => {

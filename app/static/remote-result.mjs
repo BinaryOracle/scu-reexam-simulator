@@ -1,7 +1,7 @@
 import { el, statusBadge } from "./ui.js?v=20261114-ui-v17";
 
 const terminal = new Set(["Accepted", "Wrong Answer", "Runtime Error", "Compile Error", "Time Limit Exceeded", "Memory Limit Exceeded", "Output Limit Exceeded", "Judge Error", "System Error", "Submission Failed"]);
-const effects = { Accepted: "fireworks", "Wrong Answer": "flower", "Submission Failed": "bomb", "Judge Error": "bomb", "System Error": "bomb", "Sync Error": "bomb" };
+const effects = { Accepted: "fireworks", "Wrong Answer": "flower", "Time Limit Exceeded": "flower", "Memory Limit Exceeded": "flower", "Output Limit Exceeded": "flower", "Compile Error": "bomb", "Runtime Error": "bomb", "Submission Failed": "bomb", "Judge Error": "bomb", "System Error": "bomb", "Sync Error": "bomb" };
 
 /** Track the latest user-initiated submission; stale callbacks never replace its verdict. */
 export function createSubmissionFeedback({ render, activate, isActive }) {

@@ -158,6 +158,8 @@ class SubjectChoice(BaseModel):
 class Submission(BaseModel):
     language: str = Field(default='cpp11', pattern='^(cpp11|cpp14|c|python3|java|go)$')
     source: str = Field(min_length=1, max_length=30000)
+class ContestLocalRun(Submission):
+    cases: list[PublicSample] | None = Field(default=None, min_length=1, max_length=50)
 class RemoteSubmissionResult(BaseModel):
     remote_submission_id: str = Field(default='', max_length=64)
     remote_problem_id: str = Field(default='', max_length=100)
@@ -791,10 +793,10 @@ def submit(pid: int, payload: Submission, user=Depends(exam_user)):
     return {'id': sid, 'status': status}
 
 @app.post('/api/problems/{pid}/run')
-def run_contest_samples(pid: int, payload: Submission, user=Depends(exam_user)):
-    """Run public samples without creating a contest submission or affecting ranking."""
+def run_contest_samples(pid: int, payload: ContestLocalRun, user=Depends(exam_user)):
+    """Run public or user-edited cases without creating submissions or affecting ranking."""
     with connect() as db:
-        problem = db.execute('''SELECT problems.id,problems.samples,problems.source_info,problems.remote_problem_id,
+        problem = db.execute('''SELECT problems.id,problems.samples,problems.statement,problems.source_info,problems.remote_problem_id,
             problems.remote_platform,contests.id AS contest_id,contests.starts
             FROM problems JOIN contests ON contests.id=problems.contest_id WHERE problems.id=?''', (pid,)).fetchone()
         if not problem:
@@ -802,7 +804,10 @@ def run_contest_samples(pid: int, payload: Submission, user=Depends(exam_user)):
         contest_access.require_access(db, problem['contest_id'], user)
         if time.time() < problem['starts']:
             raise HTTPException(403, '比赛尚未开始')
-        samples = json.loads(problem['samples'] or '[]')
+        samples = ([case.model_dump() for case in payload.cases] if payload.cases is not None
+                   else json.loads(problem['samples'] or '[]'))
+        if payload.cases is None and not samples and problem['remote_platform'] == 'leetcode':
+            samples = leetcode_catalog.examples(problem['statement'])
     if not samples:
         raise HTTPException(422, '该题没有公开样例，无法运行样例测试')
     from app.services import coding_judge, coding_test_adapters
@@ -822,7 +827,7 @@ def run_contest_samples(pid: int, payload: Submission, user=Depends(exam_user)):
 def update_remote_submission(sid: int, payload: RemoteSubmissionResult, user=Depends(exam_user)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        row = db.execute('''SELECT submissions.status,submissions.remote_submission_id,submissions.remote_platform,
+        row = db.execute('''SELECT submissions.status,submissions.detail,submissions.remote_submission_id,submissions.remote_platform,
             submissions.remote_problem_id,problems.contest_id
             FROM submissions JOIN problems ON problems.id=submissions.problem_id
             JOIN contests ON contests.id=problems.contest_id
@@ -845,6 +850,7 @@ def update_remote_submission(sid: int, payload: RemoteSubmissionResult, user=Dep
         if payload.status != 'Submission Failed' and not (row['remote_submission_id'] or payload.remote_submission_id):
             raise HTTPException(422, '远端评测状态必须包含提交编号')
         status = row['status'] if row['status'] in terminal or (row['status'] == 'Judging' and payload.status == 'Submitted') else payload.status
+        detail = row['detail']
         if row['status'] not in terminal and not (row['status'] == 'Judging' and payload.status == 'Submitted'):
             if payload.remote_submission_id and db.execute('''SELECT 1 FROM submissions
                 WHERE remote_platform=? AND remote_submission_id=? AND id<>?''',
@@ -852,8 +858,9 @@ def update_remote_submission(sid: int, payload: RemoteSubmissionResult, user=Dep
                 raise HTTPException(409, '此远程提交已关联另一条记录')
             db.execute('UPDATE submissions SET remote_submission_id=?,status=?,detail=? WHERE id=?',
                        (payload.remote_submission_id,status,payload.detail,sid))
+            detail = payload.detail
         return {'id':sid,'remote_submission_id':payload.remote_submission_id,'status':status,
-                'remote_platform':row['remote_platform']}
+                'remote_platform':row['remote_platform'],'detail':detail}
 
 @app.get('/api/submissions')
 def submissions(page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100),

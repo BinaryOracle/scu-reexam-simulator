@@ -86,6 +86,9 @@ def serialize(db, row, uid):
     result = {key: row[key] for key in (*EDIT_FIELDS, 'id', 'version', 'owner_user_id', 'visibility',
               'review_status', 'review_reason', 'stage_title')}
     result['samples'] = json.loads(row['samples'])
+    if not result['samples'] and row['remote_platform'] == 'leetcode':
+        from app.services.leetcode_catalog import examples
+        result['samples'] = examples(row['statement'])
     result['starter_codes'] = json.loads(row['starter_codes'])
     result['source_info'] = json.loads(row['source_info'])
     result['statement_html'] = render_statement(row['statement'])

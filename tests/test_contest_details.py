@@ -95,6 +95,43 @@ def test_public_sample_run_requires_contest_start_and_access(client, monkeypatch
         'language': 'cpp11', 'source': 'int main() {}'}).status_code == 403
 
 
+def test_contest_runs_edited_added_cases_and_rejects_invalid_case_counts(client, monkeypatch):
+    from app.services import coding_judge
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    created, _ = make_contest(client, manager)
+    pid = created['problem_ids'][0]
+    observed = []
+    monkeypatch.setattr(coding_judge, 'evaluate', lambda language, source, samples:
+                        observed.extend(samples) or {'status': 'Accepted', 'cases': []})
+    cases = [{'input': '99\n', 'output': '100\n'}, {'input': '', 'output': '0'}]
+    body = {'language': 'cpp11', 'source': 'int main() {}', 'cases': cases}
+    response = client.post(f'/api/problems/{pid}/run', headers=alice, json=body)
+    assert response.status_code == 200, response.text
+    assert observed == cases
+    assert client.get('/api/submissions', headers=alice).json()['total'] == 0
+    for invalid in ([], cases * 26, [{'input': 'a' * 100001, 'output': ''}]):
+        assert client.post(f'/api/problems/{pid}/run', headers=alice,
+                           json={**body, 'cases': invalid}).status_code == 422
+
+
+def test_remote_verdict_returns_saved_diagnostics_even_after_late_pending_updates(client):
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    created, _ = make_contest(client, manager)
+    pid = created['problem_ids'][0]
+    sid = client.post(f'/api/problems/{pid}/submissions', headers=alice,
+                      json={'language': 'cpp11', 'source': 'int main() {'}).json()['id']
+    body = {'platform': 'luogu', 'remote_problem_id': 'P4708', 'remote_submission_id': '123456789',
+            'status': 'Compile Error', 'detail': 'main.cpp:1: expected closing brace'}
+    endpoint = f'/api/submissions/{sid}/remote-result'
+    response = client.post(endpoint, headers=alice, json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()['detail'] == body['detail']
+    late = client.post(endpoint, headers=alice, json={**body, 'status': 'Submitted', 'detail': ''})
+    assert late.status_code == 200, late.text
+    assert late.json()['status'] == 'Compile Error'
+    assert late.json()['detail'] == body['detail']
+
+
 def test_luogu_current_nested_content_and_all_samples(monkeypatch):
     from app.services import luogu_catalog
     monkeypatch.setattr(luogu_catalog, '_page', lambda *args: {'problem': {

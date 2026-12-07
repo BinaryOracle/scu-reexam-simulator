@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const source = readFileSync(new URL('../app/static/coding.js', import.meta.url), 'utf8');
+const caseEditorSource = readFileSync(new URL('../app/static/test-case-editor.mjs', import.meta.url), 'utf8');
 const contestSource = readFileSync(new URL('../app/static/contest.js', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../app/static/app.js', import.meta.url), 'utf8');
 const indexSource = readFileSync(new URL('../app/static/index.html', import.meta.url), 'utf8');
@@ -17,14 +18,14 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
 });
 
 test('refreshes cached entry modules when the code-draft API changes', () => {
-  assert.match(appSource, /contest\.js\?v=20261205-locked-package-rosters-v1/);
-  assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
-  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
+  assert.match(appSource, /contest\.js\?v=20261207-workspace-cases-v1/);
+  assert.match(appSource, /coding\.js\?v=20261207-workspace-cases-v1/);
+  assert.match(indexSource, /app\.js\?v=20261207-workspace-cases-v1/);
 });
 
 test('refreshes the coding administration pagination assets', () => {
-  assert.match(appSource, /coding-admin\.js\?v=20261206-admin-pagination-v1/);
-  assert.match(indexSource, /coding\.css\?v=20261206-admin-pagination-v1/);
+  assert.match(appSource, /coding-admin\.js\?v=20261206-admin-heading-v2/);
+  assert.match(indexSource, /coding\.css\?v=20261206-admin-heading-v2/);
 });
 
 test('uses a compact, labelled pagination control in coding administration', () => {
@@ -85,16 +86,16 @@ test('separates local runs from remote submissions and lets users edit test case
   assert.match(render, /\/coding\/questions\/\$\{question\.id\}\/run/);
   assert.match(render, /const submit = button\(`提交 \$\{platformLabel\} 评测 →`/);
   assert.match(render, /submit\.disabled = question\.judge_mode !== "luogu"/);
-  assert.match(render, /添加测试用例/);
-  assert.match(render, /coding-test-case-remove/);
+  assert.match(caseEditorSource, /添加测试用例/);
+  assert.match(caseEditorSource, /coding-test-case-remove/);
   assert.doesNotMatch(render, /删除当前测试用例/);
   assert.match(render, /localStorage/);
   assert.match(render, /测试用例/);
   assert.match(render, /运行结果/);
   assert.doesNotMatch(render, /运行公开样例 →/);
-  assert.match(render, /coding-test-case-group/);
-  assert.match(render, /inputGroup\.append/);
-  assert.match(render, /outputGroup\.append/);
+  assert.match(caseEditorSource, /coding-test-case-group/);
+  assert.match(caseEditorSource, /inputGroup\.append/);
+  assert.match(caseEditorSource, /outputGroup\.append/);
 });
 
 test('keeps the shared editor expanded while book reference code remains collapsed', () => {
@@ -118,11 +119,11 @@ test('edits book reference code through the shared Markdown editor', () => {
 });
 
 test('refreshes coding entry modules after reference-code copy changes', () => {
-  assert.match(appSource, /coding\.js\?v=20261204-feedback-v1/);
+  assert.match(appSource, /coding\.js\?v=20261207-workspace-cases-v1/);
   assert.match(source, /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
   assert.match(readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8'),
     /coding-form\.mjs\?v=20261203-reference-code-label-v1/);
-  assert.match(indexSource, /app\.js\?v=20261206-resource-index-v2/);
+  assert.match(indexSource, /app\.js\?v=20261207-workspace-cases-v1/);
 });
 
 test('keeps coding contribution reward settings only in the points and vouchers page', () => {
@@ -169,8 +170,8 @@ test('provides a persistent question discussion area with sorting, replies, like
 
 test('constrains statement images and places case removal beside its tab', () => {
   const render = source.slice(source.indexOf('function renderWorkspace('), source.indexOf('function renderResult('));
-  assert.match(render, /coding-test-case-remove/);
-  assert.match(render, /删除测试用例/);
+  assert.match(caseEditorSource, /coding-test-case-remove/);
+  assert.match(caseEditorSource, /删除测试用例/);
   assert.doesNotMatch(render, /删除当前测试用例/);
   assert.match(styles, /\.coding-workspace \.workspace-statement-content img\s*\{[^}]*max-width:\s*min\(100%,\s*720px\)/s);
   assert.match(styles, /max-height:\s*360px/);
@@ -235,14 +236,14 @@ test('renders an embedded empty question list without a second card frame', () =
   assert.doesNotMatch(source, /editorActions\.append\(editorControl, reset, closeEditor\)/);
   assert.match(source, /editorActions\.append\(editorControl, closeEditor\)/);
   assert.match(source, /headingTools\.append\(language, editorActions\)/);
-  assert.match(source, /testCaseFormat\(/);
+  assert.match(caseEditorSource, /testCaseFormat\(/);
 });
 
 test('keeps contest layout controls and bridge tools inside the code workspace', () => {
   assert.doesNotMatch(contestSource, /headerActions\.prepend\(resetLayout\)/);
   assert.match(contestSource, /headerRight\.append\(resetLayout\)/);
-  assert.match(contestSource, /const editor = renderEditor\(problem, resetLayout\)/);
-  assert.match(contestSource, /function renderEditor\(problem, resetLayout\)/);
+  assert.match(contestSource, /const editor = renderEditor\(problem, panels, cases\)/);
+  assert.match(contestSource, /function renderEditor\(problem, resultPanels, cases\)/);
   assert.match(contestSource, /headingTools\.append\(language\)/);
   assert.doesNotMatch(contestSource, /headingTools\.append\(language, copyCodeButton/);
   assert.doesNotMatch(contestSource, /editorActions\.append\(editorControl, resetLayout, closeEditor\)/);
