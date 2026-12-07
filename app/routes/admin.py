@@ -680,12 +680,18 @@ def reset_password(uid: int, payload: PasswordReset, actor=Depends(administrator
 
 @router.delete('/users/{uid}', status_code=204, dependencies=[Depends(require_permission('users'))])
 def delete_user(uid: int, actor=Depends(administrator)):
-    """Delete private account data while preserving spent voucher status and issue values."""
+    """Delete an account only after its package services and external cleanup are complete."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         account = ordinary_account(db, uid, actor)
         if account['is_superadmin'] or uid == actor['id']:
             raise HTTPException(409, '不能删除超级管理员或当前登录账号')
+        if db.execute('''SELECT 1 FROM service_package_purchases
+            WHERE user_id=? AND removed IS NULL LIMIT 1''', (uid,)).fetchone():
+            raise HTTPException(409, '请先移除该用户的全部套餐服务，再删除账号')
+        if db.execute('''SELECT 1 FROM package_benefit_removals
+            WHERE user_id=? AND status IN ('pending','processing','failed') LIMIT 1''', (uid,)).fetchone():
+            raise HTTPException(409, '该用户仍有未完成的飞书清理任务，请等待清理完成后再删除账号')
         files = delete_account(db, account)
     remove_account_files(files)
 

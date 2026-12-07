@@ -552,11 +552,17 @@ function renderUsers() {
       button("重置密码", () => openPassword(user), "text-button"),
     );
     if (!user.is_superadmin && user.id !== state.user.id) group.append(button("删除用户", async () => {
-      if (!await confirmAction(`将删除「${user.username}」的账号、面试记录、录音、PPT 和提交记录，已兑换卡密不会恢复。此操作无法撤销。`, { title: "删除这个用户？", confirmText: "删除用户", danger: true })) return;
-      await api(`/admin/users/${user.id}`, { method: "DELETE" });
-      notify("用户及其记录已删除。");
-      try { await refreshUsers(); }
-      catch { notify("用户已删除，但列表刷新失败。请点击刷新用户列表；不要重复删除。", "error"); }
+      if ((user.package_purchases || []).length) {
+        notify(`请先在「${user.username}」的套餐服务明细中移除全部套餐，再删除账号。`, "error");
+        return;
+      }
+      if (!await confirmAction(`确认删除「${user.username}」的账号、面试记录、录音、PPT 和提交记录？必须先移除其全部套餐服务；套餐触发的飞书群聊及组织清理完成后才能删除。已兑换卡密不会恢复。此操作无法撤销。`, { title: "删除这个用户？", confirmText: "删除用户", danger: true })) return;
+      try {
+        await api(`/admin/users/${user.id}`, { method: "DELETE" });
+        notify("用户及其记录已删除。");
+        try { await refreshUsers(); }
+        catch { notify("用户已删除，但列表刷新失败。请点击刷新用户列表；不要重复删除。", "error"); }
+      } catch (error) { notify(error.message, "error"); }
     }, "text-button danger"));
     actions.append(group);
     const permissionCell = (key, label, shortLabel) => {

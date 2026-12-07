@@ -101,6 +101,37 @@ def test_delete_user_cleans_private_data_but_never_reactivates_used_voucher(clie
     assert client.get('/api/admin/vouchers?status=unused', headers=root).json()['total'] == 0
 
 
+def test_delete_user_requires_package_removal_and_completed_feishu_cleanup(client):
+    from app.db import connect
+    _, manager, alice = actors(client)
+    uid = client.get('/api/me', headers=alice).json()['id']
+    package = client.post('/api/admin/service-packages', headers=manager, json={
+        'name': '资料服务', 'description': '', 'price_yuan': '10',
+    }).json()
+    purchase_path = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(purchase_path, headers=manager, json={'package_id': package['id']}).json()
+    purchase_id = purchase['items'][0]['id']
+
+    blocked = client.delete(f'/api/admin/users/{uid}', headers=manager)
+    assert blocked.status_code == 409 and '移除该用户的全部套餐服务' in blocked.json()['detail']
+    assert client.get(purchase_path, headers=manager).json()['items']
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone()
+
+    assert client.delete(f'{purchase_path}/{purchase_id}', headers=manager).status_code == 204
+    with connect() as db:
+        db.execute('''INSERT INTO package_benefit_removals
+            (purchase_id,user_id,kind,target,payload,status,updated)
+            VALUES (?,?,'organization','ou_test','{}','pending',1)''', (purchase_id, uid))
+
+    blocked = client.delete(f'/api/admin/users/{uid}', headers=manager)
+    assert blocked.status_code == 409 and '等待清理完成' in blocked.json()['detail']
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone()
+        db.execute("UPDATE package_benefit_removals SET status='granted' WHERE user_id=?", (uid,))
+    assert client.delete(f'/api/admin/users/{uid}', headers=manager).status_code == 204
+
+
 def test_dynamic_packages_can_be_created_generated_exported_and_redeemed(client):
     from app.db import initialize
     root, manager, alice = actors(client)

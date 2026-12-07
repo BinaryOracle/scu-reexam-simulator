@@ -71,6 +71,12 @@ test("purchase details stay available and rebate settlement occupies its own col
   assert.match(styleSource, /\.account-referrer-empty \{[^}]*text-align: left/);
 });
 
+test("account deletion requires package removal and waits for Feishu cleanup", () => {
+  assert.match(adminSource, /if \(\(user\.package_purchases \|\| \[\]\)\.length\) \{[\s\S]*?先在.*?套餐服务明细中移除全部套餐/);
+  assert.match(adminSource, /套餐触发的飞书群聊及组织清理完成后才能删除/);
+  assert.match(adminSource, /catch \(error\) \{ notify\(error\.message, "error"\); \}/);
+});
+
 test("admin rebate status control uses the same compact sizing as the referral page", () => {
   assert.match(styleSource, /\.referral-rebate-state, \.account-rebate-state \{ display: inline-flex; justify-content: center; min-width: 72px; padding: 6px 9px; border: 1px solid transparent; border-radius: 5px; font-size: 10px; white-space: nowrap; \}/);
   assert.match(styleSource, /\.account-rebate-cell \.account-rebate-state \{ margin: 0; \}/);
