@@ -746,6 +746,7 @@ function renderWorkspace() {
     const tab = button(
       "",
       () => {
+        if (selectedProblem !== problem.id) contestSubmissionPage = 1;
         selectedProblem = problem.id;
         writeAppRoute(`contest/${selectedContest.id}/workspace/${problem.id}`);
         renderWorkspace();
@@ -1345,6 +1346,7 @@ let submissionDetailRequest = 0;
 async function loadContestSubmissions() {
   const request = ++contestSubmissionsRequest;
   const cid = selectedContest?.id;
+  const pid = selectedProblem;
   const target = $("contestSubmissions");
   if (target) {
     const state = submissionPanelMessage("loading");
@@ -1352,8 +1354,8 @@ async function loadContestSubmissions() {
     target.replaceChildren(emptyState(state.title, state.description, "◌"));
   }
   try {
-    const result = normalizeSubmissionPage(await api(contestPath(`/submissions?page=${contestSubmissionPage}&page_size=10&contest_id=${cid}`)));
-    if (selectedContest?.id !== cid || request !== contestSubmissionsRequest) return;
+    const result = normalizeSubmissionPage(await api(contestPath(`/submissions?page=${contestSubmissionPage}&page_size=10&contest_id=${cid}&problem_id=${pid}`)));
+    if (selectedContest?.id !== cid || selectedProblem !== pid || request !== contestSubmissionsRequest) return;
     if (!target) return;
     target.removeAttribute("aria-busy");
     const recordContent = result.items.length ? submissionTable(result.items) : (() => {
@@ -1370,7 +1372,7 @@ async function loadContestSubmissions() {
     );
     try {
       const stats = await api(`/contests/${cid}`);
-      if (selectedContest?.id !== cid || request !== contestSubmissionsRequest) return;
+      if (selectedContest?.id !== cid || selectedProblem !== pid || request !== contestSubmissionsRequest) return;
       contestOverview = refreshContestProblemStats(contestOverview, stats);
       currentProblems = currentProblems.map(problem => {
         const updated = stats.problems.find(item => item.id === problem.id);
@@ -1379,11 +1381,11 @@ async function loadContestSubmissions() {
         return updated ? { ...problem, ...updated } : problem;
       });
     } catch (error) {
-      if (request === contestSubmissionsRequest && selectedContest?.id === cid)
+      if (request === contestSubmissionsRequest && selectedContest?.id === cid && selectedProblem === pid)
         notify(`提交记录已加载，但题目统计暂未更新：${error.message}`, "info");
     }
   } catch (error) {
-    if (request === contestSubmissionsRequest && selectedContest?.id === cid && target) {
+    if (request === contestSubmissionsRequest && selectedContest?.id === cid && selectedProblem === pid && target) {
       target.removeAttribute("aria-busy");
       const state = submissionPanelMessage("error");
       const message = emptyState(state.title, state.description, "◇");

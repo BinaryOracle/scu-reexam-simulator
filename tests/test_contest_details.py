@@ -30,6 +30,32 @@ def test_edit_contest_retains_existing_problem_and_submission_ids(client):
     assert client.get('/api/submissions', headers=alice).json()['items'][0]['id'] == sid
 
 
+def test_contest_submission_history_can_be_scoped_to_selected_problem(client):
+    manager, alice = login(client, 'manager'), login(client, 'alice')
+    now = time.time()
+    response = client.post('/api/admin/contests', headers=manager, json={
+        'participant_ids': [3], 'title': '两题比赛', 'starts': now - 60, 'ends': now + 3600,
+        'problems': [
+            {'title': 'A题', 'statement': '题面 A', 'remote_problem_id': 'P4708'},
+            {'title': 'B题', 'statement': '题面 B', 'remote_problem_id': 'P1000'},
+        ],
+    })
+    assert response.status_code == 200, response.text
+    cid, (first, second) = response.json()['id'], response.json()['problem_ids']
+    first_submission = client.post(f'/api/problems/{first}/submissions', headers=alice,
+                                   json={'source': 'A solution'}).json()
+    second_submission = client.post(f'/api/problems/{second}/submissions', headers=alice,
+                                    json={'source': 'B solution'}).json()
+
+    all_records = client.get(f'/api/submissions?contest_id={cid}', headers=alice).json()
+    selected_records = client.get(f'/api/submissions?contest_id={cid}&problem_id={first}', headers=alice).json()
+    assert all_records['total'] == 2
+    assert selected_records['total'] == 1
+    assert selected_records['items'][0]['id'] == first_submission['id']
+    assert selected_records['items'][0]['problem_title'] == 'A题'
+    assert selected_records['items'][0]['id'] != second_submission['id']
+
+
 def test_edit_contest_rejects_empty_invalid_times_and_submitted_problem_removal(client):
     manager, alice = login(client, 'manager'), login(client, 'alice')
     created, payload = make_contest(client, manager)

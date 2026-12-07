@@ -96,3 +96,11 @@ test("preserves valid pagination metadata and rejects an unknown submission resp
   assert.deepEqual(result.stats, { accepted: 1, judging: 0 });
   assert.throws(() => normalizeSubmissionPage({ data: [] }), /提交记录服务返回了无法识别的数据/);
 });
+
+test("loads only the selected problem's contest submissions and ignores stale problem responses", async () => {
+  const source = await readFile(new URL('../app/static/contest.js', import.meta.url), 'utf8');
+  const load = source.slice(source.indexOf('async function loadContestSubmissions()'), source.indexOf('function submissionTable('));
+  assert.match(load, /const pid = selectedProblem;/);
+  assert.match(load, /contest_id=\$\{cid\}&problem_id=\$\{pid\}/);
+  assert.match(load, /selectedProblem !== pid \|\| request !== contestSubmissionsRequest/);
+});
