@@ -273,6 +273,17 @@ def build():
                           'statement': metadata['statement'], 'samples': metadata['samples'],
                           'reference_code': reference, 'reference_language': 'c' if reference else 'cpp11',
                           'source_url': f'https://www.luogu.com.cn/problem/{pid}', 'remote_problem_id': pid, 'judge_mode': 'luogu', 'source_info': info})
+    # Restoring the originals also restores their function inputs and submission platform.
+    sys.path.insert(0, str(ROOT))
+    from app.services.coding_sources import source_target, restore_source
+    official = read('official-cache.json')
+    for index, question in enumerate(questions):
+        target = source_target(question)
+        if target:
+            key = ':'.join(target)
+            if key not in official or official[key].get('error'):
+                raise ValueError('缺少官方题面缓存，请先更新来源审计缓存：' + key)
+            questions[index] = restore_source(question, official[key])
     rank = {key: index for index, (key, _, _) in enumerate(STAGES)}
     questions.sort(key=lambda q: (rank[q['stage_id']], q['difficulty'], -q['stars'], q['topic'], q['source_key']))
     counters = Counter()
@@ -284,7 +295,7 @@ def build():
                                       for key in section_questions[section['index']]))
     catalog = {'version': 1, 'stages': stages, 'questions': questions, 'collections': [{
         'id': 'high-frequency-templates', 'title': '高频模版题单',
-        'description': '集中练习经典模版与常见考点；与原题单共用题目和学习进度。',
+        'description': '集中练习经典模版与常见考点。',
         'question_keys': template_keys,
     }]}
     write('catalog.json', catalog)
@@ -313,6 +324,12 @@ def build():
         else:
             keys = []
             disposition = 'supporting_resource'
+        if disposition == 'local_adapter':
+            from app.services.coding_sources import linked_problem
+            target = linked_problem(link['url'])
+            matching = [q for q in questions if q['source_key'] in keys and source_target(q) == target]
+            if target:
+                disposition = 'remote_problem' if matching else 'related_reference'
         inventory.append({**link, 'disposition': disposition, 'question_keys': keys})
     chapter_inventory = [{**{k: v for k, v in section.items() if k not in ('text', 'code', 'y')},
                           'kind': 'section_heading' if section['index'] in GROUP_SECTIONS else 'problem_or_template',

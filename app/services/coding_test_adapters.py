@@ -21,6 +21,11 @@ def metadata(value):
             raise ValueError('力扣函数签名无效，请重新导入题目') from error
     if isinstance(value, dict) and (value.get('systemdesign') or value.get('classname')):
         raise UnsupportedCase('设计类题目暂不支持本地函数测试，请使用平台提交评测')
+    if isinstance(value, dict) and isinstance(value.get('output'), dict) and value['output'].get('size') == 'ret':
+        raise UnsupportedCase('此题需要同时校验返回长度和修改后的数组，请使用平台提交评测')
+    if isinstance(value, dict) and value.get('manual') and any(
+            param.get('name') == 'pos' for param in value.get('params', []) if isinstance(param, dict)):
+        raise UnsupportedCase('环形链表需要平台的节点身份和成环判题，请使用平台提交评测')
     if not isinstance(value, dict):
         raise ValueError('缺少力扣函数签名，请重新导入题目后运行')
     params = value.get('params')

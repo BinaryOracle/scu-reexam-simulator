@@ -90,3 +90,9 @@ def test_empty_leetcode_statements_report_the_selected_platform(monkeypatch):
     })
     with pytest.raises(leetcode_catalog.LeetCodeCatalogError, match='LeetCode 中国区没有返回完整题面'):
         coding_platforms.problem('leetcode', 'two-sum')
+
+
+def test_design_class_examples_without_colons_are_not_dropped():
+    from app.services.leetcode_catalog import examples
+    assert examples('```text\n输入\n["LRUCache", "get"]\n[[2], [1]]\n输出\n[null, -1]\n\n解释\n说明\n```') == [
+        {'input':'["LRUCache", "get"]\n[[2], [1]]','output':'[null, -1]'}]

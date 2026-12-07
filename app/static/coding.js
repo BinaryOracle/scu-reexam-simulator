@@ -310,7 +310,7 @@ function renderWorkspace(question, request, userId) {
   content.id = `statement-content-${question.id}`; content.setAttribute("role", "tabpanel"); content.setAttribute("aria-labelledby", statementTab.id);
   content.append(el("p", [question.topic, `难度 ${question.difficulty}/5`, "★".repeat(question.stars)].filter(Boolean).join(" · "), "coding-statement-meta"));
   if (question.statement_html) appendProblemStatement(content, question.statement_html); else content.append(el("pre", question.statement, "coding-statement-text"));
-  if (/^https?:\/\//i.test(question.source_url || "")) { const link = el("a", "查看原题与来源 ↗", "text-button"); link.href = question.source_url; link.target = "_blank"; link.rel = "noopener noreferrer"; content.append(link); }
+  if (/^https?:\/\//i.test(question.source_url || "")) { const link = el("a", question.judge_mode === "samples" ? "查看参考资料 ↗" : "查看原题与来源 ↗", "text-button"); link.href = question.source_url; link.target = "_blank"; link.rel = "noopener noreferrer"; content.append(link); }
   const sourceInfo = question.source_info;
   if (typeof sourceInfo === "string") content.append(el("p", sourceInfo, "coding-source-info"));
   else if (sourceInfo) {
@@ -361,10 +361,12 @@ function renderWorkspace(question, request, userId) {
   const area = el("div", "", "code-area"); const numbers = el("pre", "", "line-numbers"); numbers.setAttribute("aria-hidden", "true");
   const input = el("textarea", "", "code-editor mono"); input.spellcheck = false; input.autocapitalize = "off"; input.wrap = "off"; input.maxLength = 30000; input.setAttribute("aria-label", "练习代码"); input.placeholder = "// 按自己的节奏完成这道题";
   const saved = el("span", "草稿自动保存在此浏览器", "muted"); let previous = language.value;
-  const draftKey = codingDraftKey(userId, question.id, previous);
+  const formatRevision = question.source_info?.input_format_revision;
+  const workspaceDraftKey = lang => codingDraftKey(userId, question.id, lang) + (formatRevision ? `:${formatRevision}` : "");
+  const draftKey = workspaceDraftKey(previous);
   input.value = hasCodeDraft(drafts, draftKey, () => window.localStorage) ? drafts.read(draftKey) : question.starter_codes?.[previous] || "";
   function update() { numbers.textContent = input.value.split("\n").map((_, index) => index + 1).join("\n"); }
-  function save(lang) { saved.textContent = drafts.write(codingDraftKey(userId, question.id, lang), input.value) ? "草稿已保存至此浏览器" : "草稿暂存在当前页面，请自行保存代码"; }
+  function save(lang) { saved.textContent = drafts.write(workspaceDraftKey(lang), input.value) ? "草稿已保存至此浏览器" : "草稿暂存在当前页面，请自行保存代码"; }
   input.addEventListener("input", () => { save(language.value); update(); });
   input.addEventListener("scroll", () => { numbers.scrollTop = input.scrollTop; });
   input.addEventListener("keydown", event => {
@@ -373,7 +375,7 @@ function renderWorkspace(question, request, userId) {
   });
   language.addEventListener("change", () => {
     save(previous); previous = language.value;
-    const nextKey = codingDraftKey(userId, question.id, previous);
+    const nextKey = workspaceDraftKey(previous);
     input.value = hasCodeDraft(drafts, nextKey, () => window.localStorage) ? drafts.read(nextKey) : question.starter_codes?.[previous] || "";
     update();
   }); update(); area.append(numbers, input);
@@ -465,7 +467,7 @@ function renderWorkspace(question, request, userId) {
   footer.append(run);
   footer.append(submit); editor.append(editorHead, area, footer);
   const panels = el("section", "", "editor-bottom-panel"); const tabs = el("div", "", "workspace-panel-heading auxiliary-panel-heading"); const tabsInner = el("div", "", "editor-bottom-tabs"); const panelControl = paneControl();
-  const cases = createTestCaseEditor({ samples: question.samples, key: `scu:${userId}:coding-cases:${question.id}`,
+  const cases = createTestCaseEditor({ samples: question.samples, key: `scu:${userId}:coding-cases:${question.id}${formatRevision ? `:${formatRevision}` : ""}`,
     platform: question.judge_mode === "luogu" ? question.remote_platform : "samples", metadata: question.source_info?.leetcode_metadata });
   const casePanel = cases.element;
   const results = el("div", "", "editor-bottom-content coding-test-results"); results.hidden = true; results.append(runResult);

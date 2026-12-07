@@ -127,7 +127,8 @@ def examples(markdown):
                                  for child in token.children or []
                                  if child.type in ('text', 'code_inline', 'softbreak', 'hardbreak')))
     text = '\n'.join(lines)
-    pattern = (r'(?:^|\n)\s*(?:输入|Input)\s*[:：]\s*(.*?)\s*(?:输出|Output)\s*[:：]\s*'
+    label_end = r'(?:[ \t]*[:：][ \t]*|[ \t]*\n)'
+    pattern = (r'(?:^|\n)\s*(?:输入|Input)' + label_end + r'\s*(.*?)\s*(?:输出|Output)' + label_end + r'\s*'
                r'(.*?)(?=\n\s*(?:解释|说明|Explanation|示例|Example|提示|约束|Constraints|输入|Input)\b|'
                r'\n\s*(?:解释|说明|示例|提示|约束)[：:\s\d]|\Z)')
     return [{'input': match[1].strip(), 'output': match[2].strip()}
@@ -201,10 +202,12 @@ def problem(slug):
         and isinstance(snippet.get('code'), str) and len(snippet['code']) <= 100000
     }
     difficulty = {'Easy': 1, 'Medium': 3, 'Hard': 5}.get(item.get('difficulty'), 1)
+    from app.services.leetcode_examples import normalize_examples
+    samples = normalize_examples(examples(statement), item.get('metaData') or '') if item.get('metaData') else examples(statement)
     return {
         'title': item.get('translatedTitle') or item['title'],
         'statement': statement,
-        'samples': examples(statement),
+        'samples': samples,
         'difficulty': difficulty,
         'remote_problem_id': normalized,
         'remote_platform': 'leetcode',

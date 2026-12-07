@@ -34,7 +34,7 @@ import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncem
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261207-workspace-cases-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261207-original-sources-v2";
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-heading-v2";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 

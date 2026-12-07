@@ -171,6 +171,17 @@ def validate_item(db, data, *, admin=False):
             raise HTTPException(422, '来源地址须为 HTTP/HTTPS 网页链接')
     if item['remote_platform'] not in ('luogu', 'leetcode'):
         raise HTTPException(422, '远程评测平台无效')
+    from app.services.coding_sources import linked_problem, restore_source
+    original = linked_problem(item['source_url'])
+    if original and item['judge_mode'] == 'samples':
+        try:
+            imported = coding_platforms.problem(*original)
+        except coding_platforms.CATALOG_ERRORS as error:
+            raise HTTPException(422, '无法同步原题，题目尚未保存：' + str(error)) from error
+        item = restore_source(item, imported)
+    elif original and original != (item['remote_platform'], item['remote_problem_id'].strip().upper()
+                                  if item['remote_platform'] == 'luogu' else item['remote_problem_id'].strip()):
+        raise HTTPException(422, '原题链接与评测平台或题号不一致，请重新导入原题')
     if item['judge_mode'] == 'luogu' and item['remote_platform'] == 'luogu':
         item['remote_problem_id'] = item['remote_problem_id'].strip().upper()
         if not re.fullmatch(r'[A-Z][A-Z0-9_-]{0,31}', item['remote_problem_id']):

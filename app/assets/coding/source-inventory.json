@@ -7,15 +7,15 @@
   "link_annotations": 606,
   "link_dispositions": {
     "supporting_resource": 44,
-    "local_adapter": 38,
-    "remote_problem": 522,
-    "related_reference": 2
+    "remote_problem": 554,
+    "related_reference": 4,
+    "local_adapter": 4
   },
   "unique_luogu_ids": 347,
   "seed_questions": 430,
   "judge_modes": {
-    "luogu": 347,
-    "samples": 83
+    "luogu": 379,
+    "samples": 51
   },
   "stages": {
     "foundation": 102,
@@ -98,7 +98,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-102-59"
       ]
@@ -117,7 +117,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-103-60"
       ]
@@ -174,7 +174,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "related_reference",
       "question_keys": [
         "template-12-7"
       ]
@@ -10000,7 +10000,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-16-75"
       ]
@@ -10057,7 +10057,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-21-11"
       ]
@@ -10093,7 +10093,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-22-12"
       ]
@@ -10112,7 +10112,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-26-14",
         "template-26-80"
@@ -10206,7 +10206,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-34-16"
       ]
@@ -10280,7 +10280,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-38-77"
       ]
@@ -10318,7 +10318,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-39-17"
       ]
@@ -10356,7 +10356,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-42-18"
       ]
@@ -10375,7 +10375,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-43-19"
       ]
@@ -10394,7 +10394,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-44-20"
       ]
@@ -10447,7 +10447,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-45-21"
       ]
@@ -10466,7 +10466,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-46-22"
       ]
@@ -10521,7 +10521,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-49-24"
       ]
@@ -10540,7 +10540,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-50-25"
       ]
@@ -10559,7 +10559,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-53-28"
       ]
@@ -10836,7 +10836,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-powx-n"
       ]
@@ -10908,7 +10908,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-84-47",
         "template-84-78",
@@ -10929,7 +10929,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-84-47",
         "template-84-78",
@@ -10950,7 +10950,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-90-51",
         "template-90-81"
@@ -10990,7 +10990,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-90-51",
         "template-90-81"
@@ -11065,7 +11065,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-102-59"
       ]
@@ -11084,7 +11084,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-103-60"
       ]
@@ -11103,7 +11103,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-96-54"
       ]
@@ -11179,7 +11179,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-117-63"
       ]
@@ -11236,7 +11236,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-120-64"
       ]
@@ -11293,7 +11293,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-123-66"
       ]
@@ -11386,7 +11386,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-129-69"
       ]
@@ -11405,7 +11405,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-130-70"
       ]
@@ -11424,7 +11424,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-131-71"
       ]
@@ -11443,7 +11443,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "remote_problem",
       "question_keys": [
         "template-133-72"
       ]
@@ -11462,7 +11462,7 @@
       ],
       "pdf_stage": "历史题与扩展",
       "section": "历年题",
-      "disposition": "local_adapter",
+      "disposition": "related_reference",
       "question_keys": [
         "template-133-72"
       ]
