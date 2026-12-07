@@ -13,7 +13,7 @@ import {
   confirmAction,
 } from "./ui.js?v=20261114-ui-v17";
 
-import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261207-package-cleanup-clear-v1';
+import { purchaseSummaryButton, openPurchaseDetails, rebateText } from './service-packages.js?v=20261207-feishu-chat-refresh-v1';
 import { refreshFeishuOAuth, setupFeishuOAuth } from './feishu-oauth.js?v=20261206-feishu-user-token-v1';
 
 let accounts = [];

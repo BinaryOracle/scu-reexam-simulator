@@ -311,6 +311,8 @@
 .package-benefit-field input,
 .package-benefit-field select { width: 100%; min-width: 0; min-height: 42px; margin: 0; }
 .package-course-label { color: #706157; font-size: 12px; font-weight: 600; }
+.package-feishu-chat-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.package-feishu-chat-heading .text-button { min-height: 32px; padding: 5px 9px; border-radius: 7px; font-size: 11px; }
 .package-course-list {
   display: grid;
   gap: 8px;

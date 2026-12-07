@@ -334,10 +334,13 @@ function openPackageEditor(item = null) {
   const courseHelp = el('p', '积分课程按配置的开放起止日期授权；私域课程会加入用户课程库。选择当前管理员可管理的已发布课程。', 'package-help');
   const feishuChatLabel = el('div', '', 'package-benefit-field package-course-field');
   const feishuChatHeading = el('span', '购买后加入飞书群聊（可多选）', 'package-course-label');
+  const feishuChatHeader = el('div', '', 'package-feishu-chat-heading');
+  const feishuChatRefresh = button('刷新群聊', () => { void loadFeishuChatOptions(); }, 'text-button');
   const feishuChatList = el('div', '', 'package-course-list');
   feishuChatList.append(el('p', '正在加载飞书群聊…', 'package-course-empty'));
   feishuChatList.setAttribute('role', 'group'); feishuChatList.setAttribute('aria-label', '套餐自动加入的飞书群聊');
-  feishuChatLabel.append(feishuChatHeading, feishuChatList);
+  feishuChatHeader.append(feishuChatHeading, feishuChatRefresh);
+  feishuChatLabel.append(feishuChatHeader, feishuChatList);
   const feishuHelp = el('p', '登记套餐后，系统先按用户填写的飞书手机号发送组织邀请；用户加入组织后，系统自动将其加入所选群聊。支持含国际区号的手机号。请确保机器人已加入目标群并拥有添加群成员权限。', 'package-help');
   const legacyFeishuHelp = originalBenefits.feishu_resources?.length
     ? el('p', '此套餐原先配置的飞书文档或目录不会再用于新登记的购买；已登记购买记录不受影响。', 'package-help package-benefit-error')
@@ -391,6 +394,41 @@ function openPackageEditor(item = null) {
   form.append(fields, benefitPanel, toolbar, markdown, uploadStatus, preview, help, footer);
   let courseOptionsLoaded = false;
   let feishuChatOptionsLoaded = false;
+  async function loadFeishuChatOptions() {
+    const hasExistingOptions = feishuChatList.querySelector('input[type="checkbox"]') !== null;
+    const selected = new Set(hasExistingOptions
+      ? [...feishuChatList.querySelectorAll('input[type="checkbox"]:checked')].map(option => option.value)
+      : originalBenefits.feishu_chat_ids || []);
+    if (!hasExistingOptions) feishuChatOptionsLoaded = false;
+    feishuChatRefresh.disabled = true;
+    feishuChatRefresh.textContent = '正在刷新…';
+    if (!hasExistingOptions) feishuChatList.replaceChildren(el('p', '正在加载飞书群聊…', 'package-course-empty'));
+    try {
+      const chats = await api('/admin/feishu/chats', { cache: 'no-store' });
+      if (!dialog.open || token !== state.token) return;
+      feishuChatList.replaceChildren();
+      if (!chats.length) feishuChatList.append(el('p', '机器人当前没有可选群聊，请先将机器人加入目标群。', 'package-course-empty'));
+      for (const chat of chats) {
+        const option = el('label', '', `package-course-option${selected.has(chat.chat_id) ? ' is-selected' : ''}`);
+        const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.value = chat.chat_id; checkbox.checked = selected.has(chat.chat_id);
+        checkbox.addEventListener('change', () => option.classList.toggle('is-selected', checkbox.checked));
+        const copy = el('span', '', 'package-course-copy');
+        copy.append(el('strong', chat.name || '未命名群聊', 'package-course-title'),
+          el('small', chat.chat_id, 'package-course-meta'));
+        option.append(checkbox, copy); feishuChatList.append(option);
+      }
+      feishuChatOptionsLoaded = true;
+    } catch (error) {
+      if (!dialog.open || token !== state.token) return;
+      if (!hasExistingOptions) feishuChatList.replaceChildren();
+      feishuChatList.append(el('p', `群聊列表加载失败：${error.message}`, 'package-course-empty package-benefit-error'));
+    } finally {
+      if (dialog.open && token === state.token) {
+        feishuChatRefresh.disabled = false;
+        feishuChatRefresh.textContent = '刷新群聊';
+      }
+    }
+  }
   void api('/admin/course-options').then(data => {
     if (!dialog.open || token !== state.token) return;
     const selected = new Set(originalBenefits.course_ids || []);
@@ -411,25 +449,7 @@ function openPackageEditor(item = null) {
     }
     courseOptionsLoaded = true;
   }).catch(() => { courseList.replaceChildren(el('p', '课程列表暂时无法加载，请关闭后重新打开套餐编辑。', 'package-course-empty package-benefit-error')); });
-  void api('/admin/feishu/chats').then(chats => {
-    if (!dialog.open || token !== state.token) return;
-    const selected = new Set(originalBenefits.feishu_chat_ids || []);
-    feishuChatList.replaceChildren();
-    if (!chats.length) feishuChatList.append(el('p', '机器人当前没有可选群聊，请先将机器人加入目标群。', 'package-course-empty'));
-    for (const chat of chats) {
-      const option = el('label', '', `package-course-option${selected.has(chat.chat_id) ? ' is-selected' : ''}`);
-      const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.value = chat.chat_id; checkbox.checked = selected.has(chat.chat_id);
-      checkbox.addEventListener('change', () => option.classList.toggle('is-selected', checkbox.checked));
-      const copy = el('span', '', 'package-course-copy');
-      copy.append(el('strong', chat.name || '未命名群聊', 'package-course-title'),
-        el('small', chat.chat_id, 'package-course-meta'));
-      option.append(checkbox, copy); feishuChatList.append(option);
-    }
-    feishuChatOptionsLoaded = true;
-  }).catch(error => {
-    if (!dialog.open || token !== state.token) return;
-    feishuChatList.replaceChildren(el('p', `群聊列表加载失败：${error.message}`, 'package-course-empty package-benefit-error'));
-  });
+  void loadFeishuChatOptions();
   form.addEventListener('submit', event => {
     event.preventDefault(); if (!form.reportValidity()) return;
     void run(async () => {
