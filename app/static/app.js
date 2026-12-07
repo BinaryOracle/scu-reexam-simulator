@@ -22,7 +22,7 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261207-workspace-cases-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-user-delete-packages-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-feishu-delete-confirm-v1";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261207-package-cleanup-clear-v3";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 

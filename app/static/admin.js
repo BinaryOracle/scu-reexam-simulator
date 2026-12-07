@@ -29,6 +29,7 @@ let bankFilterKey = "";
 let questionEditorBaseline = null;
 const visiblePasswords = new Set();
 let usersRevision = 0;
+const failedFeishuCleanupUsers = new Set();
 export function clearVisiblePasswords() {
   for (const hide of visiblePasswords) hide();
 }
@@ -552,17 +553,35 @@ function renderUsers() {
       button("重置密码", () => openPassword(user), "text-button"),
     );
     if (!user.is_superadmin && user.id !== state.user.id) group.append(button("删除用户", async () => {
-      if ((user.package_purchases || []).length) {
+      const confirmLocalDeletionAfterFailure = failedFeishuCleanupUsers.has(user.id);
+      if (!confirmLocalDeletionAfterFailure && (user.package_purchases || []).length) {
         notify(`请先在「${user.username}」的套餐服务明细中移除全部套餐，再删除账号。`, "error");
         return;
       }
-      if (!await confirmAction(`确认删除「${user.username}」的账号、面试记录、录音、PPT 和提交记录？必须先移除其全部套餐服务；套餐触发的飞书群聊及组织清理完成后才能删除。已兑换卡密不会恢复。此操作无法撤销。`, { title: "删除这个用户？", confirmText: "删除用户", danger: true })) return;
+      const confirmation = confirmLocalDeletionAfterFailure
+        ? `飞书群聊或组织清理仍有失败记录。确认后会删除「${user.username}」的本地账号、面试记录、录音、PPT、提交记录及失败清理任务；飞书侧残留成员不会自动移除，可能需要管理员手动处理。此操作无法撤销。`
+        : `确认删除「${user.username}」的账号、面试记录、录音、PPT 和提交记录？必须先移除其全部套餐服务。若飞书清理失败，系统会再次询问是否删除本地账号；已兑换卡密不会恢复。此操作无法撤销。`;
+      if (!await confirmAction(confirmation, {
+        title: confirmLocalDeletionAfterFailure ? "飞书清理失败，仍要删除账号？" : "删除这个用户？",
+        confirmText: "删除用户",
+        danger: true,
+      })) return;
       try {
-        await api(`/admin/users/${user.id}`, { method: "DELETE" });
+        const override = confirmLocalDeletionAfterFailure ? "?confirm_failed_feishu_cleanup=true" : "";
+        await api(`/admin/users/${user.id}${override}`, { method: "DELETE" });
+        failedFeishuCleanupUsers.delete(user.id);
         notify("用户及其记录已删除。");
         try { await refreshUsers(); }
         catch { notify("用户已删除，但列表刷新失败。请点击刷新用户列表；不要重复删除。", "error"); }
-      } catch (error) { notify(error.message, "error"); }
+      } catch (error) {
+        if (error.status === 409 && error.message.startsWith("飞书清理任务失败：")) {
+          failedFeishuCleanupUsers.add(user.id);
+          notify(`「${user.username}」的飞书清理仍失败。再次点击「删除用户」，可确认仅删除本地账号；飞书侧残留成员可能需要手动移除。`, "error");
+        } else {
+          failedFeishuCleanupUsers.delete(user.id);
+          notify(error.message, "error");
+        }
+      }
     }, "text-button danger"));
     actions.append(group);
     const permissionCell = (key, label, shortLabel) => {

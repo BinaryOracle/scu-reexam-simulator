@@ -679,8 +679,8 @@ def reset_password(uid: int, payload: PasswordReset, actor=Depends(administrator
 
 
 @router.delete('/users/{uid}', status_code=204, dependencies=[Depends(require_permission('users'))])
-def delete_user(uid: int, actor=Depends(administrator)):
-    """Delete an account only after its package services and external cleanup are complete."""
+def delete_user(uid: int, confirm_failed_feishu_cleanup: bool = Query(default=False), actor=Depends(administrator)):
+    """Delete an account after packages are removed and failed Feishu cleanup is confirmed."""
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         account = ordinary_account(db, uid, actor)
@@ -690,8 +690,12 @@ def delete_user(uid: int, actor=Depends(administrator)):
             WHERE user_id=? AND removed IS NULL LIMIT 1''', (uid,)).fetchone():
             raise HTTPException(409, '请先移除该用户的全部套餐服务，再删除账号')
         if db.execute('''SELECT 1 FROM package_benefit_removals
-            WHERE user_id=? AND status IN ('pending','processing','failed') LIMIT 1''', (uid,)).fetchone():
-            raise HTTPException(409, '该用户仍有未完成的飞书清理任务，请等待清理完成后再删除账号')
+            WHERE user_id=? AND status IN ('pending','processing') LIMIT 1''', (uid,)).fetchone():
+            raise HTTPException(409, '该用户仍有飞书清理任务正在等待或处理中，请等待任务完成后再删除账号')
+        if db.execute('''SELECT 1 FROM package_benefit_removals
+            WHERE user_id=? AND status='failed' LIMIT 1''', (uid,)).fetchone() and not confirm_failed_feishu_cleanup:
+            raise HTTPException(409,
+                '飞书清理任务失败：该用户有群聊或组织移除失败记录。继续删除会清除本地账号及清理任务，飞书侧残留成员可能需要管理员手动移除。')
         files = delete_account(db, account)
     remove_account_files(files)
 

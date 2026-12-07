@@ -156,11 +156,42 @@ def test_delete_user_requires_package_removal_and_completed_feishu_cleanup(clien
             VALUES (?,?,'organization','ou_test','{}','pending',1)''', (purchase_id, uid))
 
     blocked = client.delete(f'/api/admin/users/{uid}', headers=manager)
-    assert blocked.status_code == 409 and '等待清理完成' in blocked.json()['detail']
+    assert blocked.status_code == 409 and '请等待任务完成' in blocked.json()['detail']
+    confirmed_early = client.delete(f'/api/admin/users/{uid}?confirm_failed_feishu_cleanup=true', headers=manager)
+    assert confirmed_early.status_code == 409 and '请等待任务完成' in confirmed_early.json()['detail']
     with connect() as db:
         assert db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone()
         db.execute("UPDATE package_benefit_removals SET status='granted' WHERE user_id=?", (uid,))
     assert client.delete(f'/api/admin/users/{uid}', headers=manager).status_code == 204
+
+
+def test_failed_feishu_cleanup_requires_explicit_confirmation_before_user_deletion(client):
+    from app.db import connect
+    _, manager, alice = actors(client)
+    uid = client.get('/api/me', headers=alice).json()['id']
+    package = client.post('/api/admin/service-packages', headers=manager, json={
+        'name': '飞书清理失败服务', 'description': '', 'price_yuan': '10',
+    }).json()
+    purchase_path = f'/api/admin/users/{uid}/package-purchases'
+    purchase = client.post(purchase_path, headers=manager, json={'package_id': package['id']}).json()
+    purchase_id = purchase['items'][0]['id']
+    assert client.delete(f'{purchase_path}/{purchase_id}', headers=manager).status_code == 204
+    with connect() as db:
+        db.execute('''INSERT INTO package_benefit_removals
+            (purchase_id,user_id,kind,target,payload,status,error,updated)
+            VALUES (?,?,'organization','ou_failed','{}','failed','mock failure',1)''', (purchase_id, uid))
+
+    blocked = client.delete(f'/api/admin/users/{uid}', headers=manager)
+    assert blocked.status_code == 409
+    assert blocked.json()['detail'].startswith('飞书清理任务失败：')
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone()
+
+    removed = client.delete(f'/api/admin/users/{uid}?confirm_failed_feishu_cleanup=true', headers=manager)
+    assert removed.status_code == 204
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone() is None
+        assert db.execute('SELECT 1 FROM package_benefit_removals WHERE user_id=?', (uid,)).fetchone() is None
 
 
 def test_dynamic_packages_can_be_created_generated_exported_and_redeemed(client):

@@ -71,10 +71,14 @@ test("purchase details stay available and rebate settlement occupies its own col
   assert.match(styleSource, /\.account-referrer-empty \{[^}]*text-align: left/);
 });
 
-test("account deletion requires package removal and waits for Feishu cleanup", () => {
-  assert.match(adminSource, /if \(\(user\.package_purchases \|\| \[\]\)\.length\) \{[\s\S]*?先在.*?套餐服务明细中移除全部套餐/);
-  assert.match(adminSource, /套餐触发的飞书群聊及组织清理完成后才能删除/);
-  assert.match(adminSource, /catch \(error\) \{ notify\(error\.message, "error"\); \}/);
+test("account deletion requires package removal and confirms local deletion after Feishu cleanup failure", () => {
+  assert.match(adminSource, /if \(!confirmLocalDeletionAfterFailure && \(user\.package_purchases \|\| \[\]\)\.length\) \{[\s\S]*?先在.*?套餐服务明细中移除全部套餐/);
+  assert.match(adminSource, /failedFeishuCleanupUsers\.has\(user\.id\)/);
+  assert.match(adminSource, /error\.message\.startsWith\("飞书清理任务失败："\)/);
+  assert.match(adminSource, /再次点击「删除用户」/);
+  assert.match(adminSource, /飞书群聊或组织清理仍有失败记录[\s\S]*飞书侧残留成员不会自动移除/);
+  assert.match(adminSource, /confirm_failed_feishu_cleanup=true/);
+  assert.match(adminSource, /catch \(error\) \{[\s\S]*?notify\(error\.message, "error"\);/);
 });
 
 test("admin rebate status control uses the same compact sizing as the referral page", () => {
