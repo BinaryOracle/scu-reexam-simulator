@@ -243,7 +243,7 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       }
       removals.append(statusList);
       body.append(removals);
-      if (!removalStatusCleared && data.removals.some(item => ['pending', 'processing'].includes(item.status))) {
+      if (data.removals.some(item => ['pending', 'processing'].includes(item.status))) {
         removalRefreshTimer = setTimeout(() => { void run(load); }, 15000);
       }
     }

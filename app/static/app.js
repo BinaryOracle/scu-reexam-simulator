@@ -22,8 +22,8 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261206-admin-access-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-package-cleanup-clear-v2";
-import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261207-package-cleanup-clear-v2";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-package-cleanup-clear-v3";
+import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261207-package-cleanup-clear-v3";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
 import { refreshTraining, clearTraining, selectTrainingSection } from "./training.js?v=20261206-header-points-v1";
@@ -38,7 +38,7 @@ import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261206-admin-heading-v2";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
-import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261207-package-cleanup-clear-v2';
+import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261207-package-cleanup-clear-v3';
 
 configureCodingBridge(requestJudgeSubmit);
 

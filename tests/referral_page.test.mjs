@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const html = await readFile(new URL("../app/static/index.html", import.meta.url), "utf8");
 const app = await readFile(new URL("../app/static/app.js", import.meta.url), "utf8");
 const credits = await readFile(new URL("../app/static/credits.js", import.meta.url), "utf8");
+const packageDetails = await readFile(new URL("../app/static/service-packages.js", import.meta.url), "utf8");
 const styles = await readFile(new URL("../app/static/style.css", import.meta.url), "utf8");
 
 test("referrals have a standalone route without a duplicate profile shortcut", () => {
@@ -42,4 +43,9 @@ test("referral page presents dynamic rewards, service states, and responsive lay
   assert.match(styles, /\.referral-overview-grid \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(styles, /\.referral-share-grid \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(styles, /\.referral-stat > strong \{[^}]*font-size: 23px/);
+});
+
+test("package cleanup history refresh does not depend on cleared local state", () => {
+  assert.doesNotMatch(packageDetails, /removalStatusCleared/);
+  assert.match(packageDetails, /if \(data\.removals\.some\(item => \['pending', 'processing'\]\.includes\(item\.status\)\)\)/);
 });
