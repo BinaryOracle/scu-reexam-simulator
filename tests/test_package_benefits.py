@@ -186,6 +186,57 @@ def test_package_removal_queues_feishu_chat_and_organization_cleanup(client, mon
     assert removed_users == ['ou_student']
 
 
+def test_failed_package_removal_is_not_retried_every_worker_cycle(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import feishu_permissions as feishu, package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager)
+    purchase = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager,
+                           json={'package_id': package['id']}).json()['items'][0]['id']
+    with connect() as db:
+        db.execute('''INSERT INTO package_benefit_removals
+            (purchase_id,user_id,kind,target,payload,status,updated)
+            VALUES (?,?,'chat','oc_classroom',?,'pending',?)''',
+            (purchase, uid, '{"user_id":"ou_student"}', time.time()))
+    calls = []
+    def fail(chat, user):
+        calls.append((chat, user))
+        raise feishu.GrantError('目标用户仍在群中，飞书未能移除')
+    monkeypatch.setattr(feishu, 'remove_chat_member', fail)
+
+    assert package_benefits.process_pending_removals() == 1
+    assert package_benefits.process_pending_removals() == 0
+    assert calls == [('oc_classroom', 'ou_student')]
+    with connect() as db:
+        removal = db.execute('SELECT status,attempts FROM package_benefit_removals').fetchone()
+    assert (removal['status'], removal['attempts']) == ('failed', 1)
+
+
+def test_admin_can_manually_retry_a_failed_package_removal(client, monkeypatch):
+    import time
+    from app.db import connect
+    from app.services import package_benefits
+    manager, _, _, uid = setup_accounts(client)
+    package = create_package(client, manager)
+    purchase = client.post(f'/api/admin/users/{uid}/package-purchases', headers=manager,
+                           json={'package_id': package['id']}).json()['items'][0]['id']
+    with connect() as db:
+        db.execute('''INSERT INTO package_benefit_removals
+            (purchase_id,user_id,kind,target,payload,status,attempts,error,updated)
+            VALUES (?,?,'chat','oc_classroom',?,'failed',1,'飞书暂未移除',?)''',
+            (purchase, uid, '{"user_id":"ou_student"}', time.time()))
+    monkeypatch.setattr(package_benefits, 'process_pending_removals', lambda: 0)
+
+    response = client.post(f'/api/admin/users/{uid}/package-purchases/{purchase}/benefits/retry',
+                           headers=manager)
+
+    assert response.status_code == 202, response.text
+    with connect() as db:
+        removal = db.execute('SELECT status,error FROM package_benefit_removals').fetchone()
+    assert (removal['status'], removal['error']) == ('pending', '')
+
+
 def test_removing_one_package_keeps_shared_feishu_access_until_last_package(client, monkeypatch):
     from app.db import connect
     manager, _, _, uid = setup_accounts(client)

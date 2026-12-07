@@ -233,6 +233,12 @@ def _process_benefit_purchase(purchase_id):
     process_purchase(purchase_id)
 
 
+def _process_benefit_removals():
+    """Process retried Feishu cleanup jobs after their database transaction commits."""
+    from app.services.package_benefits import process_pending_removals
+    process_pending_removals()
+
+
 @router.get('/api/admin/users/{uid}/package-purchases/{purchase_id}/benefits')
 def purchase_benefits(uid: int, purchase_id: int, user=Depends(require_permission('users'))):
     with connect() as db:
@@ -249,7 +255,8 @@ def retry_purchase_benefits(uid: int, purchase_id: int, background_tasks: Backgr
         result = service_packages.benefit_details(db, uid, purchase_id)
         retryable = [grant for grant in result['grants'] if grant['kind'] == 'feishu' and
                      grant['status'] in ('pending', 'failed')]
-        if not retryable:
+        retryable_removals = [removal for removal in result['removals'] if removal['status'] == 'failed']
+        if not retryable and not retryable_removals:
             raise HTTPException(409, '沒有待處理或失敗的飛書授權')
         for grant in retryable:
             payload = dict(grant['payload'])
@@ -258,7 +265,13 @@ def retry_purchase_benefits(uid: int, purchase_id: int, background_tasks: Backgr
             db.execute('''UPDATE package_benefit_grants SET status='pending',error='',payload=?,lease_until=0,
                 updated=strftime('%s','now') WHERE id=? AND status IN ('pending','failed')''',
                 (json.dumps(payload, ensure_ascii=False), grant['id']))
-    background_tasks.add_task(_process_benefit_purchase, purchase_id)
+        for removal in retryable_removals:
+            db.execute('''UPDATE package_benefit_removals SET status='pending',error='',lease_until=0,
+                updated=strftime('%s','now') WHERE id=? AND status='failed' ''', (removal['id'],))
+    if retryable:
+        background_tasks.add_task(_process_benefit_purchase, purchase_id)
+    if retryable_removals:
+        background_tasks.add_task(_process_benefit_removals)
     return {'accepted': True}
 
 

@@ -211,8 +211,15 @@ export async function openPurchaseDetails(user, { manage = false, onChange = asy
       const labels = { pending: '等待后台处理', processing: '处理中', granted: '已完成', failed: '处理失败', skipped: '已保留成员身份' };
       for (const removal of data.removals) {
         const action = removal.kind === 'chat' ? `移出群聊 ${removal.target}` : '移出飞书组织';
-        removals.append(el('p', `${removal.package_name} · ${action}：${labels[removal.status] || removal.status}${removal.error ? `：${removal.error}` : ''}`,
+        const line = el('div', '', 'package-removal-status-line');
+        line.append(el('p', `${removal.package_name} · ${action}：${labels[removal.status] || removal.status}${removal.error ? `：${removal.error}` : ''}`,
           removal.status === 'failed' ? 'package-benefit-error' : ''));
+        if (manage && removal.status === 'failed') line.append(button('重试', async () => {
+          await api(`/admin/users/${user.id}/package-purchases/${removal.purchase_id}/benefits/retry`, { method: 'POST' });
+          notify('已重新加入飞书清理队列。');
+          await load();
+        }, 'text-button'));
+        removals.append(line);
       }
       body.append(removals);
       if (data.removals.some(item => ['pending', 'processing'].includes(item.status))) {

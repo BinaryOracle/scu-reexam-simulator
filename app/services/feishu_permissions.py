@@ -358,6 +358,8 @@ def remove_chat_member(chat_id, user_id):
     if (not isinstance(chat_id, str) or not re.fullmatch(r'oc_[A-Za-z0-9_-]{1,200}', chat_id)
             or not isinstance(user_id, str) or not re.fullmatch(r'ou_[A-Za-z0-9_-]+', user_id)):
         raise GrantError('飞书群聊或成员标识无效，无法移除套餐成员')
+    if not is_chat_member(chat_id, user_id):
+        return
     try:
         user_token = feishu_oauth.access_token()
     except feishu_oauth.OAuthError as error:
@@ -381,6 +383,11 @@ def remove_chat_member(chat_id, user_id):
             raise TransientGrantError(f'飞书移除群成员暂时不可用（HTTP {response.status_code}）')
         if code == '99991672':
             raise GrantError('飞书管理员授权缺少群成员管理权限，请重新连接并授权 im:chat.members:write_only')
+        if code == '232027' and not is_chat_member(chat_id, user_id):
+            return
+        if code == '232027':
+            raise GrantError('飞书拒绝移除该群成员（错误码 232027）：成员 ID 列表中没有有效成员；'
+                             '系统已核实该用户仍在群里，请确认目标用户身份和群成员权限')
         raise GrantError(f'移除飞书群成员失败（HTTP {response.status_code}，错误码 {code}）')
     result = data.get('data')
     if isinstance(result, dict) and any(result.get(key) for key in ('invalid_id_list', 'not_existed_id_list')):

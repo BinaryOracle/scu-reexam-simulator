@@ -149,7 +149,7 @@ def purchases(db, uid, *, include_removals=False):
         | {'rebate_fen': _rebate(row['price_fen'], row['rebate_basis_points']),
         'redeemed': bool(row['redeemed'])} for row in rows]}
     if include_removals:
-        removals = [dict(row) for row in db.execute('''SELECT r.id,p.package_name,r.kind,r.target,
+        removals = [dict(row) for row in db.execute('''SELECT r.id,r.purchase_id,p.package_name,r.kind,r.target,
             r.status,r.attempts,r.error,r.updated FROM package_benefit_removals r
             JOIN service_package_purchases p ON p.id=r.purchase_id WHERE r.user_id=? AND r.updated>=?
             ORDER BY r.id DESC LIMIT 30''', (uid, time.time()-7*86400))]

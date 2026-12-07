@@ -306,7 +306,7 @@ def process_pending_removals(limit=100):
         for purchase in removed:
             queue_removals(db, purchase['user_id'], purchase['id'], purchase['benefit_source_id'] or purchase['id'])
         jobs = db.execute("""SELECT id,user_id,kind,target,payload FROM package_benefit_removals
-            WHERE status IN ('pending','failed') OR (status='processing' AND lease_until<=?)
+            WHERE status='pending' OR (status='processing' AND lease_until<=?)
             ORDER BY id LIMIT ?""", (now, limit)).fetchall()
         for job in jobs:
             db.execute("""UPDATE package_benefit_removals SET status='processing',attempts=attempts+1,

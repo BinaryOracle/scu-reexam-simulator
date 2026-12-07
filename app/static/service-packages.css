@@ -154,6 +154,8 @@
 .package-benefit-removal-status { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid #e7dfd5; border-radius: 9px; background: #faf7f1; }
 .package-benefit-removal-status h3 { display: inline-flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; font-size: 13px; }
 .package-benefit-removal-status p { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.package-removal-status-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.package-removal-status-line .text-button { flex: 0 0 auto; }
 .package-document-authorization .text-button { margin-right: 16px; }
 .package-benefit-history { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 7px; background: #f7f4ef; }
 .package-benefit-history > span { color: var(--ink); font-size: 11px; line-height: 1.7; }
