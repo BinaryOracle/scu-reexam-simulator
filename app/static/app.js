@@ -13,7 +13,7 @@ import {
   hasUnsavedWork,
   pauseInterviewAudio,
   clearInterviewState,
-} from "./interview.js?v=20261206-admin-access-v1";
+} from "./interview.js?v=20261207-interview-delete-v1";
 import {
   refreshContests,
   createContest,

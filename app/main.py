@@ -21,7 +21,7 @@ from app.services import ai, judge, expert_context, speech
 from app.services.security import verify_password
 from app.services.password_vault import PasswordVaultError, encrypt_password
 from app.services.auth import current_user, administrator, interview_user, exam_user, issue_session, public_user
-from app.services.interviews import details, interview, active_interview, require_stage, summary, seed_answers
+from app.services.interviews import details, interview, active_interview, require_stage, summary, seed_answers, delete_record, remove_record_files
 from app.services.contest_scoring import ranked_rows
 from app.services.interview_clock import require_running, timing, timestamp
 from app.services import question_bank
@@ -249,20 +249,9 @@ def rename_interview(iid: int, payload: InterviewTitle, user=Depends(interview_u
 def delete_interview(iid: int, user=Depends(interview_user)):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
-        item = interview(db, iid, user)
-        paths = {row['audio_path'] for row in db.execute(
-            'SELECT audio_path FROM answers WHERE interview_id=? AND audio_path IS NOT NULL', (iid,))}
-        paths.update(row['audio_path'] for row in db.execute(
-            'SELECT audio_path FROM interview_recordings WHERE interview_id=? AND audio_path IS NOT NULL', (iid,)))
-        presentation = db.execute('SELECT directory FROM presentations WHERE interview_id=?', (iid,)).fetchone()
-        db.execute('DELETE FROM answers WHERE interview_id=?', (iid,))
-        db.execute('DELETE FROM interview_recordings WHERE interview_id=?', (iid,))
-        db.execute('DELETE FROM presentations WHERE interview_id=?', (iid,))
-        db.execute('DELETE FROM interviews WHERE id=?', (iid,))
-    for path in paths:
-        Path(path).unlink(missing_ok=True)
-    if presentation:
-        shutil.rmtree(presentation['directory'], ignore_errors=True)
+        interview(db, iid, user)
+        paths, presentation_directory = delete_record(db, iid)
+    remove_record_files(paths, presentation_directory)
     return Response(status_code=204)
 
 @app.put('/api/interviews/{iid}/answers/{stage}')

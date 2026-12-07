@@ -509,6 +509,19 @@ function renderInterviewCard(item) {
         await refreshInterviews();
         notify("面试记录已删除");
       }, "text-button record-action danger"));
+    } else {
+      actions.append(button("删除记录", async () => {
+        const title = item.title || `计算机复试模拟 #${item.id}`;
+        const owner = item.username ? `用户「${item.username}」的` : "这场";
+        if (!await confirmAction(`确定删除${owner}面试记录「${title}」？其回答、录音和 PPT 文件都会一并删除，且无法恢复。`, {
+          title: "删除这条面试记录？",
+          confirmText: "删除记录",
+          danger: true,
+        })) return;
+        await api(interviewPath(`/interviews/${item.id}`), { method: "DELETE" });
+        await refreshInterviews();
+        notify("面试记录及相关文件已删除");
+      }, "text-button record-action danger"));
     }
     bottom.append(
       el(

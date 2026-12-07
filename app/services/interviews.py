@@ -1,6 +1,8 @@
 """Shared interview reads; ownership and permissions belong to the caller."""
 import json
 import os
+import shutil
+from pathlib import Path
 from fastapi import HTTPException
 from app.config import load_config
 from app.services.presentation_template import metadata as template_metadata
@@ -81,3 +83,24 @@ def summary(row):
     result['has_feedback'] = row['feedback'] is not None
     result.update(timing(row))
     return result
+
+
+def delete_record(db, iid):
+    """Delete one interview and return its private files for cleanup after commit."""
+    paths = {row['audio_path'] for row in db.execute(
+        'SELECT audio_path FROM answers WHERE interview_id=? AND audio_path IS NOT NULL', (iid,))}
+    paths.update(row['audio_path'] for row in db.execute(
+        'SELECT audio_path FROM interview_recordings WHERE interview_id=? AND audio_path IS NOT NULL', (iid,)))
+    presentation = db.execute('SELECT directory FROM presentations WHERE interview_id=?', (iid,)).fetchone()
+    for table in ('answers', 'interview_recordings', 'presentations'):
+        db.execute(f'DELETE FROM {table} WHERE interview_id=?', (iid,))
+    db.execute('DELETE FROM interviews WHERE id=?', (iid,))
+    return paths, presentation['directory'] if presentation else None
+
+
+def remove_record_files(paths, presentation_directory):
+    """Remove interview audio and converted presentation files after database commit."""
+    for path in paths:
+        Path(path).unlink(missing_ok=True)
+    if presentation_directory:
+        shutil.rmtree(presentation_directory, ignore_errors=True)

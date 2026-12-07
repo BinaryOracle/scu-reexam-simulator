@@ -54,6 +54,7 @@ RESOURCES = {
     '/api/feishu/oauth/status': '飞书管理员授权状态',
 }
 COMMANDS = {
+    ('DELETE', '/api/admin/interviews/{iid}'): '删除用户面试记录及媒体文件',
     ('POST', '/api/admin/vouchers'): '批量生成积分卡密',
     ('DELETE', '/api/admin/voucher-packages/{package}'): '删除卡密套餐及其卡密',
     ('GET', '/api/admin/vouchers/export'): '导出积分卡密',

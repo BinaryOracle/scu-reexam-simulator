@@ -404,6 +404,7 @@ def test_single_record_cleanup_and_missing_target(client):
 
 
 @pytest.mark.parametrize('method,path,expected', [
+    ('DELETE', '/api/admin/interviews/{iid}', '删除用户面试记录及媒体文件'),
     ('POST', '/api/admin/voucher-packages', '新增卡密套餐'),
     ('DELETE', '/api/admin/voucher-packages/{package}', '删除卡密套餐及其卡密'),
     ('POST', '/api/admin/vouchers', '批量生成积分卡密'),

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_
 from app.config import load_config
 from app.db import allocate_user_id, connect
 from app.services.auth import PUBLIC_USER_FIELDS, administrator, public_user, managed_user, reviewable_interview
-from app.services.interviews import details, summary
+from app.services.interviews import details, summary, delete_record, remove_record_files
 from app.services.security import hash_password
 from app.services.password_vault import decrypt_password, encrypt_password
 from app.services.password_vault import PasswordVaultError
@@ -710,6 +710,17 @@ def get_interview(iid: int, actor=Depends(administrator)):
     with connect() as db:
         reviewable_interview(db, iid, actor)
         return details(db, iid)
+
+
+@router.delete('/interviews/{iid}', status_code=204, dependencies=[Depends(require_permission('interviews'))])
+def delete_reviewed_interview(iid: int, actor=Depends(administrator)):
+    """Delete a visible interview and its private media from administrator review."""
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        reviewable_interview(db, iid, actor)
+        paths, presentation_directory = delete_record(db, iid)
+    remove_record_files(paths, presentation_directory)
+    return Response(status_code=204)
 
 
 @router.get('/interviews/{iid}/answers/{stage}/audio', dependencies=[Depends(require_permission('interviews'))])

@@ -72,6 +72,37 @@ def test_administrator_records_are_hidden_from_ordinary_admin(client, tmp_path):
     assert client.get(f'/api/admin/interviews/{iid}', headers=root).status_code == 200
 
 
+def test_admin_can_delete_interview_and_its_private_files(client, tmp_path):
+    from app.db import connect
+    root, manager, alice = actors(client)
+    iid = client.post('/api/interviews', headers=alice).json()['id']
+    slide = tmp_path / 'slides'; slide.mkdir(); (slide / '1.png').write_bytes(b'image')
+    audio = tmp_path / 'recording.webm'; audio.write_bytes(b'audio')
+    with connect() as db:
+        db.execute('INSERT INTO presentations VALUES (?,?,?,?)', (iid, str(slide), 'test.pdf', 1))
+        db.execute('UPDATE answers SET audio_path=? WHERE interview_id=? AND stage=1', (str(audio), iid))
+        db.execute('INSERT INTO interview_recordings(id,interview_id,created,audio_path) VALUES (?,?,?,?)',
+            ('record', iid, time.time(), str(audio)))
+
+    assert client.delete(f'/api/admin/interviews/{iid}', headers=alice).status_code == 403
+    deleted = client.delete(f'/api/admin/interviews/{iid}', headers=manager)
+    assert deleted.status_code == 204
+    assert client.get(f'/api/admin/interviews/{iid}', headers=manager).status_code == 404
+    assert not audio.exists() and not slide.exists()
+    with connect() as db:
+        assert db.execute('SELECT 1 FROM interviews WHERE id=?', (iid,)).fetchone() is None
+        assert db.execute('SELECT 1 FROM answers WHERE interview_id=?', (iid,)).fetchone() is None
+        assert db.execute('SELECT 1 FROM interview_recordings WHERE interview_id=?', (iid,)).fetchone() is None
+        assert db.execute('SELECT 1 FROM presentations WHERE interview_id=?', (iid,)).fetchone() is None
+
+
+def test_ordinary_admin_cannot_delete_administrator_interview(client):
+    root, manager, _ = actors(client)
+    iid = client.post('/api/interviews', headers=root).json()['id']
+    assert client.delete(f'/api/admin/interviews/{iid}', headers=manager).status_code == 404
+    assert client.get(f'/api/admin/interviews/{iid}', headers=root).status_code == 200
+
+
 def test_delete_user_cleans_private_data_but_never_reactivates_used_voucher(client, tmp_path):
     from app.db import connect
     root, manager, alice = actors(client)
