@@ -43,6 +43,26 @@ def test_adjacent_strong_and_italic_from_cached_two_sum_statement():
     assert '**' not in html
 
 
+def test_empty_italic_inside_imported_bold_and_between_inline_code():
+    statement = _markdown(
+        '<p>该数组已按<strong><em> </em>非递减顺序排列</strong>。</p>'
+        '<p>下标 <code>index1</code><em> </em>和<em> </em><code>index2</code>。</p>')
+    html = render_statement(statement)
+    assert '<strong> 非递减顺序排列</strong>' in html
+    assert '<code>index1</code> 和 <code>index2</code>' in html
+    assert '*' not in html
+
+
+def test_empty_imported_emphasis_does_not_modify_literal_asterisks():
+    html = render_statement('`* *`\n\n```text\n*** *literal**\n```\n\n'
+                            r'\* \* $a * b$' '\n\n普通乘法 a * b，以及 *斜体* 和 ***粗斜体***。')
+    assert '<code>* *</code>' in html
+    assert '*** *literal**\n</code>' in html
+    assert '* *' in html and 'a * b' in html
+    assert '<em>斜体</em>' in html
+    assert '<em><strong>粗斜体</strong></em>' in html
+
+
 def test_existing_contest_problem_backfills_examples_without_modifying_storage():
     row = {'id': 7, 'title': '两数之和', 'statement':
            '**输入：**nums = [2,7], target = 9\n**输出：**[0,1]\n**解释：**两数相加。',

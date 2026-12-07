@@ -1,4 +1,9 @@
 /* Feedback stays inside the results pane and never intercepts editor controls. */
+/* Contest results render directly in the scroll pane; practice uses its own spaced grid. */
+.coding-test-results > :is(.remote-result-card, .remote-result-count, .coding-run-summary, .coding-run-case)
+  + :is(.remote-result-count, .remote-result-detail, .submission-result-detail, .coding-run-case) {
+  margin-top: 12px;
+}
 .remote-result-card {
   display: flex;
   align-items: center;

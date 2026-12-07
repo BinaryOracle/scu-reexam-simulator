@@ -6,12 +6,26 @@ from markdown_it import MarkdownIt
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
 
+def _imported_empty_emphasis(state, silent):
+    """Keep spacing from empty HTML italic spans without exposing their delimiters."""
+    start = state.pos
+    if start and state.src[start - 1] == '*':
+        return False
+    match = re.match(r'\*(?!\*)([^\S\n]+)\*(?!\*)', state.src[start:state.posMax])
+    if not match:
+        return False
+    if not silent:
+        state.push('text', '', 0).content = match[1]
+    state.pos = start + match.end()
+    return True
+
+
 def _imported_strong(state, silent):
     """Accept HTML-derived bold with inner spaces or Chinese punctuation beside words."""
     start = state.pos
     if not state.src.startswith('**', start) or (start and state.src[start - 1] == '*'):
         return False
-    match = re.match(r'\*\*((?:\\.|[^\n*\\])+?)\*\*', state.src[start:state.posMax])
+    match = re.match(r'\*\*((?:\\.|\*[^\S\n]+\*|[^\n*\\])+?)\*\*', state.src[start:state.posMax])
     if not match:
         return False
     if not silent:
@@ -36,6 +50,7 @@ def statement_markdown():
     renderer.enable(['table', 'strikethrough'])
     renderer.use(dollarmath_plugin, allow_digits=True, allow_space=True)
     renderer.inline.ruler.before('emphasis', 'imported_strong', _imported_strong)
+    renderer.inline.ruler.before('emphasis', 'imported_empty_emphasis', _imported_empty_emphasis)
     return renderer
 
 
