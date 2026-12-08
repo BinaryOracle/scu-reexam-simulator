@@ -8,7 +8,7 @@
     <script src="/static/browser-compat.js?v=20261126-uuid-v1"></script>
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=0.19.1" />
-    <link rel="stylesheet" href="/static/style.css?v=20261206-header-points-v1" />
+    <link rel="stylesheet" href="/static/style.css?v=20261208-local-speech-v2" />
     <link rel="stylesheet" href="/static/workspace.css?v=20261208-pane-focus-priority-v1" />
     <link rel="stylesheet" href="/static/contest-focus.css?v=20261115-contest-records-v2" />
     <link rel="stylesheet" href="/static/live.css?v=20261205-copy-preview-v1" />
@@ -525,7 +525,7 @@
             </section>
             <div class="model-settings-form">
               <div class="section-heading"><div><h2>大模型与语音服务</h2><p class="muted">修改后对后续请求立即生效。已配置的密钥以掩码显示；留空保持不变，输入新密钥即可替换。</p></div></div>
-              <div class="model-compat-note"><strong>接口兼容说明</strong><span>面试与趋势分析使用 OpenAI 风格 Chat Completions；语音识别依赖音频输入及服务商参数，语音合成按所选协议调用。切换服务商时请同时确认模型名称和所需能力均受支持。</span></div>
+              <div class="model-compat-note"><strong>接口兼容说明</strong><span>面试专家提问与趋势分析使用大模型；面试播报使用浏览器和操作系统内置音色，不需要语音识别或语音合成服务。</span></div>
               <div id="modelServiceList" class="model-service-list" aria-label="已配置的大模型服务"></div>
             </div>
             <section id="backupPanel" class="panel backup-panel" aria-labelledby="backupTitle" hidden>
@@ -678,11 +678,10 @@
                   <span class="banner-label">每一次开口，都是一次进步</span>
                   <h2>进入状态，从完整模拟开始。</h2>
                   <p>
-                    上传复试 PPT 并录音自我介绍，完成后续问答，获得整场点评。
+                    上传复试 PPT 并录音自我介绍，完成后续专家问答。
                   </p>
                   <div class="banner-tags">
-                    <span>全程录音</span><span>专家问答</span
-                    ><span>整场点评</span>
+                    <span>全程录音</span><span>专家问答</span>
                   </div>
                 </div>
                 <div class="banner-art" aria-hidden="true">
@@ -722,7 +721,7 @@
             <div id="interviewDetail" hidden></div>
             <div class="page-note">
               <span aria-hidden="true">ⓘ</span>
-              练习建议：先独立作答，再回听与校对转写，让点评建立在准确回答之上。
+              练习建议：先独立作答，再回听录音，复盘表达与答题思路。
             </div>
           </section>
 
@@ -1003,18 +1002,15 @@
       <form id="modelSettingsForm" class="model-service-edit-form">
         <div class="dialog-body model-service-edit-body">
           <p id="modelServiceDialogDescription" class="muted"></p>
-          <div class="model-setting-fields"><label>接口地址<input name="base_url" type="url" maxlength="500" required /></label><label>模型名称<input name="model" maxlength="200" required /></label></div>
-          <div id="modelTtsFields" class="model-tts-fields" hidden>
-            <div class="model-setting-pair"><label>服务商<select name="provider"><option value="dashscope">阿里云百炼</option><option value="openai">OpenAI 兼容</option></select></label><label>协议<select name="protocol"><option value="dashscope_audio">DashScope Audio</option><option value="dashscope_native">DashScope 原生</option></select></label></div>
-            <label>音色<input name="voice" maxlength="120" required /></label>
-          </div>
-          <label>API Key<input name="api_key" type="password" maxlength="4096" autocomplete="new-password" placeholder="请输入 API Key" /></label>
+          <div id="modelModelFields" class="model-setting-fields"><label>接口地址<input name="base_url" type="url" maxlength="500" required /></label><label>模型名称<input name="model" maxlength="200" required /></label></div>
+          <div id="modelTtsFields" class="model-tts-fields" hidden><label>播报音色<select name="preset" required><option value="zh_female_clear">清晰女声</option><option value="zh_female_warm">温和女声</option><option value="zh_male_calm">沉稳男声</option><option value="zh_male_clear">清朗男声</option></select></label><button id="speechPreview" type="button" class="button secondary">试听音色</button></div>
+          <div id="modelKeyFields"><label>API Key<input name="api_key" type="password" maxlength="4096" autocomplete="new-password" placeholder="请输入 API Key" /></label></div>
           <p id="modelServiceKeyStatus" class="model-service-key-status" role="status"></p>
         </div>
         <div class="dialog-footer model-settings-actions"><p id="modelSettingsStatus" class="model-settings-status" role="status" aria-live="polite" hidden></p><button id="cancelModelServiceEdit" type="button" class="button secondary">取消</button><button type="submit" class="button primary">保存设置</button></div>
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261208-pane-focus-priority-v1"></script>
+    <script type="module" src="/static/app.js?v=20261208-local-speech-v2"></script>
   </body>
 </html>

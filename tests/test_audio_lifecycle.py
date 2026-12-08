@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 
-def test_detached_asr_results_never_reach_a_replacement_interview():
+def test_session_audio_checkpoints_and_finalization_without_asr():
     node = shutil.which('node')
     if not node:
         pytest.skip('Node.js is required for frontend audio lifecycle checks')

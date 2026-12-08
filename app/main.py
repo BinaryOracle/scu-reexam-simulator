@@ -17,7 +17,7 @@ from typing import Annotated
 from app.services.problem_content import public_problem
 from app.config import load_config, ROOT
 from app.db import connect, initialize
-from app.services import ai, judge, expert_context, speech
+from app.services import ai, judge, expert_context, model_settings
 from app.services.security import verify_password
 from app.services.password_vault import PasswordVaultError, encrypt_password
 from app.services.auth import current_user, administrator, interview_user, exam_user, issue_session, public_user
@@ -101,6 +101,11 @@ for api_router in API_ROUTERS:
     app.include_router(api_router)
 app.mount('/static', StaticFiles(directory=ROOT / 'app/static'), name='static')
 
+@app.get('/api/speech-settings')
+def public_speech_settings():
+    config = load_config()
+    return {'preset': model_settings.resolve('speech', config)['preset']}
+
 @app.get('/api/home/resources')
 def home_resources(user=Depends(current_user)):
     with connect() as db:
@@ -150,7 +155,7 @@ class ContestUpdate(ContestInfo):
     participant_ids: list[Annotated[StrictInt, Field(ge=1)]] | None = Field(default=None, max_length=10000)
     package_ids: list[Annotated[StrictInt, Field(ge=1)]] | None = Field(default=None, max_length=500)
 class Answer(BaseModel):
-    transcript: str = Field(max_length=20000)
+    answer_text: str = Field(max_length=20000)
 class InterviewTitle(BaseModel):
     title: str = Field(min_length=1, max_length=100)
 class SubjectChoice(BaseModel):
@@ -262,7 +267,7 @@ def answer(iid: int, stage: int, payload: Answer, user=Depends(interview_user)):
         db.execute('BEGIN IMMEDIATE')
         item = active_interview(db, iid, user)
         require_stage(db, item, stage)
-        if not db.execute('UPDATE answers SET transcript=? WHERE interview_id=? AND stage=?', (payload.transcript, iid, stage)).rowcount:
+        if not db.execute('UPDATE answers SET answer_text=? WHERE interview_id=? AND stage=?', (payload.answer_text, iid, stage)).rowcount:
             raise HTTPException(404, '题目不存在')
         return details(db, iid)
 
@@ -298,28 +303,9 @@ def get_audio(iid: int, stage: int, user=Depends(interview_user)):
         if not row or not row['audio_path'] or not Path(row['audio_path']).is_file(): raise HTTPException(404, '录音不存在')
         return FileResponse(row['audio_path'], media_type='audio/webm')
 
-@app.post('/api/interviews/{iid}/answers/{stage}/transcribe')
-def transcribe(iid: int, stage: int, user=Depends(interview_user)):
-    with connect() as db:
-        item = active_interview(db, iid, user)
-        require_stage(db, item, stage)
-        row = db.execute('SELECT audio_path FROM answers WHERE interview_id=? AND stage=?', (iid, stage)).fetchone()
-        if not row or not row['audio_path']: raise HTTPException(404, '录音不存在')
-        source = row['audio_path']
-    text = ai.transcribe(Path(source))
-    with connect() as db:
-        db.execute('BEGIN IMMEDIATE')
-        item = active_interview(db, iid, user)
-        require_stage(db, item, stage)
-        current = db.execute('SELECT audio_path FROM answers WHERE interview_id=? AND stage=?', (iid, stage)).fetchone()
-        if current['audio_path'] != source:
-            raise HTTPException(409, '录音已更新，请对当前录音重新转写')
-        db.execute('UPDATE answers SET transcript=? WHERE interview_id=? AND stage=?', (text, iid, stage))
-        return {'transcript': text}
-
 @app.post('/api/interviews/{iid}/teacher-question')
 def question(iid: int, user=Depends(interview_user)):
-    """Ask a PPT-first expert question without requiring successful ASR first."""
+    """Ask a PPT-first expert question without uploading recorded audio."""
     with connect() as db:
         item = active_interview(db, iid, user)
         require_stage(db, item, 2)
@@ -348,52 +334,6 @@ def question(iid: int, user=Depends(interview_user)):
         return {'question': q}
 
 
-@app.post('/api/interviews/{iid}/stage-speech/{stage}')
-def stage_speech(iid: int, stage: int, user=Depends(interview_user)):
-    """Read a fixed stage introduction without generating questions or reviews."""
-    introductions = {
-        1: '当前进入自我介绍环节。',
-        2: '当前进入专业课问答环节。',
-        3: '当前进入英文翻译环节。',
-        4: '当前进入英文问答环节。',
-        5: '当前进入专家问答环节。专家给出的问题为。',
-    }
-    if stage not in introductions:
-        raise HTTPException(404, '面试环节不存在')
-    with connect() as db:
-        item = interview(db, iid, user)
-        if not item['started_at']:
-            raise HTTPException(409, '请先开始面试')
-        if item['workflow_version'] < 5:
-            raise HTTPException(409, '历史面试不支持新流程环节播报')
-        if stage > 1 and not item['intro_completed']:
-            raise HTTPException(409, '请先完成自我介绍，再进入后续面试环节')
-        if not db.execute('SELECT 1 FROM answers WHERE interview_id=? AND stage=?', (iid, stage)).fetchone():
-            raise HTTPException(409, '请先进入对应面试环节')
-    content, mime = speech.cached(introductions[stage])
-    with connect() as db:
-        interview(db, iid, user)
-    return Response(content=content, media_type=mime, headers={'Cache-Control': 'private, no-store'})
-
-
-@app.post('/api/interviews/{iid}/expert-speech')
-def expert_speech(iid: int, user=Depends(interview_user)):
-    """Synthesize only this owner's saved expert question; feedback is independent."""
-    with connect() as db:
-        item = interview(db, iid, user)
-        stage = 5 if item['workflow_version'] >= 5 else len(load_config()['interview']['questions']) + 1
-        row = db.execute('SELECT question FROM answers WHERE interview_id=? AND stage=?', (iid, stage)).fetchone()
-        if not row:
-            raise HTTPException(409, '请先进入专家问答，再播放专家问题')
-        text = row['question']
-    content, mime = speech.cached(text, interview_id=iid)
-    with connect() as db:
-        interview(db, iid, user)
-        current = db.execute('SELECT question FROM answers WHERE interview_id=? AND stage=?', (iid, stage)).fetchone()
-        if not current or current['question'] != text:
-            raise HTTPException(409, '专家问题已更新，请刷新后重新播放')
-    return Response(content=content, media_type=mime, headers={'Cache-Control': 'private, no-store'})
-
 @app.post('/api/interviews/{iid}/professional-question')
 def professional_question(iid: int, payload: SubjectChoice, user=Depends(interview_user)):
     with connect() as db:
@@ -412,7 +352,7 @@ def professional_question(iid: int, payload: SubjectChoice, user=Depends(intervi
         question = question_bank.choose_question(db, 'professional', payload.subject)
         history = json.loads(answer_row['question_history'])
         history.append({'question': question['content'], 'subject': payload.subject})
-        db.execute("UPDATE answers SET question=?,subject=?,question_history=?,question_choices=question_choices+1,transcript='',audio_path=NULL WHERE id=?",
+        db.execute("UPDATE answers SET question=?,subject=?,question_history=?,question_choices=question_choices+1,answer_text='',transcript='',audio_path=NULL WHERE id=?",
                    (question['content'], payload.subject, json.dumps(history, ensure_ascii=False), answer_row['id']))
         return details(db, iid)
 
@@ -448,48 +388,6 @@ def stop_interview(iid: int, user=Depends(interview_user)):
             db.execute("UPDATE interviews SET status='finished',ended_at=? WHERE id=?", (ended, iid))
         return details(db, iid)
 
-
-@app.post('/api/interviews/{iid}/finish')
-def finish(iid: int, user=Depends(interview_user)):
-    """Generate a manually requested review from a stable, complete evidence snapshot."""
-    with connect() as db:
-        db.execute('BEGIN IMMEDIATE')
-        item = interview(db, iid, user)
-        if item['feedback'] is not None:
-            return details(db, iid)
-        expert_stage = 5 if item['workflow_version'] >= 5 else len(load_config()['interview']['questions']) + 1
-        if not db.execute('SELECT 1 FROM answers WHERE interview_id=? AND stage=?', (iid, expert_stage)).fetchone():
-            raise HTTPException(409, '进入最后的专家问答环节后才能生成点评')
-        clock = timing(item)
-        expired = clock['timed_out']
-        stopped = item['status'] == 'finished'
-        if not expired and not stopped:
-            require_running(item)
-            require_stage(db, item, 2)
-        ended = item['ended_at'] if stopped else item['deadline_at'] if expired else timestamp()
-        # End an active interview before the slow request; a failed review stays retryable.
-        if not expired and not stopped:
-            db.execute("UPDATE interviews SET status='finished',ended_at=? WHERE id=?", (ended, iid))
-            item = interview(db, iid, user)
-        evidence = expert_context.snapshot(db, item)
-        evidence['interview']['ended_at'] = ended
-    context = expert_context.build(evidence, purpose='feedback')
-    feedback = ai.chat(context.prompt, system=expert_context.FEEDBACK_SYSTEM, media=context.media, max_tokens=900)
-    with connect() as db:
-        db.execute('BEGIN IMMEDIATE')
-        item = interview(db, iid, user)
-        if item['feedback'] is not None:
-            return details(db, iid)
-        current = expert_context.snapshot(db, item)
-        if (expert_context.revision(current) != expert_context.revision(evidence)
-                or expert_context.presentation_digest(current) != context.presentation_digest):
-            raise HTTPException(409, '面试材料或最终录音已更新，请重新生成点评')
-        if item['ended_at'] is not None:
-            ended = item['ended_at']
-        elif timing(item)['timed_out']:
-            ended = item['deadline_at']
-        db.execute("UPDATE interviews SET status='finished',feedback=?,ended_at=? WHERE id=?", (feedback, ended, iid))
-        return details(db, iid)
 
 @app.get('/api/contests')
 def contests(user=Depends(exam_user)):

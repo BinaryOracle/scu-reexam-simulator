@@ -46,7 +46,7 @@ def test_final_audio_allowed_in_grace_but_no_new_recording_or_answers(client, mo
     monkeypatch.setattr(interview_clock, 'timestamp', lambda: item['deadline_at'])
     assert save(client, base, headers).status_code == 409
     assert client.post(f'/api/interviews/{iid}/recordings', headers=headers).status_code == 409
-    assert client.put(f'/api/interviews/{iid}/answers/1', headers=headers, json={'transcript':'late'}).status_code == 409
+    assert client.put(f'/api/interviews/{iid}/answers/1', headers=headers, json={'answer_text':'late'}).status_code == 409
     assert save(client, base, headers, b'complete recording', final=True).status_code == 200
     assert save(client, base, headers, b'complete recording', final=True).status_code == 200
     assert save(client, base, headers, b'changed', final=True).status_code == 409
@@ -67,28 +67,14 @@ def test_early_stop_finalizes_existing_recording_and_rejects_late_upload(client,
     assert save(client, base, headers, b'late', final=True).status_code == 409
 
 
-def test_recording_transcript_informs_expert_and_review(client, monkeypatch):
-    from app.services import ai
+
+def test_transcription_routes_are_not_registered(client):
     headers, item = started(client)
     iid = item['id']
-    rid = client.post(f'/api/interviews/{iid}/recordings', headers=headers).json()['id']
-    base = f'/api/interviews/{iid}/recordings/{rid}'
-    assert save(client, base, headers).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/complete-introduction', headers=headers).status_code == 200
-    monkeypatch.setattr(ai, 'transcribe', lambda path: '全程语音：介绍与项目研究')
-    assert client.post(f'/api/interviews/{iid}/recordings/transcribe', headers=headers).status_code == 200
-    prompts = []
-    monkeypatch.setattr(ai, 'chat', lambda prompt, **kwargs: prompts.append(prompt) or '专家内容')
-    draw_questions(client, iid, headers)
-    assert client.post(f'/api/interviews/{iid}/teacher-question', headers=headers).status_code == 200
-    assert '全程语音：介绍与项目研究' in prompts[0]
-    assert client.post(f'/api/interviews/{iid}/stop', headers=headers).status_code == 200
-    assert save(client, base, headers, b'final', final=True).status_code == 200
-    monkeypatch.setattr(ai, 'transcribe', lambda path: '最终全场语音：包含专家回答')
-    assert client.post(f'/api/interviews/{iid}/recordings/transcribe', headers=headers).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/finish', headers=headers).status_code == 200
-    assert '最终全场语音：包含专家回答' in prompts[-1]
-    assert save(client, base, headers, b'new', final=True).status_code == 409
+    assert client.post(f'/api/interviews/{iid}/recordings/transcribe', headers=headers).status_code in (404, 405)
+    assert client.post(f'/api/interviews/{iid}/answers/1/live-transcribe', headers=headers,
+                       files={'file': ('speech.webm', b'speech', 'audio/webm')}).status_code == 404
+    assert client.post(f'/api/interviews/{iid}/answers/1/transcribe', headers=headers).status_code == 404
 
 
 def test_preparing_cannot_open_recording_and_invalid_audio_preserves_checkpoint(client):
@@ -101,26 +87,3 @@ def test_preparing_cannot_open_recording_and_invalid_audio_preserves_checkpoint(
     assert save(client, base, headers, b'valid').status_code == 200
     assert save(client, base, headers, b'').status_code == 400
     assert client.get(base, headers=headers).content == b'valid'
-
-
-def test_live_transcription_is_private_and_rechecks_deadline(client, monkeypatch):
-    from app.services import ai, interview_clock
-    from app.config import load_config
-    from pathlib import Path
-    headers, item = started(client)
-    iid = item['id']
-    path = f'/api/interviews/{iid}/answers/1/live-transcribe'
-    files = {'file': ('speech.webm', b'speech', 'audio/webm')}
-    calls = []
-    monkeypatch.setattr(ai, 'transcribe', lambda path: calls.append(path) or '实时回答')
-    assert client.post(path, files=files).status_code == 401
-    assert client.post(path, headers=login(client, 'bob'), files=files).status_code == 404
-    assert client.post(path, headers=headers, files=files).json()['transcript'] == '实时回答'
-    assert not calls[0].exists()
-    def slow(source):
-        monkeypatch.setattr(interview_clock, 'timestamp', lambda: item['deadline_at'])
-        return '迟到的识别结果'
-    monkeypatch.setattr(ai, 'transcribe', slow)
-    assert client.post(path, headers=headers, files=files).status_code == 409
-    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['answers'][0]['transcript'] == ''
-    assert not list(Path(load_config()['app']['upload_dir']).glob('*.webm'))

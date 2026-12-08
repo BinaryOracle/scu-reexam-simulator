@@ -20,7 +20,7 @@ test("full-session playback uses an explicit seek slider instead of native brows
 
 test("expanded answer review gets a larger reading area than the live answer editor", () => {
   assert.ok(interview.includes('editor.classList.add("is-review")'));
-  assert.ok(styles.includes(".transcript-editor.is-review .answer-transcript"));
+  assert.ok(styles.includes(".answer-editor.is-review .answer-transcript"));
   assert.ok(styles.includes("min-height: min(320px, 45vh)"));
 });
 

@@ -74,7 +74,7 @@ def test_draws_require_owner_started_intro_and_are_frozen_when_finished(client):
     assert client.post(path, headers=headers).status_code == 409
     prepare_intro(client, iid, headers)
     assert client.post(path, headers=login(client, 'bob')).status_code == 404
-    assert client.put(f'/api/interviews/{iid}/answers/4', headers=headers, json={'transcript': 'Before drawing'}).status_code == 409
+    assert client.put(f'/api/interviews/{iid}/answers/4', headers=headers, json={'answer_text': 'Before drawing'}).status_code == 409
     drawn = client.post(path, headers=headers).json()['answers'][3]['question']
     with connect() as db:
         db.execute("DELETE FROM question_bank WHERE category='oral'")

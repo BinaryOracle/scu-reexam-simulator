@@ -1,4 +1,4 @@
-/** Microphone check, continuous session audio and independent live transcription. */
+/** Microphone check and continuous session audio. */
 import { api } from "./api.js?v=20261122-session-guard-v1";
 import { el, button, notify, run } from "./ui.js?v=20261114-ui-v17";
 
@@ -97,10 +97,10 @@ export function microphoneCheck() {
 
 /** One MediaRecorder survives all stage renders; checkpoints retain the WebM header. */
 export class SessionAudio {
-  constructor({ changed, text, interrupted }) {
-    this.changed = changed; this.text = text; this.interrupted = interrupted;
+  constructor({ changed, interrupted }) {
+    this.changed = changed; this.interrupted = interrupted;
     this.current = null; this.prepared = null; this.queue = Promise.resolve();
-    this.liveQueue = Promise.resolve(); this.live = null; this.liveError = ""; this.backupError = "";
+    this.backupError = "";
   }
   get active() { return !!this.current && !this.current.stopped; }
   get pending() { return !!this.current && !this.active && !this.current.saved; }
@@ -172,7 +172,6 @@ export class SessionAudio {
     const c = this.current;
     if (!c || c.stopped) return;
     clearInterval(c.checkpointTimer);
-    this.stopLive();
     c.stopped = true;
     if (c.media.state !== "inactive") c.media.stop();
     stopTracks(c.stream);
@@ -191,100 +190,9 @@ export class SessionAudio {
     const link = el("a"); link.href = url; link.download = `interview-${c.iid}-${c.rid}.webm`;
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  stopLive() {
-    const live = this.live;
-    this.live = null;
-    if (!live) return;
-    clearTimeout(live.timer);
-    live.recognition?.stop();
-    if (live.media?.state === "recording") live.media.stop();
-  }
-  async drainLive() {
-    const live = this.live;
-    this.stopLive();
-    if (live?.completed) {
-      if (live.recognition) await Promise.race([live.completed, new Promise(resolve => setTimeout(resolve, 1500))]);
-      else await live.completed;
-    }
-    await this.liveQueue;
-  }
-  startLive(item, stage) {
-    if (!this.active || this.live?.stage === stage) return;
-    this.stopLive();
-    const current = this.current;
-    this.liveError = "";
-    const live = { stage };
-    this.live = live;
-    if (item.server_asr_available) {
-      const recordChunk = () => {
-        if (this.live !== live || !this.active) return;
-        const media = new MediaRecorder(this.current.stream, options(item.recording_options.bitrate));
-        live.media = media;
-        const chunks = [];
-        live.completed = new Promise(resolve => { live.resolve = resolve; });
-        media.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-        media.onstop = () => {
-          if (this.current !== current) { live.resolve(); return; }
-          const blob = new Blob(chunks, { type: media.mimeType });
-          this.liveQueue = this.liveQueue.then(async () => {
-            if (!blob.size || this.current !== current) return;
-            const form = new FormData(); form.append("file", blob, "speech.webm");
-            const result = await api(`/interviews/${item.id}/answers/${stage}/live-transcribe`, { method: "POST", body: form });
-            if (this.current === current) this.text(stage, result.transcript, "");
-          }).catch(error => {
-            if (this.current !== current) return;
-            this.liveError = `实时转写暂不可用：${error.message}，全程录音继续保存。`; this.changed();
-          });
-          live.resolve(); recordChunk();
-        };
-        media.onerror = () => {
-          if (this.current !== current) return;
-          this.liveError = "实时转写音频采集失败，全程录音继续保存。"; this.changed();
-        };
-        media.start();
-        live.timer = setTimeout(() => { if (media.state === "recording") media.stop(); }, item.recording_options.live_chunk_seconds * 1000);
-      };
-      recordChunk();
-    } else {
-      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Speech) {
-        this.liveError = "当前浏览器不支持实时转写，且未配置语音识别服务。可继续作答，全程录音仍会保存。";
-        this.changed(); return;
-      }
-      const speech = new Speech(); live.recognition = speech;
-      speech.continuous = true; speech.interimResults = true;
-      speech.lang = (item.workflow_version >= 5 ? stage === 4 : stage === 2) ? "en-US" : "zh-CN";
-      speech.onresult = event => {
-        if (this.current !== current) return;
-        let final = "", interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          if (event.results[i].isFinal) final += event.results[i][0].transcript;
-          else interim += event.results[i][0].transcript;
-        }
-        this.text(stage, final, interim);
-      };
-      speech.onerror = event => {
-        if (this.current !== current) return;
-        if (event.error === "no-speech" || event.error === "aborted") return;
-        live.failed = true;
-        this.liveError = "浏览器实时识别不可用，请检查网络及语音权限，或配置语音识别服务；全程录音继续保存。";
-        this.changed();
-      };
-      live.completed = new Promise(resolve => { live.resolve = resolve; });
-      speech.onend = () => {
-        live.resolve();
-        if (this.live === live && this.active && !live.failed) {
-          try { speech.start(); } catch (error) { this.liveError = "实时识别已停止，全程录音继续保存。"; this.changed(); }
-        }
-      };
-      try { speech.start(); } catch (error) { this.liveError = "无法启动实时识别，全程录音继续保存。"; this.changed(); }
-    }
-    this.changed();
-  }
   clear() {
     this.stopCapture(); this.cancelPrepared();
     this.current = null;
-    this.liveQueue = Promise.resolve();
-    this.liveError = ""; this.backupError = "";
+    this.backupError = "";
   }
 }

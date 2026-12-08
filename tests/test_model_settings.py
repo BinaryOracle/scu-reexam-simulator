@@ -14,7 +14,7 @@ def test_admin_can_change_models_and_keys_without_reading_key_values(client, mon
 
     settings = client.get('/api/admin/model-settings', headers=admin)
     assert settings.status_code == 200
-    assert set(settings.json()['services']) == {'interview', 'asr', 'tts', 'trends'}
+    assert set(settings.json()['services']) == {'interview', 'speech', 'trends'}
     assert all('api_key' not in item for item in settings.json()['services'].values())
 
     secret = 'model-key-not-for-response'
@@ -24,16 +24,14 @@ def test_admin_can_change_models_and_keys_without_reading_key_values(client, mon
             'model': 'multimodal-v2',
             'api_key': secret,
         },
-        'asr': {'model': 'speech-recognition-v2'},
-        'tts': {'provider': 'openai', 'model': 'speech-synthesis-v2', 'voice': 'alloy'},
+        'speech': {'preset': 'zh_male_calm'},
         'trends': {'model': 'text-analysis-v2'},
     })
     assert updated.status_code == 200, updated.text
     body = updated.json()['services']
     assert body['interview']['model'] == 'multimodal-v2'
     assert body['interview']['api_key_configured'] is True
-    assert body['asr']['model'] == 'speech-recognition-v2'
-    assert body['tts']['provider'] == 'openai' and body['tts']['voice'] == 'alloy'
+    assert body['speech']['preset'] == 'zh_male_calm'
     assert body['trends']['model'] == 'text-analysis-v2'
     assert secret not in updated.text
 

@@ -13,7 +13,7 @@ import {
   hasUnsavedWork,
   pauseInterviewAudio,
   clearInterviewState,
-} from "./interview.js?v=20261208-hide-intro-transcript-v1";
+} from "./interview.js?v=20261208-local-speech-v2";
 import {
   refreshContests,
   createContest,
@@ -22,7 +22,7 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261207-workspace-cases-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261207-feishu-delete-confirm-v1";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261208-local-speech-v2";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261207-package-cleanup-clear-v3";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 
@@ -30,7 +30,7 @@ import { refreshTraining, clearTraining, selectTrainingSection } from "./trainin
 import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-admin-heading-v2";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
-import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261206-resource-index-v2";
+import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261208-local-speech-v2";
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 

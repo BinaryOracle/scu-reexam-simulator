@@ -1,6 +1,6 @@
 # 系统部署手册
 
-本文从空环境部署四川大学计算机复试模拟系统。系统由 FastAPI 应用、SQLite 和私有文件目录组成；上机代码隔离运行于 Docker；直播音视频通过 LiveKit 传输，录播由 Egress 合成并写入私有存储。AI 面试点评、语音识别和语音合成使用服务端配置的阿里云百炼 API。洛谷提交插件运行在用户浏览器中，不在服务器保存洛谷凭证。
+本文从空环境部署四川大学计算机复试模拟系统。系统由 FastAPI 应用、SQLite 和私有文件目录组成；上机代码隔离运行于 Docker；直播音视频通过 LiveKit 传输，录播由 Egress 合成并写入私有存储。AI 专家提问和热点趋势使用服务端配置的大模型 API；面试不再提供语音识别或点评，播报使用学员设备的本地系统语音。洛谷提交插件运行在用户浏览器中，不在服务器保存洛谷凭证。
 
 本手册覆盖两种部署：Mac 本机试用使用仓库提供的一键脚本；面向异地学员的公网网站需要受浏览器信任的 HTTPS，可使用域名或公网 IP 证书。公网直播另需可达的 WebRTC 媒体端口及 TURN 规划。`deploy/live-local` 只供本机使用，不能直接公开到互联网。
 
@@ -15,8 +15,8 @@
 | Redis | LiveKit 与 Egress 的任务协调 | 启用直播时必需 |
 | LiveKit Egress | 录制及生成课堂 MP4 | 启用录播时必需 |
 | LibreOffice、中文字体 | 将 PPT/PPTX 转成私有幻灯片预览 | 上传 Office 演示文稿时必需；PDF 可直接预览 |
-| FFmpeg | ASR 音频格式转换和分段 | 启用语音识别时必需 |
-| 阿里云百炼 API | AI 专家提问、点评、ASR、TTS、热点趋势 | 对应 AI 功能必需；其余系统可独立运行 |
+| FFmpeg | 课程视频与回放处理 | 启用相应视频处理功能时必需 |
+| 大模型 API | AI 专家提问、热点趋势 | 对应 AI 功能必需；其余系统可独立运行 |
 | SMTP 服务 | 邮箱验证码登录与敏感操作验证 | 启用邮箱登录时必需 |
 | HTTPS 反向代理及 TLS 证书 | 公网访问应用和 LiveKit WebSocket | 公网部署必需；本机回环访问不需要 |
 | TURN 服务 | UDP 受限网络中的媒体中继 | 公网部署强烈建议，校园网验收需要 |
@@ -40,7 +40,7 @@ chmod 600 config.toml
 sh scripts/prepare_judge.sh
 ```
 
-如需 AI 点评、ASR 或 TTS，在本机编辑被 Git 忽略的 `config.toml`，将 `[ai]`、`[asr]`、`[tts]` 中对应的 API Key 配好。三个模块可共用同一百炼 Key。启用邮箱验证码登录时，按[邮箱登录配置](email-login.md)补全 `[email_auth]` 并配置 SMTP 授权码。不要把密钥写入 `config.example.toml`、提交到 Git 或放进浏览器配置。
+如需 AI 专家提问或热点趋势，在本机编辑被 Git 忽略的 `config.toml`，配置 `[ai]` 中的 API Key。播报无需配置语音合成服务：在后台「大模型与语音服务」选择、试听本地音色；学员设备需安装中文语音。旧 `[asr]`、`[tts]` 配置不再使用，可移除。启用邮箱验证码登录时，按[邮箱登录配置](email-login.md)补全 `[email_auth]` 并配置 SMTP 授权码。不要把密钥写入 `config.example.toml`、提交到 Git 或放进浏览器配置。
 
 ### 启动与登录
 
@@ -402,7 +402,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 ```
 
-`/etc/scu/app.env` 只放应用需要的密钥环境变量，例如 `LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET`、`DASHSCOPE_API_KEY`、`ASR_API_KEY` 和 `SCU_SMTP_PASSWORD`。按使用功能添加，不需要的变量可省略；该文件不存在时 systemd 会忽略它。需要该文件时先用 `sudo install -o root -g root -m 0600 /dev/null /etc/scu/app.env` 创建，再通过 `sudoedit` 填写；systemd 管理进程读取后再启动应用，禁止把环境变量打印到部署日志。`/etc/scu/config.toml` 需要可由应用服务账号读取，但只允许管理用户修改。systemd 启用服务后检查 `systemctl status` 和 `journalctl -u`，确认只运行一个 Uvicorn worker。
+`/etc/scu/app.env` 只放应用需要的密钥环境变量，例如 `LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET`、`DASHSCOPE_API_KEY` 和 `SCU_SMTP_PASSWORD`。按使用功能添加，不需要的变量可省略；该文件不存在时 systemd 会忽略它。需要该文件时先用 `sudo install -o root -g root -m 0600 /dev/null /etc/scu/app.env` 创建，再通过 `sudoedit` 填写；systemd 管理进程读取后再启动应用，禁止把环境变量打印到部署日志。`/etc/scu/config.toml` 需要可由应用服务账号读取，但只允许管理用户修改。systemd 启用服务后检查 `systemctl status` 和 `journalctl -u`，确认只运行一个 Uvicorn worker。
 
 保存 unit 为 `/etc/systemd/system/scu-simulator.service` 后运行：
 

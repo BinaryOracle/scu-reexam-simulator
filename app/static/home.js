@@ -172,7 +172,7 @@ function renderHome() {
   const actions = el("div", "", "home-actions");
   for (const item of [
     ["training", "每日训练", "题库练习 · 连续签到", "◈"],
-    ["interview", "模拟面试", "PPT、语音回答与点评", "◉"],
+    ["interview", "模拟面试", "PPT、语音回答与录音复盘", "◉"],
     ["contest", "上机考试", "限时编程与在线评测", "</>"],
     ["coding", "算法带刷", "分阶段题单 · 每日一题", "⌘"],
   ]) {

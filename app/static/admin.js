@@ -1,4 +1,5 @@
 import { refreshBackupModules, setupBackups } from './admin-backups.js?v=20261122-restore-v2';
+import { SPEECH_PRESETS, speak, cancelSpeech } from './speech-output.mjs?v=20261208-local-speech-v2';
 export { refreshBackupModules };
 /** Account management UI. Backend APIs remain the source of authorization. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
@@ -158,9 +159,8 @@ export async function refreshQuestionBank() {
 let luoguSettingsRevision = 0;
 let feishuSettingsRevision = 0;
 const modelServiceMeta = {
-  interview: { title: '面试多模态模型', description: '用于专家提问与整场面试点评，可结合 PPT、回答文本和录音。', tag: '面试' },
-  asr: { title: '语音识别（ASR）', description: '将面试录音转写为文字，供面试记录与点评使用。', tag: '语音输入' },
-  tts: { title: '语音合成（TTS）', description: '播报专家问答环节生成的问题。', tag: '语音输出' },
+  interview: { title: '面试多模态模型', description: '根据用户 PPT 内容生成专家问题。', tag: '面试' },
+  speech: { title: '系统语音播报', description: '使用浏览器和操作系统提供的普通话音色，不调用语音合成服务。', tag: '语音输出' },
   trends: { title: '热点趋势分析', description: '根据公开来源生成 AI 技术趋势内容，可单独配置模型。', tag: '内容生成' },
 };
 let modelSettingsSnapshot = null;
@@ -210,9 +210,12 @@ function renderModelSettings(settings) {
     heading.append(el('strong', meta.title), el('span', meta.tag, 'model-service-tag'));
     main.append(heading, el('span', meta.description, 'model-service-description'));
     const details = el('span', '', 'model-service-details');
-    details.append(el('strong', service.model || '未设置模型'), el('span', service.base_url || '未设置接口地址'));
+    if (id === 'speech') {
+      const preset = SPEECH_PRESETS[service.preset] || SPEECH_PRESETS.zh_female_clear;
+      details.append(el('strong', preset.label), el('span', '浏览器系统语音'));
+    } else details.append(el('strong', service.model || '未设置模型'), el('span', service.base_url || '未设置接口地址'));
     const aside = el('span', '', 'model-service-aside');
-    aside.append(el('span', service.api_key_configured ? '密钥已配置 · ' + service.api_key_source : '尚未配置密钥', service.api_key_configured ? 'model-service-status configured' : 'model-service-status missing'), el('span', '›', 'model-service-arrow'));
+    aside.append(el('span', id === 'speech' ? '浏览器内置 · 无需密钥' : service.api_key_configured ? '密钥已配置 · ' + service.api_key_source : '尚未配置密钥', id === 'speech' || service.api_key_configured ? 'model-service-status configured' : 'model-service-status missing'), el('span', '›', 'model-service-arrow'));
     row.append(main, details, aside);
     row.addEventListener('click', () => openModelService(id));
     return row;
@@ -228,21 +231,32 @@ function openModelService(serviceName) {
   form.reset();
   $('modelServiceDialogTitle').textContent = meta.title;
   $('modelServiceDialogDescription').textContent = meta.description;
-  for (const field of ['base_url', 'model', 'provider', 'protocol', 'voice']) {
+  for (const field of ['base_url', 'model', 'preset']) {
     const input = form.querySelector('[name="' + field + '"]');
     if (input) input.value = service[field] || '';
   }
-  $('modelTtsFields').hidden = serviceName !== 'tts';
-  form.querySelector('[name="voice"]').required = serviceName === 'tts';
+  for (const field of ['base_url', 'model']) {
+    const input = form.querySelector('[name="' + field + '"]');
+    if (input) input.required = serviceName !== 'speech';
+  }
+  const presetInput = form.querySelector('[name="preset"]');
+  if (presetInput) presetInput.required = serviceName === 'speech';
+  $('modelTtsFields').hidden = serviceName !== 'speech';
+  form.querySelector('[name="preset"]').required = serviceName === 'speech';
+  $('modelModelFields').hidden = serviceName === 'speech';
+  $('modelKeyFields').hidden = serviceName === 'speech';
   const keyInput = form.querySelector('[name="api_key"]');
-  keyInput.value = '';
-  keyInput.placeholder = service.api_key_configured ? '••••••••••••••••' : '请输入 API Key';
-  $('modelServiceKeyStatus').textContent = service.api_key_configured
-    ? '当前使用：' + service.api_key_source + ' · 输入新密钥可替换'
-    : '尚未配置 API Key';
+  if (keyInput) {
+    keyInput.value = '';
+    keyInput.placeholder = service.api_key_configured ? '••••••••••••••••' : '请输入 API Key';
+  }
+  $('modelServiceKeyStatus').textContent = serviceName === 'speech'
+    ? '音色来自浏览器与操作系统已安装的语音；试听效果可能因设备而异。'
+    : service.api_key_configured ? '当前使用：' + service.api_key_source + ' · 输入新密钥可替换' : '尚未配置 API Key';
   const status = $('modelSettingsStatus');
   status.hidden = true;
   status.classList.remove('form-error');
+  $('speechPreview').hidden = serviceName !== 'speech';
   $('modelServiceDialog').showModal();
 }
 export async function refreshModelSettings() {
@@ -852,6 +866,19 @@ export function setupAdmin() {
   $('modelServiceDialog').addEventListener('cancel', event => {
     if ($('modelSettingsForm').dataset.saving === 'true') event.preventDefault();
   });
+  $('modelServiceDialog').addEventListener('close', cancelSpeech);
+  $('speechPreview').addEventListener('click', async () => {
+    const status = $('modelServiceKeyStatus');
+    const preset = $('modelSettingsForm').querySelector('[name="preset"]').value;
+    status.textContent = '正在加载本地音色…';
+    try {
+      const selected = await speak('你好，这是一段系统语音试听。欢迎使用知序模拟面试。', preset, {
+        isCurrent: () => $('modelServiceDialog').open,
+        onError: error => { status.textContent = error.message; },
+      });
+      if (selected) status.textContent = `实际音色：${selected.voiceName}${selected.fallback ? '（当前设备未安装该预设，使用本地中文音色）' : ''}`;
+    } catch (error) { status.textContent = error.message; }
+  });
   $("modelSettingsForm").addEventListener("submit", event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -859,13 +886,12 @@ export function setupAdmin() {
     const status = $("modelSettingsStatus");
     if (!activeModelService) return;
     const service = {};
-    const fields = ['base_url', 'model'];
-    if (activeModelService === 'tts') fields.push('provider', 'protocol', 'voice');
+    const fields = activeModelService === 'speech' ? ['preset'] : ['base_url', 'model'];
     for (const field of fields) {
       service[field] = form.querySelector('[name="' + field + '"]').value;
     }
-    const key = form.querySelector('[name="api_key"]').value;
-    if (key) service.api_key = key;
+    const key = form.querySelector('[name="api_key"]')?.value;
+    if (key && activeModelService !== 'speech') service.api_key = key;
     const changes = { [activeModelService]: service };
     form.dataset.saving = 'true'; save.disabled = true; $('cancelModelServiceEdit').disabled = true;
     $('closeModelServiceDialog').disabled = true; status.hidden = true;
@@ -874,14 +900,13 @@ export function setupAdmin() {
         renderModelSettings(settings);
         const updated = settings.services[activeModelService];
         const keyInput = form.querySelector('[name="api_key"]');
-        keyInput.value = '';
-        keyInput.placeholder = updated.api_key_configured ? '••••••••••••••••' : '请输入 API Key';
-        $('modelServiceKeyStatus').textContent = updated.api_key_configured
-          ? '当前使用：' + updated.api_key_source + ' · 输入新密钥可替换'
-          : '尚未配置 API Key';
+        if (keyInput) { keyInput.value = ''; keyInput.placeholder = updated.api_key_configured ? '••••••••••••••••' : '请输入 API Key'; }
+        $('modelServiceKeyStatus').textContent = activeModelService === 'speech'
+          ? '音色来自浏览器与操作系统已安装的语音；试听效果可能因设备而异。'
+          : updated.api_key_configured ? '当前使用：' + updated.api_key_source + ' · 输入新密钥可替换' : '尚未配置 API Key';
         status.textContent = '设置已保存，后续请求将使用新配置。';
         status.hidden = false; status.classList.remove('form-error');
-        notify('AI 服务设置已保存。');
+        notify('服务设置已保存。');
       }).catch(error => {
         status.textContent = error.message;
         status.hidden = false; status.classList.add('form-error');

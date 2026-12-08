@@ -45,7 +45,7 @@ def test_upload_waits_for_explicit_start_and_blocks_early_answers(client):
     assert uploaded.json()['started_at'] is None
     assert client.get(f'/api/interviews/{iid}/presentation/pages/1', headers=headers).status_code == 409
     assert client.put(f'/api/interviews/{iid}/answers/1', headers=headers,
-                      json={'transcript': '提前回答'}).status_code == 409
+                      json={'answer_text': '提前回答'}).status_code == 409
     assert client.post(f'/api/interviews/{iid}/answers/1/audio', headers=headers,
                        files={'file': ('a.webm', b'audio')}).status_code == 409
     started = client.post(f'/api/interviews/{iid}/start', headers=headers)
@@ -97,66 +97,18 @@ def test_deadline_survives_reloads_config_changes_and_exact_expiry(client, monke
     assert current['deadline_at'] == deadline
     assert client.post(f'/api/interviews/{iid}/start', headers=headers).json()['deadline_at'] == deadline
     assert client.put(f'/api/interviews/{iid}/answers/1', headers=headers,
-                      json={'transcript': '截止前保存'}).status_code == 200
+                      json={'answer_text': '截止前保存'}).status_code == 200
     monkeypatch.setattr(interview_clock, 'timestamp', lambda: deadline)
     current = client.get(f'/api/interviews/{iid}', headers=headers).json()
     assert current['status'] == 'expired' and current['remaining_seconds'] == 0
     assert client.get('/api/interviews', headers=headers).json()[0]['status'] == 'expired'
     for method, path, kwargs in [
-        ('put', '/answers/1', {'json': {'transcript': '截止后覆盖'}}),
+        ('put', '/answers/1', {'json': {'answer_text': '截止后覆盖'}}),
         ('post', '/answers/1/audio', {'files': {'file': ('a.webm', b'late')}}),
-        ('post', '/answers/1/transcribe', {}),
         ('post', '/teacher-question', {}),
         ('post', '/complete-introduction', {}),
     ]:
         assert getattr(client, method)(f'/api/interviews/{iid}{path}', headers=headers, **kwargs).status_code == 409
     assert upload(client, iid, headers).status_code == 409
-    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['answers'][0]['transcript'] == '截止前保存'
+    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['answers'][0]['answer_text'] == '截止前保存'
     assert client.get(f'/api/interviews/{iid}/presentation/pages/1', headers=headers).status_code == 200
-
-
-def test_expired_incomplete_interview_can_get_feedback_and_retry_after_ai_failure(client, monkeypatch):
-    from fastapi import HTTPException
-    from app.services import ai, interview_clock
-    from test_interview_completion import expert_interview
-    headers, iid = expert_interview(client, monkeypatch)
-    item = client.get(f'/api/interviews/{iid}', headers=headers).json()
-    assert client.put(f'/api/interviews/{iid}/answers/5', headers=headers,
-                      json={'transcript': '已保存的部分回答'}).status_code == 200
-    # An earlier fixed answer remains incomplete when the expert stage times out.
-    from app.db import connect
-    with connect() as db:
-        db.execute("UPDATE answers SET transcript='' WHERE interview_id=? AND stage=4", (iid,))
-    monkeypatch.setattr(interview_clock, 'timestamp', lambda: item['deadline_at'])
-    def unavailable(prompt, **kwargs):
-        raise HTTPException(503, 'AI 暂不可用')
-    monkeypatch.setattr(ai, 'chat', unavailable)
-    assert client.post(f'/api/interviews/{iid}/finish', headers=headers).status_code == 503
-    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['status'] == 'expired'
-    prompts = []
-    monkeypatch.setattr(ai, 'chat', lambda prompt, **kwargs: prompts.append(prompt) or '基于部分回答的点评')
-    response = client.post(f'/api/interviews/{iid}/finish', headers=headers)
-    assert response.status_code == 200, response.text
-    result = response.json()
-    assert result['status'] == 'finished' and result['timed_out']
-    assert result['ended_at'] == item['deadline_at']
-    assert result['answers'][4]['transcript'] == '已保存的部分回答'
-    assert '限时' in prompts[0] and '未完成' in prompts[0]
-    assert client.post(f'/api/interviews/{iid}/finish', headers=headers).json()['feedback'] == result['feedback']
-    assert len(prompts) == 1
-
-
-def test_asr_result_finishing_after_deadline_cannot_replace_answer(client, monkeypatch):
-    from app.services import ai, interview_clock
-    headers, item = started_interview(client)
-    iid = item['id']
-    client.put(f'/api/interviews/{iid}/answers/1', headers=headers, json={'transcript': '原回答'})
-    assert client.post(f'/api/interviews/{iid}/answers/1/audio', headers=headers,
-                       files={'file': ('a.webm', b'saved')}).status_code == 200
-    def slow_transcribe(path):
-        monkeypatch.setattr(interview_clock, 'timestamp', lambda: item['deadline_at'])
-        return '超时才返回的转写'
-    monkeypatch.setattr(ai, 'transcribe', slow_transcribe)
-    assert client.post(f'/api/interviews/{iid}/answers/1/transcribe', headers=headers).status_code == 409
-    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['answers'][0]['transcript'] == '原回答'
-    assert client.get(f'/api/interviews/{iid}/answers/1/audio', headers=headers).content == b'saved'

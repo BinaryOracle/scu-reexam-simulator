@@ -24,7 +24,7 @@ def prepare_intro(client, iid, headers):
     assert client.post(f'/api/interviews/{iid}/answers/1/audio', headers=headers,
         files={'file': ('answer.webm', b'audio', 'audio/webm')}).status_code == 200
     assert client.put(f'/api/interviews/{iid}/answers/1', headers=headers,
-        json={'transcript': '我的自我介绍'}).status_code == 200
+        json={'answer_text': '我的自我介绍'}).status_code == 200
     assert client.post(f'/api/interviews/{iid}/complete-introduction', headers=headers).status_code == 200
 
 
@@ -42,7 +42,7 @@ def test_new_interview_requires_deck_and_recorded_introduction(client):
     assert item['workflow_version'] == 5 and not item['intro_completed']
     assert item['presentation'] is None
     assert client.put(f'/api/interviews/{iid}/answers/2', headers=headers,
-        json={'transcript': '不能跳过开场'}).status_code == 409
+        json={'answer_text': '不能跳过开场'}).status_code == 409
     assert client.post(f'/api/interviews/{iid}/answers/1/audio', headers=headers,
         files={'file': ('a.webm', b'audio', 'audio/webm')}).status_code == 409
     assert client.post(f'/api/interviews/{iid}/complete-introduction', headers=headers).status_code == 409
@@ -52,7 +52,7 @@ def test_new_interview_requires_deck_and_recorded_introduction(client):
     assert client.get(f'/api/interviews/{iid}', headers=headers).json()['intro_completed']
     draw_questions(client, iid, headers)
     assert client.put(f'/api/interviews/{iid}/answers/2', headers=headers,
-        json={'transcript': 'English introduction'}).status_code == 200
+        json={'answer_text': 'English introduction'}).status_code == 200
     assert upload(client, iid, headers).status_code == 409
 
 
@@ -137,9 +137,9 @@ def test_replacing_ppt_clears_previous_introduction_and_finished_deck_is_immutab
     assert upload(client, iid, a).status_code == 200
     client.post(f'/api/interviews/{iid}/answers/1/audio', headers=a,
         files={'file': ('answer.webm', b'audio')})
-    client.put(f'/api/interviews/{iid}/answers/1', headers=a, json={'transcript': 'old deck'})
+    client.put(f'/api/interviews/{iid}/answers/1', headers=a, json={'answer_text': 'old deck'})
     response = upload(client, iid, a)
-    assert response.json()['answers'][0]['transcript'] == ''
+    assert response.json()['answers'][0]['answer_text'] == ''
     assert response.json()['answers'][0]['has_audio'] == 0
     with connect() as db:
         db.execute("UPDATE interviews SET status='finished' WHERE id=?", (iid,))

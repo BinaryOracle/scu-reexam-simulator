@@ -9,7 +9,7 @@
   {"id":"software-engineering","group":"笔试与机试","title":"每日训练 · 软件工程篇","summary":"复习软件工程基础、需求、设计、测试与项目管理。","stars":5,"kind":"view","view":"training","section":"written_c"},
   {"id":"exam-contests","group":"笔试与机试","title":"上机考试","summary":"查看考试安排、练习赛与提交记录。","stars":5,"kind":"view","view":"contest"},
   {"id":"exam-guide","group":"笔试与机试","title":"上机考试与 VJudge 练习指南","summary":"了解平台练习流程，按真题和算法主题训练。","stars":5,"kind":"external","url":"https://www.bilibili.com/video/BV1UqPQzXEmy/?spm_id_from=333.1387.homepage.video_card.click&vd_source=3cd7189878fe1460a8b3a9f98a91d21b"},
-  {"id":"interview-review","group":"面试准备","title":"模拟面试与整场复盘","summary":"上传个人 PPT，完成限时面试并查看语音回答点评。","stars":4,"kind":"view","view":"interview"},
+  {"id":"interview-review","group":"面试准备","title":"模拟面试与整场复盘","summary":"上传个人 PPT，完成限时面试并回听录音复盘。","stars":4,"kind":"view","view":"interview"},
   {"id":"professional-practice","group":"面试准备","title":"专业课问答训练","summary":"覆盖数据结构、操作系统和计算机网络。","stars":4,"kind":"view","view":"training","section":"interview"},
   {"id":"english-practice","group":"面试准备","title":"英文翻译与口语问答","summary":"使用题库进行段落翻译和英文问答练习。","stars":3,"kind":"view","view":"training","section":"interview"},
   {"id":"interview-format","group":"面试准备","title":"复试考察形式与考情分析","summary":"参考四川大学计算机学院电子信息专业复试考情。","stars":3,"kind":"external","url":"https://www.bilibili.com/video/BV1UukcBWEcE/?spm_id_from=333.1387"},

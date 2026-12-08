@@ -175,48 +175,25 @@ def load_config():
     for key, default in {
         'base_url': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         'model': 'qwen3.8-omni-flash', 'api_key': '', 'api_key_env': 'DASHSCOPE_API_KEY',
-        'request_timeout_seconds': 90, 'ffmpeg': 'ffmpeg', 'conversion_timeout_seconds': 30,
-        'max_audio_mb': 8, 'max_slide_pages': 60, 'slide_image_size': 768,
-        'max_context_chars': 120000, 'include_audio': True, 'include_slide_images': True,
+        'request_timeout_seconds': 90, 'max_slide_pages': 60, 'slide_image_size': 768,
+        'max_context_chars': 120000, 'include_slide_images': True,
     }.items():
         ai.setdefault(key, default)
-    tts = config.setdefault('tts', {})
-    for key, default in {
-        'enabled': True, 'provider': 'dashscope', 'protocol': 'dashscope_audio',
-        'base_url': 'https://dashscope.aliyuncs.com/api/v1',
-        'model': 'qwen-audio-3.1-tts-plus', 'voice': 'longanhuan_v3.1',
-        'format': 'wav', 'sample_rate': 24000, 'language_type': 'Chinese',
-        'api_key': '', 'api_key_env': 'DASHSCOPE_API_KEY', 'request_timeout_seconds': 60,
-        'max_audio_mb': 12, 'download_hosts': ['dashscope-result-bj.oss-cn-beijing.aliyuncs.com',
-            'dashscope-result-sh.oss-cn-shanghai.aliyuncs.com'],
-        'cache_lock_timeout_seconds': 90,
-    }.items():
-        tts.setdefault(key, default)
-    for section, fields in [('ai', ('request_timeout_seconds', 'conversion_timeout_seconds', 'max_audio_mb',
-                                   'max_slide_pages', 'slide_image_size', 'max_context_chars')),
-                            ('tts', ('request_timeout_seconds', 'max_audio_mb', 'cache_lock_timeout_seconds'))]:
-        for key in fields:
-            if type(config[section][key]) is not int or config[section][key] <= 0:
-                raise ValueError(f'{section}.{key} 必须是正整数')
-    for section, fields in [('ai', ('include_audio', 'include_slide_images')), ('tts', ('enabled',))]:
-        for key in fields:
-            if type(config[section][key]) is not bool:
-                raise ValueError(f'{section}.{key} 必须是布尔值')
-    if tts['provider'] not in ('dashscope', 'openai'):
-        raise ValueError('tts.provider 仅支持 dashscope 或 openai')
-    hosts = tts['download_hosts']
-    if not isinstance(hosts, list) or any(not isinstance(host, str) or not re.fullmatch(
-            r'[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', host) for host in hosts):
-        raise ValueError('tts.download_hosts 必须是精确域名列表，不得包含协议、端口或路径')
-    for section, fields in [('ai', ('model', 'api_key_env', 'ffmpeg')), ('tts', ('model', 'api_key_env', 'voice', 'language_type'))]:
-        for key in fields:
-            if not isinstance(config[section][key], str) or not config[section][key]:
-                raise ValueError(f'{section}.{key} 必须是非空字符串')
-    for section in ('ai', 'tts'):
-        url = config[section]['base_url']
-        parsed = urlsplit(url) if isinstance(url, str) else None
-        if not parsed or parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError(f'{section}.base_url 必须是 HTTP/HTTPS 接口地址')
+    for key in ('request_timeout_seconds', 'max_slide_pages', 'slide_image_size', 'max_context_chars'):
+        if type(ai[key]) is not int or ai[key] <= 0:
+            raise ValueError(f'ai.{key} 必须是正整数')
+    for key in ('include_slide_images',):
+        if type(config['ai'][key]) is not bool:
+            raise ValueError(f'ai.{key} 必须是布尔值')
+    for key in ('model', 'api_key_env'):
+        if not isinstance(config['ai'][key], str) or not config['ai'][key]:
+            raise ValueError(f'ai.{key} 必须是非空字符串')
+    parsed = urlsplit(ai['base_url']) if isinstance(ai['base_url'], str) else None
+    if not parsed or parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError('ai.base_url 必须是 HTTP/HTTPS 接口地址')
+    preset = config.setdefault('speech', {}).setdefault('preset', 'zh_female_clear')
+    if preset not in ('zh_female_clear', 'zh_female_warm', 'zh_male_calm', 'zh_male_clear'):
+        raise ValueError('speech.preset 必须为支持的本地音色预设')
     trends = config.setdefault('trends', {})
     for key, default in {
         'model': 'qwen3.7-plus', 'request_timeout_seconds': 300,
@@ -230,24 +207,10 @@ def load_config():
             raise ValueError(f'trends.{key} 必须在 1 到 {maximum} 之间')
     recording = config.setdefault('recording', {})
     for key, default in [('bitrate', 64000), ('checkpoint_seconds', 15),
-                         ('finalize_grace_seconds', 120), ('live_chunk_seconds', 5)]:
+                         ('finalize_grace_seconds', 120)]:
         recording.setdefault(key, default)
         if type(recording[key]) is not int or recording[key] <= 0:
             raise ValueError(f'recording.{key} 必须是正整数')
-    asr = config['asr']
-    asr.setdefault('api_key', '')
-    asr.setdefault('ffmpeg', 'ffmpeg')
-    asr.setdefault('conversion_timeout_seconds', 30)
-    asr.setdefault('request_timeout_seconds', 120)
-    asr.setdefault('max_segment_seconds', 30)
-    if type(asr['max_segment_seconds']) is not int or not 1 <= asr['max_segment_seconds'] <= 60:
-        raise ValueError('asr.max_segment_seconds 必须在 1 到 60 秒之间')
-    if type(asr['conversion_timeout_seconds']) is not int or asr['conversion_timeout_seconds'] <= 0:
-        raise ValueError('asr.conversion_timeout_seconds 必须是正整数')
-    if type(asr['request_timeout_seconds']) is not int or asr['request_timeout_seconds'] <= 0:
-        raise ValueError('asr.request_timeout_seconds 必须是正整数')
-    if not isinstance(asr['ffmpeg'], str) or not asr['ffmpeg']:
-        raise ValueError('asr.ffmpeg 必须指定可执行文件')
     presentation = config.setdefault('presentation', {})
     defaults = {'directory': 'data/presentations', 'max_mb': 25, 'max_pages': 60,
                 'converter': 'soffice', 'timeout_seconds': 60, 'render_size': 1440,

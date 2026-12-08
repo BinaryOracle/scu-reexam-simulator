@@ -46,10 +46,10 @@ def test_question_change_clears_prior_transcript_and_remains_private(client, mon
     path = f'/api/interviews/{iid}/professional-question'
     assert client.post(path, headers=alice, json={'subject': 'data_structures'}).status_code == 200
     assert client.put(f'/api/interviews/{iid}/answers/2', headers=alice,
-                      json={'transcript': 'I can answer this'}).status_code == 200
+                      json={'answer_text': 'I can answer this'}).status_code == 200
     changed = client.post(path, headers=alice, json={'subject': 'computer_networks'})
     assert changed.status_code == 200
-    assert changed.json()['answers'][1]['transcript'] == ''
+    assert changed.json()['answers'][1]['answer_text'] == ''
     assert client.post(path, headers=bob, json={'subject': 'computer_networks'}).status_code == 404
 
 

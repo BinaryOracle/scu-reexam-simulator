@@ -192,9 +192,6 @@ class ModelServiceUpdate(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     api_key: str | None = None
     clear_api_key: StrictBool = False
-    provider: Literal['dashscope', 'openai'] | None = None
-    protocol: Literal['dashscope_audio', 'dashscope_native'] | None = None
-    voice: str | None = Field(default=None, max_length=120)
 
     @field_validator('base_url')
     @classmethod
@@ -211,21 +208,25 @@ class ModelServiceUpdate(BaseModel):
             raise ValueError('模型服务地址必须是有效的 HTTP/HTTPS 地址，不含账号、参数或片段')
         return value.strip().rstrip('/')
 
-    @field_validator('model', 'voice')
+    @field_validator('model')
     @classmethod
     def validate_name(cls, value):
         if value is None:
             return value
         value = value.strip()
         if not value or any(ord(char) < 32 for char in value):
-            raise ValueError('模型名称和音色不能为空，且不能包含控制字符')
+            raise ValueError('模型名称不能为空，且不能包含控制字符')
         return value
+
+class SpeechSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    preset: str = Field(pattern='^(zh_female_clear|zh_female_warm|zh_male_calm|zh_male_clear)$')
+
 
 class ModelSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     interview: ModelServiceUpdate | None = None
-    asr: ModelServiceUpdate | None = None
-    tts: ModelServiceUpdate | None = None
+    speech: SpeechSettingsUpdate | None = None
     trends: ModelServiceUpdate | None = None
 
 
@@ -344,8 +345,7 @@ def update_model_settings(payload: ModelSettingsUpdate):
     changes = payload.model_dump(exclude_unset=True)
     allowed = {
         'interview': {'base_url', 'model', 'api_key', 'clear_api_key'},
-        'asr': {'base_url', 'model', 'api_key', 'clear_api_key'},
-        'tts': {'base_url', 'model', 'api_key', 'clear_api_key', 'provider', 'protocol', 'voice'},
+        'speech': {'preset'},
         'trends': {'base_url', 'model', 'api_key', 'clear_api_key'},
     }
     for service, fields in changes.items():

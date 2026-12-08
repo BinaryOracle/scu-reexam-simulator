@@ -15,7 +15,7 @@ def snapshot(tmp_path, version=5):
         document.save(deck / 'source.pdf')
     return {'interview': {'id': 1, 'workflow_version': version, 'status': 'active', 'ended_at': None},
             'presentation': {'directory': str(deck), 'name': 'candidate.pdf', 'pages': 2},
-            'answers': [{'id': 1, 'stage': 1, 'question': 'Introduce yourself', 'transcript': '',
+            'answers': [{'id': 1, 'stage': 1, 'question': 'Introduce yourself', 'answer_text': '',
                          'audio_path': None, 'subject': '', 'question_choices': 0}],
             'recordings': []}
 
@@ -68,30 +68,6 @@ def test_corrupt_ppt_and_context_overflow_fail_with_actionable_error(tmp_path, m
     with pytest.raises(HTTPException) as error:
         expert_context.build(item, purpose='question')
     assert error.value.status_code == 503 and '恢复' in error.value.detail
-
-
-def test_all_full_session_segments_precede_per_answer_audio_without_duplication(tmp_path, monkeypatch):
-    from app.services import ai, expert_context
-    item = snapshot(tmp_path)
-    for name in ('one.webm', 'two.webm', 'answer.webm'):
-        (tmp_path / name).write_bytes(name.encode())
-    item['answers'][0]['audio_path'] = str(tmp_path / 'answer.webm')
-    item['recordings'] = [
-        {'id': 'one', 'created': 1, 'audio_path': str(tmp_path / 'one.webm'), 'digest': 'first', 'transcript': '片段一'},
-        {'id': 'two', 'created': 2, 'audio_path': str(tmp_path / 'two.webm'), 'digest': 'second', 'transcript': '片段二'},
-        {'id': 'duplicate', 'created': 3, 'audio_path': str(tmp_path / 'two.webm'), 'digest': 'second', 'transcript': ''}]
-    calls = []
-    monkeypatch.setattr(ai, 'media_audio', lambda paths: calls.append(paths) or [{'type': 'input_audio', 'input_audio': {'data': 'audio'}}], raising=False)
-    result = expert_context.build(item, purpose='feedback')
-    assert calls == [[tmp_path / 'one.webm', tmp_path / 'two.webm']]
-    assert len([part for part in result.media if part['type'] == 'input_audio']) == 1
-    assert '片段一' in result.prompt and '片段二' in result.prompt
-    assert '证据不足' in expert_context.FEEDBACK_SYSTEM
-    assert '500 字' in expert_context.FEEDBACK_SYSTEM
-    assert '不要使用 Markdown 加粗标记' in expert_context.FEEDBACK_SYSTEM
-    item['recordings'] = []
-    expert_context.build(item, purpose='feedback')
-    assert calls[-1] == [tmp_path / 'answer.webm']
 
 
 def test_page_limit_rejects_instead_of_omitting_slides(tmp_path, monkeypatch):

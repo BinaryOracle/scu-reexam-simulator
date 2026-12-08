@@ -40,57 +40,13 @@ def test_v10_history_migration_preserves_only_known_saved_questions(client, choi
         assert json.loads(db.execute('SELECT question_history FROM answers WHERE interview_id=? AND stage=2', (iid,)).fetchone()[0]) == expected
 
 
-@pytest.mark.parametrize('stage,text', [
-    (1, '当前进入自我介绍环节。'), (2, '当前进入专业课问答环节。'),
-    (3, '当前进入英文翻译环节。'), (4, '当前进入英文问答环节。'),
-    (5, '当前进入专家问答环节。专家给出的问题为。'),
-])
-def test_stage_speech_uses_fixed_text_without_question_or_feedback_calls(client, monkeypatch, stage, text):
-    from app.services import ai
-    from app.db import connect
-    headers = login(client, 'alice')
-    iid = client.post('/api/interviews', headers=headers).json()['id']
-    prepare_intro(client, iid, headers)
-    if stage == 5:
-        with connect() as db:
-            db.execute('INSERT INTO answers(interview_id,stage,question) VALUES (?,5,?)', (iid, 'Saved expert question'))
-    spoken = []
-    monkeypatch.setattr(ai, 'synthesize', lambda text: spoken.append(text) or (b'RIFFstage', 'audio/wav'))
-    monkeypatch.setattr(ai, 'chat', lambda *args, **kwargs: pytest.fail('Stage introductions cannot generate questions or feedback'))
-    response = client.post(f'/api/interviews/{iid}/stage-speech/{stage}', headers=headers)
-    assert response.status_code == 200 and response.content == b'RIFFstage'
-    assert response.headers['cache-control'] == 'private, no-store'
-    assert spoken == [text]
-    assert client.get(f'/api/interviews/{iid}', headers=headers).json()['feedback'] is None
 
-
-def test_stage_speech_rejects_other_users_and_unavailable_stages_before_tts(client, monkeypatch):
-    from app.services import ai
-    headers = login(client, 'alice')
-    iid = client.post('/api/interviews', headers=headers).json()['id']
-    monkeypatch.setattr(ai, 'synthesize', lambda text: pytest.fail('Rejected request cannot call TTS'))
-    url = f'/api/interviews/{iid}/stage-speech/1'
-    assert client.post(url).status_code == 401
-    assert client.post(url, headers=login(client, 'bob')).status_code == 404
-    assert client.post(url, headers=login(client, 'manager')).status_code == 404
-    assert client.post(url, headers=headers).status_code == 409
-    assert upload(client, iid, headers).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/start', headers=headers).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/stage-speech/2', headers=headers).status_code == 409
-    assert client.post(f'/api/interviews/{iid}/answers/1/audio', headers=headers,
-                       files={'file': ('answer.webm', b'audio', 'audio/webm')}).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/complete-introduction', headers=headers).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/stage-speech/5', headers=headers).status_code == 409
-    assert client.post(f'/api/interviews/{iid}/stage-speech/6', headers=headers).status_code == 404
-
-
-def test_stage_speech_rechecks_owner_record_after_synthesis(client, monkeypatch):
-    from app.services import ai
-    headers = login(client, 'alice')
-    iid = client.post('/api/interviews', headers=headers).json()['id']
-    prepare_intro(client, iid, headers)
-    def synthesize(text):
-        assert client.delete(f'/api/interviews/{iid}', headers=headers).status_code == 204
-        return b'RIFFstage', 'audio/wav'
-    monkeypatch.setattr(ai, 'synthesize', synthesize)
-    assert client.post(f'/api/interviews/{iid}/stage-speech/1', headers=headers).status_code == 404
+def test_admin_can_select_browser_speech_preset(client):
+    headers = login(client, 'manager')
+    response = client.patch('/api/admin/model-settings', headers=headers,
+                            json={'speech': {'preset': 'zh_male_calm'}})
+    assert response.status_code == 200
+    assert response.json()['services']['speech']['preset'] == 'zh_male_calm'
+    assert client.get('/api/speech-settings').json()['preset'] == 'zh_male_calm'
+    services = response.json()['services']
+    assert set(services) == {'interview', 'trends', 'speech'}

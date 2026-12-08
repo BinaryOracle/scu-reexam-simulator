@@ -1,14 +1,11 @@
 """Shared interview reads; ownership and permissions belong to the caller."""
 import json
-import os
 import shutil
 from pathlib import Path
 from fastapi import HTTPException
 from app.config import load_config
 from app.services.presentation_template import metadata as template_metadata
 from app.services.interview_clock import timing, require_running
-from app.services.feedback import render_feedback
-from app.services import model_settings
 
 
 def seed_answers(db, iid):
@@ -24,7 +21,7 @@ def details(db, iid):
     if row is None:
         raise HTTPException(404, '面试不存在')
     result = dict(row)
-    result['feedback_html'] = render_feedback(result['feedback'])
+    result.pop('feedback', None)
     result.update(timing(row))
     presentation = db.execute('SELECT name,pages FROM presentations WHERE interview_id=?', (iid,)).fetchone()
     config = load_config()['presentation']
@@ -33,13 +30,11 @@ def details(db, iid):
     result['presentation'] = dict(presentation) if presentation else None
     result['intro_completed'] = bool(result['intro_completed'])
     result['recording_options'] = load_config()['recording']
-    asr = model_settings.resolve('asr', load_config())
-    result['server_asr_available'] = bool(asr['base_url'] and (asr.get('api_key') or os.getenv(asr['api_key_env'])))
     result['recordings'] = [dict(x) for x in db.execute('''SELECT id,created,
-        audio_path IS NOT NULL AS has_audio,finalized,transcript FROM interview_recordings
+        audio_path IS NOT NULL AS has_audio,finalized FROM interview_recordings
         WHERE interview_id=? ORDER BY created,id''', (iid,))]
     result['expert_stage'] = 5 if row['workflow_version'] >= 5 else len(load_config()['interview']['questions']) + 1
-    result['answers'] = [dict(x) for x in db.execute('''SELECT id,stage,question,transcript,subject,question_choices,question_history,
+    result['answers'] = [dict(x) for x in db.execute('''SELECT id,stage,question,answer_text,subject,question_choices,question_history,
         audio_path IS NOT NULL AS has_audio FROM answers WHERE interview_id=? ORDER BY stage''', (iid,))]
     for answer in result['answers']:
         answer['question_history'] = json.loads(answer['question_history'])
@@ -80,7 +75,6 @@ def active_interview(db, iid, user, *, preparing=False):
 def summary(row):
     """Return list fields with the same derived timeout state as interview details."""
     result = {key: row[key] for key in ('id', 'created', 'title')}
-    result['has_feedback'] = row['feedback'] is not None
     result.update(timing(row))
     return result
 

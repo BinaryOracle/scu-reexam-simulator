@@ -18,9 +18,6 @@ def client(tmp_path, monkeypatch):
                        (name, hash_password('password123'), name == 'manager', 1, 1))
         from app.services.admin_access import PERMISSION_IDS
         db.executemany("INSERT INTO admin_permissions SELECT id,? FROM users WHERE username='manager'", [(permission,) for permission in PERMISSION_IDS])
-    # Route fixtures use placeholder audio bytes; conversion is covered by provider tests.
-    from app.services import ai
-    monkeypatch.setattr(ai, 'media_audio', lambda paths: [{'type': 'input_audio', 'input_audio': {'data': 'route-test-audio'}}])
     from fastapi.testclient import TestClient
     from app.main import app
     with TestClient(app) as c: yield c
@@ -49,11 +46,11 @@ def test_interview_permissions_and_ai(client, monkeypatch):
     prepare_intro(client, iid, a)
     draw_questions(client, iid, a)
     for n in range(2,5):
-        assert client.put(f'/api/interviews/{iid}/answers/{n}',headers=a,json={'transcript':'我的回答'}).status_code == 200
+        assert client.put(f'/api/interviews/{iid}/answers/{n}',headers=a,json={'answer_text':'我的回答'}).status_code == 200
     assert client.post(f'/api/interviews/{iid}/teacher-question',headers=a).json()['question'] == '模型结果'
-    assert client.put(f'/api/interviews/{iid}/answers/5',headers=a,json={'transcript':'回答'}).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/finish',headers=a).json()['feedback'] == '模型结果'
-    assert client.put(f'/api/interviews/{iid}/answers/1',headers=a,json={'transcript':'修改'}).status_code == 409
+    assert client.put(f'/api/interviews/{iid}/answers/5',headers=a,json={'answer_text':'回答'}).status_code == 200
+    assert client.post(f'/api/interviews/{iid}/finish',headers=a).status_code == 404
+    assert client.put(f'/api/interviews/{iid}/answers/1',headers=a,json={'answer_text':'修改'}).status_code == 409
 
 def test_contest_access_and_hidden_cases(client, monkeypatch):
     from app.services import judge
@@ -393,7 +390,7 @@ def test_audio_saved_when_asr_unconfigured(client):
     assert upload(client, iid, a).status_code == 200
     assert client.post(f'/api/interviews/{iid}/start', headers=a).status_code == 200
     assert client.post(f'/api/interviews/{iid}/answers/1/audio',headers=a,files={'file':('a.webm',b'audio','audio/webm')}).status_code == 200
-    assert client.post(f'/api/interviews/{iid}/answers/1/transcribe',headers=a).status_code == 503
+    assert client.post(f'/api/interviews/{iid}/answers/1/transcribe',headers=a).status_code == 404
     assert client.get(f'/api/interviews/{iid}/answers/1/audio',headers=a).content == b'audio'
 
 def test_interview_record_can_be_renamed_and_deleted_with_its_files(client, tmp_path):

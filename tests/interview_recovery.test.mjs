@@ -15,9 +15,9 @@ test('saved audio counts as an answer even when transcription is unavailable', (
   assert.equal(context.answerIsComplete(item, { stage: 1, has_audio: true }), false);
   item.intro_completed = true;
   assert.equal(context.answerIsComplete(item, { stage: 1 }), true);
-  assert.equal(context.answerIsComplete(item, { stage: 2, transcript: '', has_audio: true }), true);
-  assert.equal(context.answerIsComplete(item, { stage: 3, transcript: 'answer' }), true);
-  assert.equal(context.answerIsComplete(item, { stage: 4, transcript: '  ' }), false);
+  assert.equal(context.answerIsComplete(item, { stage: 2, answer_text: '', has_audio: true }), true);
+  assert.equal(context.answerIsComplete(item, { stage: 3, answer_text: 'answer' }), true);
+  assert.equal(context.answerIsComplete(item, { stage: 4, answer_text: '  ' }), false);
 });
 
 test('history keeps timed-out interviews available for review without listing active sessions', () => {
@@ -103,34 +103,17 @@ test('a reselected deck after reload reuses its pending key and a different deck
   assert.notEqual(makeContext().keyFor({ ...file, name: 'new-deck.pdf' }), first);
 });
 
-test('an empty speech recognition result leaves an actionable persistent note', () => {
-  const notices = new Map();
-  const context = vm.createContext({ transcriptionNotices: notices });
-  const begin = source.indexOf('function rememberTranscriptionResult(');
-  const end = source.indexOf('\nfunction rememberInterview(', begin);
-  vm.runInContext(source.slice(begin, end) + '\nthis.remember = rememberTranscriptionResult;', context);
-  context.remember('3:2', '');
-  assert.match(notices.get('3:2'), /没有识别到语音内容/);
-  context.remember('3:2', '识别结果');
-  assert.equal(notices.has('3:2'), false);
-});
-
-test('recording health exposes backup and transcription failures without captions', () => {
+test('recording health exposes only backup failures', () => {
   const notice = { hidden: true, textContent: '' };
   const context = vm.createContext({
     document: { querySelectorAll: () => [] },
     $: id => id === 'interviewRecordingNotice' ? notice : null,
-    sessionAudio: { active: true, pending: false, backupError: '录音备份失败', liveError: '实时转写不可用' },
+    sessionAudio: { active: true, pending: false, backupError: '录音备份失败' },
   });
   const begin = source.indexOf('function updateRecordingStatus() {');
-  const end = source.indexOf('\nfunction receiveLiveText(', begin);
+  const end = source.indexOf('function allowInteraction()', begin);
   vm.runInContext(source.slice(begin, end) + '\nthis.update = updateRecordingStatus;', context);
   context.update();
   assert.equal(notice.hidden, false);
   assert.match(notice.textContent, /录音备份失败/);
-  assert.match(notice.textContent, /实时转写不可用/);
-  context.sessionAudio.backupError = '';
-  context.sessionAudio.liveError = '';
-  context.update();
-  assert.equal(notice.hidden, true);
 });

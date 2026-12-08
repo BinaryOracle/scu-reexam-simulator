@@ -8,14 +8,13 @@ from app.config import load_config
 from app.services.password_vault import decrypt_password, encrypt_password
 
 SETTING_KEY = 'ai_model_settings'
-SERVICES = ('interview', 'asr', 'tts', 'trends')
+SERVICES = ('interview', 'trends', 'speech')
 FIELDS = {
     'interview': ('base_url', 'model'),
-    'asr': ('base_url', 'model'),
-    'tts': ('base_url', 'model', 'provider', 'protocol', 'voice'),
+    'speech': ('preset',),
     'trends': ('base_url', 'model'),
 }
-SECTIONS = {'interview': 'ai', 'asr': 'asr', 'tts': 'tts', 'trends': 'trends'}
+SECTIONS = {'interview': 'ai', 'trends': 'trends', 'speech': 'speech'}
 
 
 def read(db):
@@ -58,10 +57,12 @@ def resolve(service, config=None, overrides=None):
     """Return deployment defaults merged with administrator overrides."""
     config = config or load_config()
     stored = _stored(config) if overrides is None else overrides
-    effective = (resolve('interview', config, stored) if service == 'trends'
-                 else _config_section(config, service))
-    if service == 'trends':
-        effective.update(config.get('trends', {}))
+    if service == 'speech':
+        effective = {'preset': config.get('speech', {}).get('preset', 'zh_female_clear')}
+    else:
+        effective = resolve('interview', config, stored) if service == 'trends' else _config_section(config, service)
+        if service == 'trends':
+            effective.update(config.get('trends', {}))
     values = stored.get(service, {})
     for field in FIELDS[service]:
         if field in values:
@@ -82,6 +83,9 @@ def public_settings(config=None, overrides=None):
         effective = resolve(service, config, stored)
         section_name = 'ai' if service == 'trends' else SECTIONS[service]
         section = config.get(section_name, {})
+        if service == 'speech':
+            result[service] = {'preset': effective['preset']}
+            continue
         encrypted = bool(values.get('api_key_encrypted'))
         configured_value = bool(section.get('api_key'))
         env_name = section.get('api_key_env', '')
@@ -107,6 +111,12 @@ def apply_update(db, current, updates):
     updated = {service: dict(current.get(service, {})) for service in SERVICES}
     for service, values in updates.items():
         if values is None:
+            continue
+        if service == 'speech':
+            preset = values.get('preset')
+            if preset not in {'zh_female_clear', 'zh_female_warm', 'zh_male_calm', 'zh_male_clear'}:
+                raise ValueError('不支持的系统语音音色')
+            updated[service]['preset'] = preset
             continue
         target = updated[service]
         clear_key = values.pop('clear_api_key', False)

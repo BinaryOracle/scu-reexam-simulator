@@ -73,11 +73,7 @@ model = "qwen3.8-omni-flash"
 api_key = ""
 api_key_env = "DASHSCOPE_API_KEY"
 request_timeout_seconds = 90
-ffmpeg = "ffmpeg"
-conversion_timeout_seconds = 30
-include_audio = true
 include_slide_images = true
-max_audio_mb = 8 # 合并压缩后的单个音频上限
 max_slide_pages = 60
 slide_image_size = 768
 max_context_chars = 120000
@@ -91,31 +87,9 @@ auto_refresh = true
 refresh_time = "06:00" # Asia/Shanghai
 retry_interval_minutes = 15
 
-[tts]
-enabled = true
-provider = "dashscope"
-protocol = "dashscope_audio"
-base_url = "https://dashscope.aliyuncs.com/api/v1" # 已验证北京公共接口；也可配置同地域 Workspace 专属地址
-model = "qwen-audio-3.1-tts-plus"
-voice = "longanhuan_v3.1"
-format = "wav"
-sample_rate = 24000
-api_key = ""
-api_key_env = "DASHSCOPE_API_KEY"
-request_timeout_seconds = 60
-max_audio_mb = 12
-cache_lock_timeout_seconds = 90 # 并发请求等待同一语音缓存生成的最长时间
-download_hosts = ["dashscope-result-bj.oss-cn-beijing.aliyuncs.com"]
-
-[asr]
-base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-model = "qwen3-asr-flash"
-api_key = ""
-api_key_env = "ASR_API_KEY"
-ffmpeg = "ffmpeg"
-conversion_timeout_seconds = 30
-request_timeout_seconds = 120
-max_segment_seconds = 30 # 长录音分段识别，避免整场音频超过单次 ASR 限制
+[speech]
+# 本地音色偏好，实际可用音色取决于学员设备；后台可试听与修改。
+preset = "zh_female_clear"
 
 [judge]
 image = "scu-judge:1"
@@ -150,7 +124,6 @@ source_url = "https://cs.scu.edu.cn/info/1266/19768.htm"
 bitrate = 64000
 checkpoint_seconds = 15
 finalize_grace_seconds = 120
-live_chunk_seconds = 5
 
 # 每日训练；后台管理的目标与默认每轮题数优先于此处初始值，用户可单次指定题量。
 [training]

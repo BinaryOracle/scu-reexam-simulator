@@ -33,4 +33,4 @@ def require_running(item):
     if item['started_at'] is None:
         raise HTTPException(409, '请先点击「开始本轮面试」，确认后开始十分钟计时')
     if timestamp() >= item['deadline_at']:
-        raise HTTPException(409, '面试时间已到，已停止作答；可查看已保存内容并生成点评')
+        raise HTTPException(409, '面试时间已到，已停止作答；可查看已保存内容')

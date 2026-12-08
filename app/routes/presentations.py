@@ -110,7 +110,7 @@ async def upload_presentation(iid: int, file: UploadFile = File(...), user=Depen
             db.execute('''INSERT INTO presentations(interview_id,directory,name,pages) VALUES (?,?,?,?)
                 ON CONFLICT(interview_id) DO UPDATE SET directory=excluded.directory,name=excluded.name,pages=excluded.pages''',
                 (iid, prepared['directory'], prepared['name'], prepared['pages']))
-            db.execute("UPDATE answers SET transcript='',audio_path=NULL WHERE interview_id=? AND stage=1", (iid,))
+            db.execute("UPDATE answers SET transcript='',answer_text='',audio_path=NULL WHERE interview_id=? AND stage=1", (iid,))
             result = details(db, iid)
     except BaseException:
         shutil.rmtree(prepared['directory'], ignore_errors=True)
@@ -159,11 +159,11 @@ def complete_introduction(iid: int, user=Depends(interview_user)):
         item = active_interview(db, iid, user)
         if item['workflow_version'] < 2:
             raise HTTPException(409, '历史面试使用原流程')
-        row = db.execute('''SELECT transcript,audio_path FROM answers WHERE interview_id=? AND stage=1''', (iid,)).fetchone()
+        row = db.execute('''SELECT answer_text,audio_path FROM answers WHERE interview_id=? AND stage=1''', (iid,)).fetchone()
         recorded = db.execute('SELECT 1 FROM interview_recordings WHERE interview_id=? AND audio_path IS NOT NULL', (iid,)).fetchone()
-        ready = (recorded or (row and row['audio_path'])) if item['workflow_version'] >= 4 else (row and row['audio_path'] and row['transcript'].strip())
+        ready = (recorded or (row and row['audio_path'])) if item['workflow_version'] >= 4 else (row and row['audio_path'])
         if not db.execute('SELECT 1 FROM presentations WHERE interview_id=?', (iid,)).fetchone() or not ready:
-            raise HTTPException(409, '请先上传 PPT，保存自我介绍录音并转写或填写回答，再完成本环节')
+            raise HTTPException(409, '请先上传 PPT 并保存自我介绍录音，再完成本环节')
         db.execute('UPDATE interviews SET intro_completed=1 WHERE id=?', (iid,))
         return details(db, iid)
 

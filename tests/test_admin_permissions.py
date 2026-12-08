@@ -207,11 +207,11 @@ def test_old_sessions_and_answers_survive_database_migration(tmp_path, monkeypat
     with TestClient(app) as client:
         response=client.get('/api/interviews/7',headers={'Authorization':'Bearer old-token'})
         assert response.status_code == 200
-        assert response.json()['answers'][0]['transcript'] == 'Answer'
+        assert response.json()['answers'][0]['answer_text'] == 'Answer'
         assert response.json()['workflow_version'] == 1
         assert response.json()['presentation'] is None
         assert client.put('/api/interviews/7/answers/1', headers={'Authorization':'Bearer old-token'},
-            json={'transcript':'旧流程可继续'}).status_code == 200
+            json={'answer_text':'旧流程可继续'}).status_code == 200
     with connect() as db:
         assert not db.execute('PRAGMA foreign_key_check').fetchall()
         assert db.execute('SELECT audio_path FROM answers').fetchone()[0]=='/old/audio.webm'
