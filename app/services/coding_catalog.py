@@ -12,6 +12,12 @@ from app.services.question_markdown import bind
 SELECT = '''SELECT q.*,s.title AS stage_title,s.active AS stage_active,s.position AS stage_position,
     u.username AS owner_name,u.is_admin AS owner_admin FROM coding_questions q
     JOIN coding_stages s ON s.id=q.stage_id LEFT JOIN users u ON u.id=q.owner_user_id'''
+LIST_SELECT = '''SELECT q.id,q.stage_id,q.title,q.topic,q.difficulty,q.stars,q.position,q.version,q.visibility,
+    q.review_status,q.review_reason,q.active,q.judge_mode,q.remote_platform,q.owner_user_id,s.title AS stage_title,
+    EXISTS (SELECT 1 FROM coding_submissions solved WHERE solved.user_id=? AND solved.question_id=q.id
+        AND solved.question_content_version=q.content_version AND solved.status='Accepted') AS solved,
+    EXISTS (SELECT 1 FROM coding_favorites favorite WHERE favorite.user_id=? AND favorite.question_id=q.id) AS favorited
+    FROM coding_questions q JOIN coding_stages s ON s.id=q.stage_id'''
 EDIT_FIELDS = ('stage_id', 'title', 'topic', 'difficulty', 'stars', 'position', 'statement', 'samples',
                'reference_code', 'reference_language', 'starter_codes', 'source_url', 'remote_problem_id',
                'remote_platform', 'judge_mode', 'source_info')
@@ -103,8 +109,19 @@ def serialize(db, row, uid):
     return result
 
 
+def serialize_list_item(row):
+    """Return fields used by a question-list card without rendering its statement."""
+    result = {key: row[key] for key in ('id', 'stage_id', 'title', 'topic', 'difficulty', 'stars', 'position',
+              'version', 'visibility', 'review_status', 'review_reason', 'judge_mode', 'remote_platform',
+              'owner_user_id', 'stage_title')}
+    result['active'] = bool(row['active'])
+    result['solved'] = bool(row['solved'])
+    result['favorited'] = bool(row['favorited'])
+    return result
+
+
 def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view='roadmap', page=1, page_size=20,
-                   topic='', stars=0, order='stage'):
+                   topic='', stars=0, order='stage', summary=False):
     clauses, values = ['q.deleted=0'], []
     if status is not None:
         clauses.append("(q.visibility='public' OR q.review_status='pending')")
@@ -159,9 +176,11 @@ def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view
         ordering = 'q.difficulty,' + stage_ordering
     elif order == 'stars':
         ordering = 'q.stars DESC,' + stage_ordering
-    rows = db.execute(SELECT + where + ' ORDER BY ' + ordering + ' LIMIT ? OFFSET ?',
-                      (*values, *order_values, page_size, (page - 1) * page_size)).fetchall()
-    items = [serialize(db, row, user['id']) for row in rows]
+    select = LIST_SELECT if summary else SELECT
+    prefix_values = (user['id'], user['id']) if summary else ()
+    rows = db.execute(select + where + ' ORDER BY ' + ordering + ' LIMIT ? OFFSET ?',
+                      (*prefix_values, *values, *order_values, page_size, (page - 1) * page_size)).fetchall()
+    items = [serialize_list_item(row) for row in rows] if summary else [serialize(db, row, user['id']) for row in rows]
     topic_rows = db.execute('SELECT DISTINCT q.topic FROM ' + SELECT.split(' FROM ', 1)[1] + topic_where +
                             ' AND q.topic<>? ORDER BY q.topic COLLATE NOCASE', (*topic_values, '')).fetchall()
     if status is not None:

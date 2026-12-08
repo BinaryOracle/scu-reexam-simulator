@@ -49,6 +49,17 @@ test('keeps the return-to-list action outside the collapsible statement pane', (
   assert.doesNotMatch(render, /statementHead\.append\(button\("← 返回题单"/);
 });
 
+test('keeps previous and next question controls compact and adjacent', () => {
+  const render = source.slice(source.indexOf('function renderWorkspace('), source.indexOf('function renderResult('));
+  assert.match(render, /coding-workspace-previous/);
+  assert.match(render, /coding-workspace-next/);
+  assert.match(render, /navigation\.append\(favorite, previousQuestion, nextQuestion\)/);
+  assert.match(styles, /\.coding-workspace-toolbar > :is\(\.coding-workspace-previous, \.coding-workspace-next\)\s*\{[^}]*min-height:\s*34px[^}]*font-size:\s*12px/s);
+  assert.match(render, /direction=\$\{direction\}/);
+  assert.match(appSource, /coding\.js\?v=20261208-question-nav-v1/);
+  assert.match(indexSource, /coding\.css\?v=20261208-question-nav-v1/);
+});
+
 test('shows submission details only from the submission-record dialog', () => {
   const render = source.slice(source.indexOf('function renderWorkspace('), source.indexOf('function renderResult('));
   assert.match(render, /const records = el\("div", "", "coding-submission-panel coding-record-list"\)/);

@@ -184,6 +184,27 @@ def questions(stage_id: str = Query('', max_length=100), q: str = Query('', max_
                                       page_size=page_size, topic=topic, stars=stars, order=order)
 
 
+@router.get('/api/coding/questions/{qid}/next')
+def next_question(qid: int, stage_id: str = Query('', max_length=100), q: str = Query('', max_length=300),
+                  mine: bool = False, view: Literal['roadmap', 'mine', 'solved', 'failed', 'favorites'] = 'roadmap',
+                  topic: str = Query('', max_length=100), stars: int = Query(0, ge=0, le=5),
+                  order: Literal['stage', 'difficulty', 'stars'] = 'stage',
+                  direction: Literal['next', 'previous'] = 'next', user=Depends(current_user)):
+    if not mine and view != 'mine':
+        require_coding(user)
+    with connect() as db:
+        catalog.require_access(db, qid, user['id'], practice=not (mine or view == 'mine'))
+        result = catalog.list_questions(db, user, stage_id=stage_id, q=q, mine=mine, view=view,
+                                        page=1, page_size=10000, topic=topic, stars=stars, order=order, summary=True)
+        ids = [item['id'] for item in result['items']]
+        try:
+            index = ids.index(qid)
+        except ValueError:
+            return {'question_id': None}
+        adjacent = index + (1 if direction == 'next' else -1)
+        return {'question_id': ids[adjacent] if 0 <= adjacent < len(ids) else None}
+
+
 @router.get('/api/coding/questions/{qid}')
 def question(qid: int, user=Depends(current_user)):
     with connect() as db:

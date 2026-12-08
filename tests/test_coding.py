@@ -37,6 +37,20 @@ def _approve(client, owner, admin, question):
     return result.json()
 
 
+def test_adjacent_question_navigation_respects_order_filters_and_edges(client):
+    alice, admin = login(client, 'alice'), login(client, 'manager')
+    stage = _stage(client, admin)
+    first = _question(client, admin, stage, official=True, title='第一题', topic='数组', position=0)
+    second = _question(client, admin, stage, official=True, title='第二题', topic='数组', position=1)
+    _question(client, admin, stage, official=True, title='其他主题', topic='字符串', position=2)
+    base = f"/api/coding/questions/{first['id']}/next?stage_id={stage['id']}&topic=数组"
+    assert client.get(base + '&direction=next', headers=alice).json()['question_id'] == second['id']
+    assert client.get(f"/api/coding/questions/{second['id']}/next?stage_id={stage['id']}&topic=数组&direction=previous",
+                      headers=alice).json()['question_id'] == first['id']
+    assert client.get(f"/api/coding/questions/{first['id']}/next?stage_id={stage['id']}&topic=数组&direction=previous",
+                      headers=alice).json()['question_id'] is None
+
+
 def _judge(monkeypatch):
     from app.services import coding_judge
     monkeypatch.setattr(coding_judge, 'availability', lambda: {'available': True, 'languages': ['cpp11', 'c', 'python3'], 'notice': '公开样例评测'})

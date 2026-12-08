@@ -265,7 +265,19 @@ function renderWorkspace(question, request, userId) {
   }, `button secondary coding-workspace-favorite${question.favorited ? " is-favorite" : ""}`);
   favorite.setAttribute("aria-pressed", String(Boolean(question.favorited)));
   favorite.setAttribute("aria-label", question.favorited ? "取消收藏题目" : "收藏题目");
-  navigation.append(favorite);
+  const moveQuestion = direction => async () => {
+    const params = new URLSearchParams({ stage_id: stageId, q: query, mine: String(mode === "mine"), view: mode,
+      topic, stars, order });
+    const result = await api(`/coding/questions/${question.id}/next?${params}&direction=${direction}`);
+    if (!active(request, userId)) return;
+    if (result.question_id) await openQuestion(result.question_id);
+    else notify(`当前题单没有${direction === "previous" ? "上一题" : "下一题"}了。`);
+  };
+  const previousQuestion = button("← 上一题", moveQuestion("previous"), "button secondary coding-workspace-previous");
+  previousQuestion.setAttribute("aria-label", "进入上一题");
+  const nextQuestion = button("下一题 →", moveQuestion("next"), "button secondary coding-workspace-next");
+  nextQuestion.setAttribute("aria-label", "进入下一题");
+  navigation.append(favorite, previousQuestion, nextQuestion);
   const columns = el("div", "", "problem-columns candidate-workspace"); columns.dataset.activePane = "statement";
   const restoreBar = el("div", "", "workspace-pane-restores"); const restoreControls = {}; const closeControls = {};
   for (const [pane, label] of [["statement", "题面"], ["editor", "代码区"], ["panels", "测试用例与运行结果"]]) {
