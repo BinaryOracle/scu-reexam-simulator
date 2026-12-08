@@ -11,6 +11,23 @@ def test_home_requires_auth_and_does_not_assign_daily_question(client):
     assert response.json()['daily']['checked_in'] is False
 
 
+def test_csp_historic_collection_seeds_distinct_questions_and_membership_titles(client):
+    alice = login(client, 'alice')
+    home = client.get('/api/coding/home', headers=alice)
+    assert home.status_code == 200, home.text
+    stage = next(item for item in home.json()['stages'] if item['id'] == 'csp-historic')
+    assert stage['total'] == 58
+    result = client.get('/api/coding/questions?stage_id=csp-historic&page_size=100', headers=alice)
+    assert result.status_code == 200, result.text
+    items = result.json()['items']
+    assert len(items) == 58
+    assert len({item['id'] for item in items}) == 58
+    assert all(item['display_title'].startswith('20') for item in items)
+    assert all(item['samples'] and item['judge_mode'] == 'samples' for item in items)
+    assert items[0]['display_title'].startswith('202305-1')
+    assert items[-1]['display_title'].startswith('202605-5')
+
+
 def _stage(client, admin, title='练习阶段', position=0):
     result = client.post('/api/admin/coding/stages', headers=admin,
                          json={'title': title, 'description': '按主题学习', 'position': position})
@@ -541,22 +558,22 @@ def test_collection_seed_labels_are_membership_scoped_and_preserve_overrides(cli
         'stages': [{'id': 'seed-fixture', 'title': '原题阶段', 'position': 1000}],
         'questions': [{'source_key': 'seed-fixture-q1', 'stage_id': 'seed-fixture', 'title': '共享原题',
                        'samples': [{'input': '1', 'output': '1'}]}],
-        'collections': [{'id': 'csp-historic', 'title': 'CSP 历年上机真题', 'description': '历年真题',
+        'collections': [{'id': 'test-collection', 'title': '测试集合', 'description': '历年真题',
                          'items': [{'question_key': 'seed-fixture-q1', 'display_title': '201503-5 最小花费'}]}]}))
     monkeypatch.setattr(coding_schema, 'ASSETS', tmp_path)
     with connect() as db:
         initialize_coding(db)
-        membership = db.execute("SELECT * FROM coding_stage_questions WHERE stage_id='csp-historic'").fetchone()
+        membership = db.execute("SELECT * FROM coding_stage_questions WHERE stage_id='test-collection'").fetchone()
         assert membership['display_title'] == '201503-5 最小花费'
-        db.execute("UPDATE coding_stage_questions SET position=9,display_title='管理员自定义题名' WHERE stage_id='csp-historic'")
+        db.execute("UPDATE coding_stage_questions SET position=9,display_title='管理员自定义题名' WHERE stage_id='test-collection'")
         initialize_coding(db)
-        saved = db.execute("SELECT position,display_title FROM coding_stage_questions WHERE stage_id='csp-historic'").fetchone()
+        saved = db.execute("SELECT position,display_title FROM coding_stage_questions WHERE stage_id='test-collection'").fetchone()
         assert tuple(saved) == (9, '管理员自定义题名')
-    result = client.get('/api/coding/questions?stage_id=csp-historic', headers=admin)
+    result = client.get('/api/coding/questions?stage_id=test-collection', headers=admin)
     assert result.status_code == 200, result.text
     assert result.json()['items'][0]['title'] == '共享原题'
     assert result.json()['items'][0]['display_title'] == '管理员自定义题名'
-    summary = client.get('/api/coding/questions?stage_id=csp-historic&summary=true', headers=admin)
+    summary = client.get('/api/coding/questions?stage_id=test-collection&summary=true', headers=admin)
     assert summary.status_code == 200, summary.text
     assert summary.json()['items'][0]['display_title'] == '管理员自定义题名'
 

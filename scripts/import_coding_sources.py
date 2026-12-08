@@ -298,6 +298,11 @@ def build():
         'description': '集中练习经典模版与常见考点。',
         'question_keys': template_keys,
     }]}
+    csp = read('csp-historic.json')
+    catalog['stages'].append(csp['stage'])
+    catalog['questions'].extend(item for item in csp['questions']
+                                if item['source_key'] not in {q['source_key'] for q in catalog['questions']})
+    catalog['collections'].append(csp['collection'])
     write('catalog.json', catalog)
     inventory = []
     for link in links:
@@ -361,6 +366,11 @@ def verify(catalog):
         assert question['statement'] and question['samples'], key
         if question['judge_mode'] != 'samples':
             assert question['remote_problem_id'], key
+            continue
+        if question['source_info'].get('kind') == 'public_problem_statement':
+            assert question['samples'], key
+            assert not question['reference_code'], key
+            sample_count += len(question['samples'])
             continue
         assert len(question['samples']) >= 3, key
         assert question['source_info']['reference_kind'] == 'runnable', key
