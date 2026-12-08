@@ -8,6 +8,7 @@ const contestSource = readFileSync(new URL('../app/static/contest.js', import.me
 const appSource = readFileSync(new URL('../app/static/app.js', import.meta.url), 'utf8');
 const indexSource = readFileSync(new URL('../app/static/index.html', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../app/static/coding.css', import.meta.url), 'utf8');
+const workspaceStyles = readFileSync(new URL('../app/static/workspace.css', import.meta.url), 'utf8');
 const adminSource = readFileSync(new URL('../app/static/coding-admin.js', import.meta.url), 'utf8');
 
 test('refreshes cached code-draft modules in the coding and contest workspaces', () => {
@@ -17,10 +18,10 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
   assert.match(contestSource, /draft-compat\.mjs\?v=20261121-cache-compat-v2/);
 });
 
-test('refreshes cached entry modules when the code-draft API changes', () => {
+test('refreshes cached entry modules for the pane focus fix', () => {
   assert.match(appSource, /contest\.js\?v=20261207-workspace-cases-v1/);
-  assert.match(appSource, /coding\.js\?v=20261207-workspace-cases-v1/);
-  assert.match(indexSource, /app\.js\?v=20261207-workspace-cases-v1/);
+  assert.match(appSource, /coding\.js\?v=20261208-hide-solution-source-v1/);
+  assert.match(indexSource, /workspace\.css\?v=20261208-pane-focus-priority-v1/);
 });
 
 test('refreshes the coding administration pagination assets', () => {
@@ -98,17 +99,18 @@ test('separates local runs from remote submissions and lets users edit test case
   assert.match(caseEditorSource, /outputGroup\.append/);
 });
 
-test('keeps the shared editor expanded while book reference code remains collapsed', () => {
+test('hides source attribution and reference code from problem descriptions', () => {
   const render = source.slice(source.indexOf('function renderWorkspace('), source.indexOf('function renderDiscussion('));
-  assert.match(render, /参考代码 · PDF 摘录/);
-  assert.match(render, /参考实现 · 建议完成后再查看/);
-  assert.match(render, /PDF 原文摘录/);
-  assert.match(render, /coding-book-code/);
+  assert.doesNotMatch(render, /coding-source-info|sourceInfo\.occurrences|参考实现|参考代码|reference_code_html|question\.reference_code|PDF 原文摘录/);
   assert.match(render, /const editor = el\("section", "", "panel editor-panel"\)/);
   assert.match(render, /editor\.append\(editorHead, area, footer\)/);
   assert.doesNotMatch(render, /coding-editor-foldout|coding-editor-summary|coding-editor-content/);
   assert.match(render, /提交 \$\{platformLabel\} 评测/);
-  assert.doesNotMatch(render, /coding-book-code[^;]*\.open\s*=\s*true/s);
+});
+
+test('keeps pane focus stronger than the narrow-screen active-pane selector', () => {
+  assert.match(workspaceStyles,
+    /\.candidate-workspace\[data-active-pane="statement"\]:not\(\[data-focused="editor"\]\):not\(\[data-focused="panels"\]\) > \.problem-statement/);
 });
 
 test('edits book reference code through the shared Markdown editor', () => {

@@ -311,28 +311,7 @@ function renderWorkspace(question, request, userId) {
   content.append(el("p", [question.topic, `难度 ${question.difficulty}/5`, "★".repeat(question.stars)].filter(Boolean).join(" · "), "coding-statement-meta"));
   if (question.statement_html) appendProblemStatement(content, question.statement_html); else content.append(el("pre", question.statement, "coding-statement-text"));
   if (/^https?:\/\//i.test(question.source_url || "")) { const link = el("a", question.judge_mode === "samples" ? "查看参考资料 ↗" : "查看原题与来源 ↗", "text-button"); link.href = question.source_url; link.target = "_blank"; link.rel = "noopener noreferrer"; content.append(link); }
-  const sourceInfo = question.source_info;
-  if (typeof sourceInfo === "string") content.append(el("p", sourceInfo, "coding-source-info"));
-  else if (sourceInfo) {
-    for (const source of sourceInfo.occurrences || []) content.append(el("p", `${source.file} · 第 ${source.page} 页${source.section ? ` · ${source.section}` : ""}`, "coding-source-info"));
-    if (sourceInfo.pdf_reference_code) {
-      const pdf = el("details", "", "coding-reference coding-book-code"); pdf.append(el("summary", "参考代码 · PDF 摘录"));
-      pdf.addEventListener("toggle", () => {
-        if (!pdf.open || pdf.querySelector("pre")) return;
-        pdf.append(el("p", "PDF 原文摘录，可能缺少上下文或完整输入输出，未经执行验证。", "muted"), el("pre", sourceInfo.pdf_reference_code));
-      }); content.append(pdf);
-    }
-  }
   if (question.content_notice) content.append(el("p", question.content_notice, "sample-unavailable"));
-  if (question.reference_code) {
-    const reference = el("details", "", "coding-reference coding-book-code"); reference.append(el("summary", "参考实现 · 建议完成后再查看"));
-    reference.addEventListener("toggle", () => {
-      if (!reference.open || reference.querySelector(".markdown-content, pre")) return;
-      reference.append(el("p", sourceInfo?.reference_note || "来源参考代码可能是算法片段；提交评测前请补齐输入输出和完整程序。", "muted"));
-      if (question.reference_code_html) appendProblemStatement(reference, question.reference_code_html);
-      else reference.append(el("pre", question.reference_code));
-    }); content.append(reference);
-  }
   const discussion = renderDiscussion(question, request, userId);
   discussion.id = `discussion-content-${question.id}`; discussion.hidden = true; discussion.setAttribute("role", "tabpanel"); discussion.setAttribute("aria-labelledby", discussionTab.id);
   const records = el("div", "", "coding-submission-panel coding-record-list");

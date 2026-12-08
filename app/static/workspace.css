@@ -213,7 +213,7 @@
     height: auto;
     min-height: 0;
   }
-  .candidate-workspace[data-active-pane="statement"] > .problem-statement { display: flex; }
+  .candidate-workspace[data-active-pane="statement"]:not([data-focused="editor"]):not([data-focused="panels"]) > .problem-statement { display: flex; }
   .candidate-workspace[data-statement-hidden="true"] > .problem-statement { display: none; }
   .candidate-workspace[data-focused="statement"] > .problem-statement { display: flex; height: 100%; }
   .candidate-workspace[data-focused="statement"] > .editor-stack { display: none; }
