@@ -1477,9 +1477,9 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
     panel.append(history);
   }
   if (compactTranscript && reviewing) {
-    reviewContainer.append(el("h3", `回答回顾 · ${stageName(answer, item)}`),
+    if (!isIntro) reviewContainer.append(el("h3", `回答回顾 · ${stageName(answer, item)}`),
       el("p", answer.transcript ? "结合录音回顾本环节的完整回答。" : "本环节暂无转写内容，可结合下方全程录音复盘。", "muted"), content);
-  } else if (!compactTranscript) panel.append(content);
+  } else if (!compactTranscript && !isIntro) panel.append(content);
   panel.append(footer);
   if (!reviewMode() && (isExpert ? !item.feedback : item.status !== "finished")) {
     const endActions = el("div", "", "interview-end-actions");
