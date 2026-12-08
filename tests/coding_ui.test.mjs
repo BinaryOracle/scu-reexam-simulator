@@ -22,11 +22,12 @@ test('refreshes cached entry modules for the pane focus fix', () => {
   assert.match(appSource, /contest\.js\?v=20261207-workspace-cases-v1/);
   assert.match(appSource, /coding\.js\?v=20261208-hide-solution-source-v1/);
   assert.match(indexSource, /workspace\.css\?v=20261208-pane-focus-priority-v1/);
+  assert.match(indexSource, /coding\.css\?v=20261208-pane-fullscreen-v1/);
 });
 
 test('refreshes the coding administration pagination assets', () => {
   assert.match(appSource, /coding-admin\.js\?v=20261206-admin-heading-v2/);
-  assert.match(indexSource, /coding\.css\?v=20261206-admin-heading-v2/);
+  assert.match(indexSource, /coding\.css\?v=20261208-pane-fullscreen-v1/);
 });
 
 test('uses a compact, labelled pagination control in coding administration', () => {
@@ -74,6 +75,10 @@ test('initializes the narrow workspace on the selected statement pane', () => {
   assert.match(render, /const columns = el\("div", "", "problem-columns candidate-workspace"\); columns\.dataset\.activePane = "statement"/);
   assert.match(render, /mobile\.children\[0\]\.classList\.add\("selected"\)/);
   assert.match(render, /columns\.dataset\.activePane = name/);
+});
+
+test('does not let the default statement pane override another pane focus', () => {
+  assert.match(styles, /\.coding-workspace \.candidate-workspace\[data-active-pane="statement"\]:not\(\[data-focused="editor"\]\):not\(\[data-focused="panels"\]\) > \.problem-statement\s*\{\s*display:\s*flex;/);
 });
 
 test('hides judge deployment details from students and disables unavailable sample judging', () => {

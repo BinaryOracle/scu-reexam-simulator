@@ -82,7 +82,7 @@
 .coding-statement-tab:focus-visible { outline: 2px solid #86a58f; outline-offset: -2px; }
 .coding-workspace .workspace-back { min-height: 28px; padding: 4px 9px; font-size: 11px; }
 .coding-workspace .candidate-workspace { --statement-size: .43; flex: 1 1 0; height: auto; min-height: 0; max-height: none; }
-.coding-workspace .candidate-workspace[data-active-pane="statement"] > .problem-statement { display: flex; }
+.coding-workspace .candidate-workspace[data-active-pane="statement"]:not([data-focused="editor"]):not([data-focused="panels"]) > .problem-statement { display: flex; }
 .coding-workspace .workspace-statement-content { padding: 16px 22px 26px; }
 .coding-workspace .workspace-statement-content img { display: block; width: auto; max-width: min(100%, 720px); max-height: 360px; height: auto; object-fit: contain; object-position: left center; margin: 16px auto; }
 .coding-statement-meta { margin: 0 0 16px; color: #927e6d; font-size: 11px; }
