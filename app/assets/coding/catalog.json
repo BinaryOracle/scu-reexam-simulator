@@ -28027,235 +28027,235 @@
       "items": [
         {
           "question_key": "csp-202305-1",
-          "display_title": "202305-1 重复局面 - 题目列表"
+          "display_title": "202305-1 重复局面"
         },
         {
           "question_key": "csp-202305-2",
-          "display_title": "202305-2 矩阵运算 - 题目列表"
+          "display_title": "202305-2 矩阵运算"
         },
         {
           "question_key": "csp-202305-3",
-          "display_title": "202305-3 解压缩 - 题目列表"
+          "display_title": "202305-3 解压缩"
         },
         {
           "question_key": "csp-202312-1",
-          "display_title": "202312-1 仓库规划 - 题目列表"
+          "display_title": "202312-1 仓库规划"
         },
         {
           "question_key": "csp-202312-2",
-          "display_title": "202312-2 因子化简 - 题目列表"
+          "display_title": "202312-2 因子化简"
         },
         {
           "question_key": "csp-202312-3",
-          "display_title": "202312-3 树上搜索 - 题目列表"
+          "display_title": "202312-3 树上搜索"
         },
         {
           "question_key": "csp-202312-4",
-          "display_title": "202312-4 宝藏 - 题目列表"
+          "display_title": "202312-4 宝藏"
         },
         {
           "question_key": "csp-202312-5",
-          "display_title": "202312-5 彩色路径 - 题目列表"
+          "display_title": "202312-5 彩色路径"
         },
         {
           "question_key": "csp-202403-1",
-          "display_title": "202403-1 词频统计 - 题目列表"
+          "display_title": "202403-1 词频统计"
         },
         {
           "question_key": "csp-202403-2",
-          "display_title": "202403-2 相似度计算 - 题目列表"
+          "display_title": "202403-2 相似度计算"
         },
         {
           "question_key": "csp-202403-3",
-          "display_title": "202403-3 化学方程式配平 - 题目列表"
+          "display_title": "202403-3 化学方程式配平"
         },
         {
           "question_key": "csp-202403-4",
-          "display_title": "202403-4 十滴水 - 题目列表"
+          "display_title": "202403-4 十滴水"
         },
         {
           "question_key": "csp-202403-5",
-          "display_title": "202403-5 文件夹合并 - 题目列表"
+          "display_title": "202403-5 文件夹合并"
         },
         {
           "question_key": "csp-202406-1",
-          "display_title": "202406-1 矩阵重塑（其一） - 题目列表"
+          "display_title": "202406-1 矩阵重塑（其一）"
         },
         {
           "question_key": "csp-202406-2",
-          "display_title": "202406-2 矩阵重塑（其二） - 题目列表"
+          "display_title": "202406-2 矩阵重塑（其二）"
         },
         {
           "question_key": "csp-202406-3",
-          "display_title": "202406-3 文本分词 - 题目列表"
+          "display_title": "202406-3 文本分词"
         },
         {
           "question_key": "csp-202406-4",
-          "display_title": "202406-4 货物调度 - 题目列表"
+          "display_title": "202406-4 货物调度"
         },
         {
           "question_key": "csp-202406-5",
-          "display_title": "202406-5 哥德尔机 - 题目列表"
+          "display_title": "202406-5 哥德尔机"
         },
         {
           "question_key": "csp-202409-1",
-          "display_title": "202409-1 密码 - 题目列表"
+          "display_title": "202409-1 密码"
         },
         {
           "question_key": "csp-202409-2",
-          "display_title": "202409-2 字符串变换 - 题目列表"
+          "display_title": "202409-2 字符串变换"
         },
         {
           "question_key": "csp-202409-3",
-          "display_title": "202409-3 补丁应用 - 题目列表"
+          "display_title": "202409-3 补丁应用"
         },
         {
           "question_key": "csp-202409-4",
-          "display_title": "202409-4 通讯延迟 - 题目列表"
+          "display_title": "202409-4 通讯延迟"
         },
         {
           "question_key": "csp-202409-5",
-          "display_title": "202409-5 木板切割 - 题目列表"
+          "display_title": "202409-5 木板切割"
         },
         {
           "question_key": "csp-202412-1",
-          "display_title": "202412-1 移动 - 题目列表"
+          "display_title": "202412-1 移动"
         },
         {
           "question_key": "csp-202412-2",
-          "display_title": "202412-2 梦境巡查 - 题目列表"
+          "display_title": "202412-2 梦境巡查"
         },
         {
           "question_key": "csp-202412-3",
-          "display_title": "202412-3 缓存模拟 - 题目列表"
+          "display_title": "202412-3 缓存模拟"
         },
         {
           "question_key": "csp-202412-4",
-          "display_title": "202412-4 跳房子 - 题目列表"
+          "display_title": "202412-4 跳房子"
         },
         {
           "question_key": "csp-202412-5",
-          "display_title": "202412-5 梦魔 - 题目列表"
+          "display_title": "202412-5 梦魔"
         },
         {
           "question_key": "csp-202503-1",
-          "display_title": "202503-1 数值积分 - 题目列表"
+          "display_title": "202503-1 数值积分"
         },
         {
           "question_key": "csp-202503-2",
-          "display_title": "202503-2 机器人饲养指南 - 题目列表"
+          "display_title": "202503-2 机器人饲养指南"
         },
         {
           "question_key": "csp-202503-3",
-          "display_title": "202503-3 模板展开 - 题目列表"
+          "display_title": "202503-3 模板展开"
         },
         {
           "question_key": "csp-202503-4",
-          "display_title": "202503-4 集体锻炼 - 题目列表"
+          "display_title": "202503-4 集体锻炼"
         },
         {
           "question_key": "csp-202503-5",
-          "display_title": "202503-5 收费标准评估 - 题目列表"
+          "display_title": "202503-5 收费标准评估"
         },
         {
           "question_key": "csp-202506-1",
-          "display_title": "202506-1 正态分布 - 题目列表"
+          "display_title": "202506-1 正态分布"
         },
         {
           "question_key": "csp-202506-2",
-          "display_title": "202506-2 机器人复健指南 - 题目列表"
+          "display_title": "202506-2 机器人复健指南"
         },
         {
           "question_key": "csp-202506-3",
-          "display_title": "202506-3 消息解码 - 题目列表"
+          "display_title": "202506-3 消息解码"
         },
         {
           "question_key": "csp-202506-4",
-          "display_title": "202506-4 月票发行 - 题目列表"
+          "display_title": "202506-4 月票发行"
         },
         {
           "question_key": "csp-202506-5",
-          "display_title": "202506-5 博物馆 - 题目列表"
+          "display_title": "202506-5 博物馆"
         },
         {
           "question_key": "csp-202509-1",
-          "display_title": "202509-1 蒙特卡洛 - 题目列表"
+          "display_title": "202509-1 蒙特卡洛"
         },
         {
           "question_key": "csp-202509-2",
-          "display_title": "202509-2 水印检查 - 题目列表"
+          "display_title": "202509-2 水印检查"
         },
         {
           "question_key": "csp-202509-3",
-          "display_title": "202509-3 HTTP 头信息 - 题目列表"
+          "display_title": "202509-3 HTTP 头信息"
         },
         {
           "question_key": "csp-202509-4",
-          "display_title": "202509-4 造题计划（上） - 题目列表"
+          "display_title": "202509-4 造题计划（上）"
         },
         {
           "question_key": "csp-202509-5",
-          "display_title": "202509-5 造题计划（下） - 题目列表"
+          "display_title": "202509-5 造题计划（下）"
         },
         {
           "question_key": "csp-202512-1",
-          "display_title": "202512-1 集合 - 题目列表"
+          "display_title": "202512-1 集合"
         },
         {
           "question_key": "csp-202512-2",
-          "display_title": "202512-2 数字变换 - 题目列表"
+          "display_title": "202512-2 数字变换"
         },
         {
           "question_key": "csp-202512-3",
-          "display_title": "202512-3 图片解码 - 题目列表"
+          "display_title": "202512-3 图片解码"
         },
         {
           "question_key": "csp-202512-4",
-          "display_title": "202512-4 C 形阵 - 题目列表"
+          "display_title": "202512-4 C 形阵"
         },
         {
           "question_key": "csp-202512-5",
-          "display_title": "202512-5 数据抢修 - 题目列表"
+          "display_title": "202512-5 数据抢修"
         },
         {
           "question_key": "csp-202603-1",
-          "display_title": "202603-1 平衡数 - 题目列表"
+          "display_title": "202603-1 平衡数"
         },
         {
           "question_key": "csp-202603-2",
-          "display_title": "202603-2 机器人项目管理 - 题目列表"
+          "display_title": "202603-2 机器人项目管理"
         },
         {
           "question_key": "csp-202603-3",
-          "display_title": "202603-3 进程通信 - 题目列表"
+          "display_title": "202603-3 进程通信"
         },
         {
           "question_key": "csp-202603-4",
-          "display_title": "202603-4 异或 - 题目列表"
+          "display_title": "202603-4 异或"
         },
         {
           "question_key": "csp-202603-5",
-          "display_title": "202603-5 旅游计划 - Easy Ver. - 题目列表"
+          "display_title": "202603-5 旅游计划 - Easy Ver."
         },
         {
           "question_key": "csp-202605-1",
-          "display_title": "202605-1 银行家舍入 - 题目列表"
+          "display_title": "202605-1 银行家舍入"
         },
         {
           "question_key": "csp-202605-2",
-          "display_title": "202605-2 机器人宿管指南 - 题目列表"
+          "display_title": "202605-2 机器人宿管指南"
         },
         {
           "question_key": "csp-202605-3",
-          "display_title": "202605-3 死锁优化 - 题目列表"
+          "display_title": "202605-3 死锁优化"
         },
         {
           "question_key": "csp-202605-4",
-          "display_title": "202605-4 石子游戏 - 题目列表"
+          "display_title": "202605-4 石子游戏"
         },
         {
           "question_key": "csp-202605-5",
-          "display_title": "202605-5 绝世好串 - 题目列表"
+          "display_title": "202605-5 绝世好串"
         }
       ]
     }

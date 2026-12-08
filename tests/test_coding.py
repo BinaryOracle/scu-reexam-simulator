@@ -26,6 +26,17 @@ def test_csp_historic_collection_seeds_distinct_questions_and_membership_titles(
     assert all(item['samples'] and item['judge_mode'] == 'samples' for item in items)
     assert items[0]['display_title'].startswith('202305-1')
     assert items[-1]['display_title'].startswith('202605-5')
+    assert items[0]['display_title'] == '202305-1 重复局面'
+    from app.db import connect, initialize
+    with connect() as db:
+        db.execute("UPDATE coding_questions SET title=title || ' - 题目列表' WHERE source_key='csp-202305-1'")
+        db.execute("UPDATE coding_stage_questions SET display_title=display_title || ' - 题目列表' WHERE stage_id='csp-historic'")
+    initialize()
+    with connect() as db:
+        question = db.execute("SELECT title FROM coding_questions WHERE source_key='csp-202305-1'").fetchone()
+        label = db.execute("SELECT display_title FROM coding_stage_questions WHERE stage_id='csp-historic' AND question_id=(SELECT id FROM coding_questions WHERE source_key='csp-202305-1')").fetchone()
+        assert question['title'] == 'CSP 202305-1 · 重复局面'
+        assert label['display_title'] == '202305-1 重复局面'
 
 
 def _stage(client, admin, title='练习阶段', position=0):

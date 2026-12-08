@@ -161,3 +161,8 @@ def initialize_coding(db):
                 display_title=CASE WHEN coding_stage_questions.display_title=''
                     THEN excluded.display_title ELSE coding_stage_questions.display_title END''',
                 (collection['id'], question['id'], position, display_title))
+    # Remove a stray directory label shipped by the first CSP seed import.
+    db.execute("""UPDATE coding_questions SET title=substr(title,1,length(title)-length(' - 题目列表'))
+        WHERE source_key LIKE 'csp-%' AND title LIKE '% - 题目列表'""")
+    db.execute("""UPDATE coding_stage_questions SET display_title=substr(display_title,1,length(display_title)-length(' - 题目列表'))
+        WHERE stage_id='csp-historic' AND display_title LIKE '% - 题目列表'""")
