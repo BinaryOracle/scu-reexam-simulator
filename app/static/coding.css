@@ -220,6 +220,11 @@
 .coding-admin-question h3 { font-size: 16px; margin: 0 0 7px; overflow-wrap: anywhere; }
 .coding-admin-question p { margin: 5px 0; font-size: 12px; }
 .coding-admin-question .coding-actions { flex: none; }
+.coding-stage-question-search, .coding-stage-question-source { display: block; width: 100%; min-height: 42px; margin: 14px 0; }
+.coding-stage-question-option { align-items: center; }
+.coding-stage-question-option label { display: inline-flex; align-items: center; gap: 8px; color: #756050; font-size: 13px; cursor: pointer; }
+.coding-stage-question-option input[type="checkbox"] { width: 17px; height: 17px; accent-color: #98553b; }
+.coding-stage-question-option input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .coding-dialog { width: min(900px, calc(100vw - 30px)); max-width: 900px; max-height: calc(100dvh - 30px); padding: 0; }
 .coding-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
 .coding-dialog .dialog-header, .coding-dialog .dialog-footer { flex: none; }

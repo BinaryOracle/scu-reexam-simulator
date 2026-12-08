@@ -338,6 +338,80 @@ def stages(db):
     return [dict(row) | {'active': bool(row['active'])} for row in db.execute('SELECT * FROM coding_stages ORDER BY position,id')]
 
 
+def list_stage_questions(db, stage_id, *, q='', source_stage_id='', page=1, page_size=20):
+    """List approved questions available to a stage, including current membership state."""
+    if not db.execute('SELECT 1 FROM coding_stages WHERE id=?', (stage_id,)).fetchone():
+        raise HTTPException(404, '阶段不存在')
+    clauses = ["q.deleted=0", "q.visibility='public'", "q.review_status='approved'"]
+    values = []
+    if q.strip():
+        clauses.append('(instr(lower(q.title),lower(?))>0 OR instr(lower(q.topic),lower(?))>0)')
+        values.extend([q.strip(), q.strip()])
+    if source_stage_id:
+        if not db.execute('SELECT 1 FROM coding_stages WHERE id=?', (source_stage_id,)).fetchone():
+            raise HTTPException(404, '筛选阶段不存在')
+        clauses.append('q.stage_id=?')
+        values.append(source_stage_id)
+    where = ' AND '.join(clauses)
+    total = db.execute(f'SELECT COUNT(*) FROM coding_questions q WHERE {where}', values).fetchone()[0]
+    rows = db.execute(f'''SELECT q.id,q.title,q.topic,q.difficulty,q.stars,q.stage_id AS primary_stage_id,
+        s.title AS primary_stage_title,q.active,
+        (q.stage_id=? OR EXISTS (SELECT 1 FROM coding_stage_questions m
+            WHERE m.stage_id=? AND m.question_id=q.id)) AS in_stage
+        FROM coding_questions q JOIN coding_stages s ON s.id=q.stage_id
+        WHERE {where} ORDER BY q.title COLLATE NOCASE,q.id LIMIT ? OFFSET ?''',
+        (stage_id, stage_id, *values, page_size, (page - 1) * page_size)).fetchall()
+    return {'items': [dict(row) | {'active': bool(row['active']), 'in_stage': bool(row['in_stage'])} for row in rows],
+            'total': total, 'page': page, 'page_size': page_size}
+
+
+def add_stage_questions(db, stage_id, question_ids):
+    """Add existing public questions to a stage without changing their primary stage."""
+    if not db.execute('SELECT 1 FROM coding_stages WHERE id=?', (stage_id,)).fetchone():
+        raise HTTPException(404, '阶段不存在')
+    if not question_ids:
+        raise HTTPException(422, '至少选择一道题目')
+    placeholders = ','.join('?' for _ in question_ids)
+    rows = db.execute(f'''SELECT id,stage_id FROM coding_questions
+        WHERE id IN ({placeholders}) AND deleted=0 AND visibility='public' AND review_status='approved' ''',
+        question_ids).fetchall()
+    by_id = {row['id']: row for row in rows}
+    if len(by_id) != len(set(question_ids)):
+        raise HTTPException(404, '部分题目不存在或尚未公开，请刷新题库后重试')
+    existing = db.execute('SELECT COALESCE(MAX(position),-1) FROM coding_stage_questions WHERE stage_id=?',
+                          (stage_id,)).fetchone()[0]
+    primary_max = db.execute('SELECT COALESCE(MAX(position),-1) FROM coding_questions WHERE stage_id=? AND deleted=0',
+                             (stage_id,)).fetchone()[0]
+    position = max(existing, primary_max) + 1
+    added = 0
+    for question_id in dict.fromkeys(question_ids):
+        row = by_id[question_id]
+        if row['stage_id'] == stage_id or db.execute(
+                'SELECT 1 FROM coding_stage_questions WHERE stage_id=? AND question_id=?',
+                (stage_id, row['id'])).fetchone():
+            continue
+        db.execute('INSERT INTO coding_stage_questions(stage_id,question_id,position) VALUES (?,?,?)',
+                   (stage_id, row['id'], position))
+        position += 1
+        added += 1
+    return {'added': added}
+
+
+def remove_stage_question(db, stage_id, question_id):
+    """Remove only a secondary stage membership; a question's primary stage remains intact."""
+    if not db.execute('SELECT 1 FROM coding_stages WHERE id=?', (stage_id,)).fetchone():
+        raise HTTPException(404, '阶段不存在')
+    question = db.execute('SELECT stage_id FROM coding_questions WHERE id=? AND deleted=0', (question_id,)).fetchone()
+    if not question:
+        raise HTTPException(404, '题目不存在')
+    if question['stage_id'] == stage_id:
+        raise HTTPException(409, '这是题目的原归属阶段，请先在题目管理中调整原归属阶段')
+    result = db.execute('DELETE FROM coding_stage_questions WHERE stage_id=? AND question_id=?',
+                        (stage_id, question_id))
+    if not result.rowcount:
+        raise HTTPException(404, '该题目不属于当前题单')
+
+
 def save_stage(db, data, stage_id=None):
     if stage_id is None:
         stage_id = 'custom-' + secrets.token_hex(8)

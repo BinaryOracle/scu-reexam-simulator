@@ -117,6 +117,10 @@ class StageEdit(Payload):
         return value.strip()
 
 
+class StageQuestionSelection(Payload):
+    question_ids: list[StrictInt] = Field(min_length=1, max_length=100)
+
+
 class Settings(Payload):
     questions_per_reward: StrictInt = Field(ge=1, le=10000)
     credits_per_reward: StrictInt = Field(ge=1, le=10000)
@@ -440,6 +444,32 @@ def delete_stage(stage_id: str, user=Depends(require_permission('coding'))):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         catalog.delete_stage(db, stage_id)
+    return Response(status_code=204)
+
+
+@router.get('/api/admin/coding/stages/{stage_id}/questions')
+def admin_stage_questions(stage_id: str, q: str = Query('', max_length=300),
+                          source_stage_id: str = Query('', max_length=100),
+                          page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+                          user=Depends(require_permission('coding'))):
+    with connect() as db:
+        return catalog.list_stage_questions(db, stage_id, q=q, source_stage_id=source_stage_id,
+                                            page=page, page_size=page_size)
+
+
+@router.post('/api/admin/coding/stages/{stage_id}/questions')
+def admin_add_stage_questions(stage_id: str, payload: StageQuestionSelection,
+                              user=Depends(require_permission('coding'))):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        return catalog.add_stage_questions(db, stage_id, payload.question_ids)
+
+
+@router.delete('/api/admin/coding/stages/{stage_id}/questions/{qid}', status_code=204)
+def admin_remove_stage_question(stage_id: str, qid: int, user=Depends(require_permission('coding'))):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        catalog.remove_stage_question(db, stage_id, qid)
     return Response(status_code=204)
 
 

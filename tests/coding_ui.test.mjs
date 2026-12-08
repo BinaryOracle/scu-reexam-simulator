@@ -26,8 +26,15 @@ test('refreshes cached entry modules for the pane focus fix', () => {
 });
 
 test('refreshes the coding administration pagination assets', () => {
-  assert.match(appSource, /coding-admin\.js\?v=20261206-admin-heading-v2/);
-  assert.match(indexSource, /coding\.css\?v=20261208-pane-fullscreen-v1/);
+  assert.match(appSource, /coding-admin\.js\?v=20261208-stage-question-picker-v1/);
+  assert.match(indexSource, /coding\.css\?v=20261208-stage-question-picker-v1/);
+});
+
+test('filters and adds existing questions to a stage without replacing their primary category', () => {
+  assert.match(adminSource, /button\("管理题目", \(\) => manageStageQuestions/);
+  assert.match(adminSource, /source_stage_id: sourceStage\.value/);
+  assert.match(adminSource, /method: "POST", body: JSON\.stringify\(\{ question_ids: \[\.\.\.selection\] \}\)/);
+  assert.match(adminSource, /coding-stage-question-option/);
 });
 
 test('uses a compact, labelled pagination control in coding administration', () => {
