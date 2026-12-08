@@ -1,9 +1,9 @@
 /** Local system voice preferences shared by interview prompts and admin auditions. */
 export const SPEECH_PRESETS = {
   zh_female_clear: { label: "清晰女声", candidates: ["Tingting", "婷婷", "Huihui", "慧慧"] },
-  zh_female_warm: { label: "温和女声", candidates: ["Meijia", "美佳", "Yaoyao", "瑶瑶", "Yating", "雅婷"] },
+  zh_female_warm: { label: "温和女声", candidates: ["Meijia", "美嘉", "美佳", "Yaoyao", "瑶瑶", "Yating", "雅婷"] },
   zh_male_calm: { label: "沉稳男声", candidates: ["Kangkang", "康康", "Li-mu", "李沐"] },
-  zh_male_clear: { label: "清朗男声", candidates: ["Yu-shu", "宇书", "Yunyang", "云扬"] },
+  zh_male_clear: { label: "清朗男声", candidates: ["Yu-shu", "语舒", "宇书", "Yunyang", "云扬"] },
 };
 let generation = 0;
 let activeUtterance = null;
@@ -30,6 +30,22 @@ async function installedVoices(synth) {
   });
 }
 
+function resolveVoice(voices, preset) {
+  const preference = SPEECH_PRESETS[preset] || SPEECH_PRESETS.zh_female_clear;
+  const preferred = preference.candidates.map(name => voices.find(voice => voice.name.toLowerCase().includes(name.toLowerCase()))).find(Boolean);
+  return { voice: preferred || voices.find(voice => /^zh[-_]CN$/i.test(voice.lang)) || voices[0], fallback: !preferred };
+}
+
+/** Report local preset availability using the same selection as actual playback. */
+export async function speechAvailability() {
+  const synth = window.speechSynthesis;
+  const voices = synth ? (await installedVoices(synth)).filter(voice => voice.localService && /^zh(?:-|_)/i.test(voice.lang)) : [];
+  return Object.entries(SPEECH_PRESETS).map(([preset, { label }]) => {
+    const { voice, fallback } = resolveVoice(voices, preset);
+    return { preset, label, voiceName: voice?.name || null, fallback };
+  });
+}
+
 /** Speak only with installed Chinese voices; report the actual voice and fallback. */
 export async function speak(text, preset = "zh_female_clear", { isCurrent = () => true, onError = () => {} } = {}) {
   const synth = window.speechSynthesis;
@@ -41,9 +57,7 @@ export async function speak(text, preset = "zh_female_clear", { isCurrent = () =
   if (task !== generation || !isCurrent()) return null;
   if (!voices.length)
     throw new Error("未检测到本地中文语音，请在系统语音设置中安装普通话音色后重新打开浏览器");
-  const preference = SPEECH_PRESETS[preset] || SPEECH_PRESETS.zh_female_clear;
-  const preferred = preference.candidates.map(name => voices.find(voice => voice.name.toLowerCase().includes(name.toLowerCase()))).find(Boolean);
-  const voice = preferred || voices.find(voice => /^zh[-_]CN$/i.test(voice.lang)) || voices[0];
+  const { voice, fallback } = resolveVoice(voices, preset);
   const utterance = new window.SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
@@ -57,5 +71,5 @@ export async function speak(text, preset = "zh_female_clear", { isCurrent = () =
   };
   activeUtterance = utterance;
   synth.speak(utterance);
-  return { voiceName: voice.name, fallback: !preferred };
+  return { voiceName: voice.name, fallback };
 }

@@ -5711,3 +5711,7 @@ td .badge {
 .feishu-oauth-status { padding: 14px 18px; border-radius: 12px; background: var(--bg-soft, #f4f5f2); font-size: 14px; }
 .feishu-oauth-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
 .feishu-oauth-result { max-width: 640px; margin: 12vh auto; padding: 32px; }
+
+.speech-install-help { margin-top: 14px; color: #796a5f; font-size: 12px; line-height: 1.8; }
+.speech-install-help summary { cursor: pointer; width: fit-content; color: var(--accent); }
+.speech-install-help p { margin: 10px 0 0; }

@@ -71,3 +71,30 @@ test('speech errors are actionable while intentional cancellation stays quiet', 
   b.spoken[0].onerror({ error: 'audio-busy' });
   assert.equal(errors.length, 1);
 });
+
+test('voice availability distinguishes installed presets from actual fallback voices', async () => {
+  const speech = await import('../app/static/speech-output.mjs');
+  browser([tingting, { name: '云端美佳', lang: 'zh-CN', localService: false }]);
+  assert.equal(typeof speech.speechAvailability, 'function');
+  const choices = await speech.speechAvailability();
+  assert.deepEqual(choices.map(({preset, voiceName, fallback}) => ({preset, voiceName, fallback})), [
+    {preset:'zh_female_clear',voiceName:'Tingting',fallback:false},
+    {preset:'zh_female_warm',voiceName:'Tingting',fallback:true},
+    {preset:'zh_male_calm',voiceName:'Tingting',fallback:true},
+    {preset:'zh_male_clear',voiceName:'Tingting',fallback:true},
+  ]);
+  const b = browser();
+  const pending = speech.speechAvailability();
+  b.load([tingting, {name:'Yu-shu',lang:'zh-CN',localService:true}]);
+  assert.equal((await pending).find(choice => choice.preset === 'zh_male_clear').fallback, false);
+});
+
+test('macOS localized Meijia and Yu-shu voices match their intended presets', async () => {
+  const meijia = {name:'美嘉',lang:'zh-TW',localService:true};
+  const yushu = {name:'语舒',lang:'zh-CN',localService:true};
+  const b = browser([tingting, meijia, yushu]);
+  assert.deepEqual(await speak('试听', 'zh_female_warm'), {voiceName:'美嘉',fallback:false});
+  assert.equal(b.spoken[0].voice, meijia);
+  assert.deepEqual(await speak('试听', 'zh_male_clear'), {voiceName:'语舒',fallback:false});
+  assert.equal(b.spoken[1].voice, yushu);
+});

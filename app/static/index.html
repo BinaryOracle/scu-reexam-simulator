@@ -8,7 +8,7 @@
     <script src="/static/browser-compat.js?v=20261126-uuid-v1"></script>
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=0.19.1" />
-    <link rel="stylesheet" href="/static/style.css?v=20261208-interview-quota" />
+    <link rel="stylesheet" href="/static/style.css?v=20261208-research-voices" />
     <link rel="stylesheet" href="/static/workspace.css?v=20261208-pane-focus-priority-v1" />
     <link rel="stylesheet" href="/static/contest-focus.css?v=20261115-contest-records-v2" />
     <link rel="stylesheet" href="/static/live.css?v=20261205-copy-preview-v1" />
@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="/static/training.css?v=20261205-settings-button-layout-v1" />
     <link rel="stylesheet" href="/static/leaderboard.css?v=20261117-weekly-leaderboard-v3" />
     <link rel="stylesheet" href="/static/service-packages.css?v=20261207-feishu-chat-refresh-v1" />
-    <link rel="stylesheet" href="/static/credits.css?v=20261208-interview-quota" />
+    <link rel="stylesheet" href="/static/credits.css?v=20261208-research-voices" />
     <link rel="stylesheet" href="/static/select-controls.css?v=20261116-v2" />
     <script>
       try {
@@ -1006,7 +1006,7 @@
         <div class="dialog-body model-service-edit-body">
           <p id="modelServiceDialogDescription" class="muted"></p>
           <div id="modelModelFields" class="model-setting-fields"><label>接口地址<input name="base_url" type="url" maxlength="500" required /></label><label>模型名称<input name="model" maxlength="200" required /></label></div>
-          <div id="modelTtsFields" class="model-tts-fields" hidden><label>播报音色<select name="preset" required><option value="zh_female_clear">清晰女声</option><option value="zh_female_warm">温和女声</option><option value="zh_male_calm">沉稳男声</option><option value="zh_male_clear">清朗男声</option></select></label><button id="speechPreview" type="button" class="button secondary">试听音色</button></div>
+          <div id="modelTtsFields" class="model-tts-fields" hidden><label>播报音色偏好<select name="preset" required><option value="zh_female_clear">清晰女声</option><option value="zh_female_warm">温和女声</option><option value="zh_male_calm">沉稳男声</option><option value="zh_male_clear">清朗男声</option></select></label><button id="speechPreview" type="button" class="button secondary">试听音色</button><details class="speech-install-help"><summary>为什么有音色不可用？如何安装？</summary><p>四项是音色偏好，并非已下载的四个声音。网站只能使用当前设备向浏览器提供的本地音色，无法替用户安装；后台的音色偏好不会给学员设备安装声音。</p><p>Mac：系统设置 → 辅助功能 → 朗读与语音（或朗读内容）→ 系统声音 → 管理声音，添加中文普通话声音。Windows：设置 → 时间和语言 → 语音 → 管理语音，添加中文语音。</p><p>安装后重新打开浏览器并试听。可优先查找婷婷、美嘉、Li-Mu 或语舒；名称和可选声音因系统版本而异。不可用时按选项标注的实际音色播放。</p></details></div>
           <div id="modelKeyFields"><label>API Key<input name="api_key" type="password" maxlength="4096" autocomplete="new-password" placeholder="请输入 API Key" /></label></div>
           <p id="modelServiceKeyStatus" class="model-service-key-status" role="status"></p>
         </div>
@@ -1014,6 +1014,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261208-interview-quota"></script>
+    <script type="module" src="/static/app.js?v=20261208-research-voices"></script>
   </body>
 </html>

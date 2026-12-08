@@ -82,3 +82,16 @@ def test_page_limit_rejects_instead_of_omitting_slides(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as error:
         expert_context.build(item, purpose='question')
     assert error.value.status_code == 413 and 'max_slide_pages' in error.value.detail
+
+
+def test_expert_request_prioritizes_research_pages_and_verifiable_contribution(tmp_path):
+    from app.services import expert_context
+    item = snapshot(tmp_path)
+    result = expert_context.build(item, purpose='question')
+    system = expert_context.QUESTION_SYSTEM
+    assert '科研经历页' in system and '严苛' in system
+    assert '个人贡献' in system and '消融' in system and '数据泄漏' in system
+    assert '不侮辱' in system and '不得虚构' in system
+    assert '单问题' in system and '没有科研' in system
+    assert '科研经历页' in result.prompt
+    assert 'Research: transaction isolation' in result.prompt

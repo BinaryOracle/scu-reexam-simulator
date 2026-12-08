@@ -1,5 +1,5 @@
 import { renderInterviewQuota } from "./interview-quota.js?v=20261208-interview-quota";
-import { speak, cancelSpeech } from "./speech-output.mjs?v=20261208-local-speech-v2";
+import { speak, cancelSpeech } from "./speech-output.mjs?v=20261208-research-voices";
 import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { SessionAudio, microphoneCheck, stopMicrophoneTest } from "./interview-audio.js?v=20261208-local-speech-v2";
 import {

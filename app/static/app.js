@@ -13,7 +13,7 @@ import {
   hasUnsavedWork,
   pauseInterviewAudio,
   clearInterviewState,
-} from "./interview.js?v=20261208-interview-quota";
+} from "./interview.js?v=20261208-research-voices";
 import {
   refreshContests,
   createContest,
@@ -22,7 +22,7 @@ import {
   setupContestCreation,
   requestJudgeSubmit,
 } from "./contest.js?v=20261207-workspace-cases-v1";
-import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261208-no-answer-review";
+import { clearVisiblePasswords, refreshUsers, refreshQuestionBank, refreshLuoguSettings, refreshFeishuSettings, refreshModelSettings, refreshBackupModules, setupAdmin } from "./admin.js?v=20261208-research-voices";
 import { refreshProfile, refreshReferrals, refreshVouchers, refreshInterviewShop, setupCredits } from "./credits.js?v=20261208-interview-quota";
 import { clearProfilePassword } from "./profile-account.js?v=20261122-profile-load-guard-v1";
 

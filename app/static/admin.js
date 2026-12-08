@@ -1,5 +1,5 @@
 import { refreshBackupModules, setupBackups } from './admin-backups.js?v=20261122-restore-v2';
-import { SPEECH_PRESETS, speak, cancelSpeech } from './speech-output.mjs?v=20261208-local-speech-v2';
+import { SPEECH_PRESETS, speechAvailability, speak, cancelSpeech } from './speech-output.mjs?v=20261208-research-voices';
 export { refreshBackupModules };
 /** Account management UI. Backend APIs remain the source of authorization. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
@@ -159,7 +159,7 @@ export async function refreshQuestionBank() {
 let luoguSettingsRevision = 0;
 let feishuSettingsRevision = 0;
 const modelServiceMeta = {
-  interview: { title: '面试多模态模型', description: '根据用户 PPT 内容生成专家问题。', tag: '面试' },
+  interview: { title: '面试多模态模型', description: '优先围绕 PPT 科研经历，严苛追问个人贡献与技术依据。', tag: '面试' },
   speech: { title: '系统语音播报', description: '使用浏览器和操作系统提供的普通话音色，不调用语音合成服务。', tag: '语音输出' },
   trends: { title: '热点趋势分析', description: '根据公开来源生成 AI 技术趋势内容，可单独配置模型。', tag: '内容生成' },
 };
@@ -222,6 +222,21 @@ function renderModelSettings(settings) {
   });
   list.replaceChildren(...rows);
 }
+let speechAvailabilityRevision = 0;
+async function refreshSpeechAvailability() {
+  const revision = ++speechAvailabilityRevision;
+  const choices = await speechAvailability();
+  if (revision !== speechAvailabilityRevision || activeModelService !== 'speech' || !$('modelServiceDialog').open) return;
+  const select = $('modelSettingsForm').querySelector('[name="preset"]');
+  for (const choice of choices) {
+    const option = [...select.options].find(option => option.value === choice.preset);
+    option.textContent = `${choice.label} · ${!choice.voiceName ? '无本地音色' : choice.fallback ? '本机不可用，使用 ' + choice.voiceName : '可用：' + choice.voiceName}`;
+  }
+  const selected = choices.find(choice => choice.preset === select.value);
+  $('modelServiceKeyStatus').textContent = selected?.voiceName
+    ? `实际音色：${selected.voiceName}${selected.fallback ? '。本机未检测到该偏好对应音色，将使用上述本地音色；可展开安装说明。' : ' · 当前设备可用'}`
+    : '未检测到本地中文音色，请按安装说明操作并重新打开浏览器。';
+}
 function openModelService(serviceName) {
   const service = modelSettingsSnapshot?.services[serviceName];
   if (!service) return;
@@ -251,13 +266,14 @@ function openModelService(serviceName) {
     keyInput.placeholder = service.api_key_configured ? '••••••••••••••••' : '请输入 API Key';
   }
   $('modelServiceKeyStatus').textContent = serviceName === 'speech'
-    ? '音色来自浏览器与操作系统已安装的语音；试听效果可能因设备而异。'
+    ? '这是音色偏好，实际使用每位用户设备上已安装的本地音色；不会由服务器下载。'
     : service.api_key_configured ? '当前使用：' + service.api_key_source + ' · 输入新密钥可替换' : '尚未配置 API Key';
   const status = $('modelSettingsStatus');
   status.hidden = true;
   status.classList.remove('form-error');
   $('speechPreview').hidden = serviceName !== 'speech';
   $('modelServiceDialog').showModal();
+  if (serviceName === 'speech') void refreshSpeechAvailability();
 }
 export async function refreshModelSettings() {
   const revision = ++modelSettingsRevision;
@@ -866,7 +882,14 @@ export function setupAdmin() {
   $('modelServiceDialog').addEventListener('cancel', event => {
     if ($('modelSettingsForm').dataset.saving === 'true') event.preventDefault();
   });
-  $('modelServiceDialog').addEventListener('close', cancelSpeech);
+  $('modelServiceDialog').addEventListener('close', () => { speechAvailabilityRevision++; cancelSpeech(); });
+  $('modelSettingsForm').querySelector('[name="preset"]').addEventListener('change', () => {
+    cancelSpeech();
+    void refreshSpeechAvailability();
+  });
+  window.speechSynthesis?.addEventListener('voiceschanged', () => {
+    if (activeModelService === 'speech' && $('modelServiceDialog').open) void refreshSpeechAvailability();
+  });
   $('speechPreview').addEventListener('click', async () => {
     const status = $('modelServiceKeyStatus');
     const preset = $('modelSettingsForm').querySelector('[name="preset"]').value;
@@ -876,7 +899,7 @@ export function setupAdmin() {
         isCurrent: () => $('modelServiceDialog').open,
         onError: error => { status.textContent = error.message; },
       });
-      if (selected) status.textContent = `实际音色：${selected.voiceName}${selected.fallback ? '（当前设备未安装该预设，使用本地中文音色）' : ''}`;
+      if (selected) status.textContent = `实际音色：${selected.voiceName}${selected.fallback ? '（本机未检测到该偏好对应音色，使用上述本地音色；可展开安装说明）' : ' · 当前设备可用'}`;
     } catch (error) { status.textContent = error.message; }
   });
   $("modelSettingsForm").addEventListener("submit", event => {
@@ -902,7 +925,7 @@ export function setupAdmin() {
         const keyInput = form.querySelector('[name="api_key"]');
         if (keyInput) { keyInput.value = ''; keyInput.placeholder = updated.api_key_configured ? '••••••••••••••••' : '请输入 API Key'; }
         $('modelServiceKeyStatus').textContent = activeModelService === 'speech'
-          ? '音色来自浏览器与操作系统已安装的语音；试听效果可能因设备而异。'
+          ? '这是音色偏好，实际使用每位用户设备上已安装的本地音色；不会由服务器下载。'
           : updated.api_key_configured ? '当前使用：' + updated.api_key_source + ' · 输入新密钥可替换' : '尚未配置 API Key';
         status.textContent = '设置已保存，后续请求将使用新配置。';
         status.hidden = false; status.classList.remove('form-error');
