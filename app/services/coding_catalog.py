@@ -97,6 +97,7 @@ def serialize(db, row, uid):
         result['samples'] = examples(row['statement'])
     result['starter_codes'] = json.loads(row['starter_codes'])
     result['source_info'] = json.loads(row['source_info'])
+    result['display_title'] = ''
     result['statement_html'] = render_statement(row['statement'])
     result['reference_code_html'] = render_statement(row['reference_code']) if row['reference_code'].strip() else ''
     result['active'] = bool(row['active'])
@@ -117,6 +118,7 @@ def serialize_list_item(row):
     result['active'] = bool(row['active'])
     result['solved'] = bool(row['solved'])
     result['favorited'] = bool(row['favorited'])
+    result['display_title'] = ''
     return result
 
 
@@ -181,6 +183,12 @@ def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view
     rows = db.execute(select + where + ' ORDER BY ' + ordering + ' LIMIT ? OFFSET ?',
                       (*prefix_values, *values, *order_values, page_size, (page - 1) * page_size)).fetchall()
     items = [serialize_list_item(row) for row in rows] if summary else [serialize(db, row, user['id']) for row in rows]
+    if stage_id:
+        labels = {row['question_id']: row['display_title'] for row in db.execute('''
+            SELECT question_id,display_title FROM coding_stage_questions
+            WHERE stage_id=? AND display_title<>'' ''', (stage_id,))}
+        for item in items:
+            item['display_title'] = labels.get(item['id'], '')
     topic_rows = db.execute('SELECT DISTINCT q.topic FROM ' + SELECT.split(' FROM ', 1)[1] + topic_where +
                             ' AND q.topic<>? ORDER BY q.topic COLLATE NOCASE', (*topic_values, '')).fetchall()
     if status is not None:

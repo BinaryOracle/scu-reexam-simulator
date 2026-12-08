@@ -30,7 +30,8 @@ def initialize_coding(db):
         '''CREATE TABLE IF NOT EXISTS coding_stage_questions(
             stage_id TEXT NOT NULL REFERENCES coding_stages(id) ON DELETE CASCADE,
             question_id INTEGER NOT NULL REFERENCES coding_questions(id) ON DELETE CASCADE,
-            position INTEGER NOT NULL CHECK(position>=0),PRIMARY KEY(stage_id,question_id))''',
+            position INTEGER NOT NULL CHECK(position>=0),display_title TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY(stage_id,question_id))''',
         'CREATE INDEX IF NOT EXISTS coding_stage_questions_question ON coding_stage_questions(question_id)',
         'CREATE INDEX IF NOT EXISTS coding_questions_stage ON coding_questions(stage_id,deleted,active,visibility,position)',
         'CREATE INDEX IF NOT EXISTS coding_questions_owner ON coding_questions(owner_user_id,review_status)',
@@ -91,6 +92,7 @@ def initialize_coding(db):
     for statement in statements:
         db.execute(statement)
     for table, column, declaration in (
+        ('coding_stage_questions', 'display_title', "TEXT NOT NULL DEFAULT ''"),
         ('coding_questions', 'content_version', 'INTEGER NOT NULL DEFAULT 1'),
         ('coding_questions', 'starter_codes', "TEXT NOT NULL DEFAULT '{}'"),
         ('coding_questions', 'remote_platform', "TEXT NOT NULL DEFAULT 'luogu' CHECK(remote_platform IN ('luogu','leetcode'))"),
@@ -140,10 +142,22 @@ def initialize_coding(db):
                 WHERE id=? AND description=?''',
                        (collection['description'], collection['id'],
                         '集中练习经典模版与常见考点；与原题单共用题目和学习进度。'))
-        for position, key in enumerate(dict.fromkeys(collection['question_keys'])):
+        items = collection.get('items', collection.get('question_keys', []))
+        normalized_items = []
+        for item in items:
+            if isinstance(item, str):
+                normalized_items.append((item, ''))
+            else:
+                normalized_items.append((item['question_key'], item.get('display_title', '')))
+        seen = set()
+        ordered_items = [item for item in normalized_items
+                         if not (item[0] in seen or seen.add(item[0]))]
+        for position, (key, display_title) in enumerate(ordered_items):
             question = db.execute('SELECT id FROM coding_questions WHERE source_key=?', (key,)).fetchone()
             if question is None:
                 raise ValueError(f'题单 {collection["id"]} 引用的题目不存在：{key}')
-            db.execute('''INSERT INTO coding_stage_questions(stage_id,question_id,position)
-                VALUES (?,?,?) ON CONFLICT(stage_id,question_id) DO NOTHING''',
-                (collection['id'], question['id'], position))
+            db.execute('''INSERT INTO coding_stage_questions(stage_id,question_id,position,display_title)
+                VALUES (?,?,?,?) ON CONFLICT(stage_id,question_id) DO UPDATE SET
+                display_title=CASE WHEN coding_stage_questions.display_title=''
+                    THEN excluded.display_title ELSE coding_stage_questions.display_title END''',
+                (collection['id'], question['id'], position, display_title))

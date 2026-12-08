@@ -20,7 +20,7 @@ test('refreshes cached code-draft modules in the coding and contest workspaces',
 
 test('refreshes cached entry modules for the pane focus fix', () => {
   assert.match(appSource, /contest\.js\?v=20261207-workspace-cases-v1/);
-  assert.match(appSource, /coding\.js\?v=20261208-hide-solution-source-v1/);
+  assert.match(appSource, /coding\.js\?v=20261208-collection-labels-v1/);
   assert.match(indexSource, /workspace\.css\?v=20261208-pane-focus-priority-v1/);
   assert.match(indexSource, /coding\.css\?v=20261208-pane-fullscreen-v1/);
 });
@@ -63,7 +63,7 @@ test('keeps previous and next question controls compact and adjacent', () => {
   assert.match(render, /navigation\.append\(favorite, previousQuestion, nextQuestion\)/);
   assert.match(styles, /\.coding-workspace-toolbar > :is\(\.coding-workspace-previous, \.coding-workspace-next\)\s*\{[^}]*min-height:\s*34px[^}]*font-size:\s*12px/s);
   assert.match(render, /direction=\$\{direction\}/);
-  assert.match(appSource, /coding\.js\?v=20261208-question-nav-v1/);
+  assert.match(appSource, /coding\.js\?v=20261208-collection-labels-v1/);
   assert.match(indexSource, /coding\.css\?v=20261208-question-nav-v1/);
 });
 

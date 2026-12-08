@@ -201,7 +201,8 @@ function questionRow(question, ordinal) {
   const row = el("div", "", "coding-question-row");
   const mark = el("span", question.solved ? "✓" : String(ordinal).padStart(2, "0"), `coding-solve-mark ${question.solved ? "solved" : ""}`);
   const main = el("div", "", "coding-question-main");
-  main.append(home.can_coding ? button(question.title, () => openQuestion(question.id), "coding-question-title") : el("strong", question.title));
+  const listTitle = question.display_title || question.title;
+  main.append(home.can_coding ? button(listTitle, () => openQuestion(question.id), "coding-question-title") : el("strong", listTitle));
   const tags = el("div", "", "coding-question-tags"); tags.append(el("span", question.topic), el("span", `难度 ${question.difficulty}/5`), el("span", question.judge_mode === "luogu" ? `${judgePlatform(question.remote_platform)?.label || "在线"}评测` : "公开样例练习"));
   if (mode === "mine") tags.append(badge(reviewLabels[question.review_status] || question.review_status, question.review_status === "approved" ? "green" : "gray"));
   main.append(tags);

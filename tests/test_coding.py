@@ -531,6 +531,36 @@ def test_seed_idempotency_preserves_admin_edits(client, tmp_path, monkeypatch):
         assert tuple(db.execute("SELECT title,position FROM coding_stages WHERE id='seed-fixture'").fetchone()) == ('阶段修订', 50)
 
 
+def test_collection_seed_labels_are_membership_scoped_and_preserve_overrides(client, tmp_path, monkeypatch):
+    import json
+    from app.db import connect
+    from app.services import coding_schema
+    from app.services.coding_schema import initialize_coding
+    admin = login(client, 'manager')
+    (tmp_path / 'catalog.json').write_text(json.dumps({
+        'stages': [{'id': 'seed-fixture', 'title': '原题阶段', 'position': 1000}],
+        'questions': [{'source_key': 'seed-fixture-q1', 'stage_id': 'seed-fixture', 'title': '共享原题',
+                       'samples': [{'input': '1', 'output': '1'}]}],
+        'collections': [{'id': 'csp-historic', 'title': 'CSP 历年上机真题', 'description': '历年真题',
+                         'items': [{'question_key': 'seed-fixture-q1', 'display_title': '201503-5 最小花费'}]}]}))
+    monkeypatch.setattr(coding_schema, 'ASSETS', tmp_path)
+    with connect() as db:
+        initialize_coding(db)
+        membership = db.execute("SELECT * FROM coding_stage_questions WHERE stage_id='csp-historic'").fetchone()
+        assert membership['display_title'] == '201503-5 最小花费'
+        db.execute("UPDATE coding_stage_questions SET position=9,display_title='管理员自定义题名' WHERE stage_id='csp-historic'")
+        initialize_coding(db)
+        saved = db.execute("SELECT position,display_title FROM coding_stage_questions WHERE stage_id='csp-historic'").fetchone()
+        assert tuple(saved) == (9, '管理员自定义题名')
+    result = client.get('/api/coding/questions?stage_id=csp-historic', headers=admin)
+    assert result.status_code == 200, result.text
+    assert result.json()['items'][0]['title'] == '共享原题'
+    assert result.json()['items'][0]['display_title'] == '管理员自定义题名'
+    summary = client.get('/api/coding/questions?stage_id=csp-historic&summary=true', headers=admin)
+    assert summary.status_code == 200, summary.text
+    assert summary.json()['items'][0]['display_title'] == '管理员自定义题名'
+
+
 def test_beijing_calendar_and_invalid_update_inputs(client, monkeypatch):
     from app.services import coding_practice
     from datetime import datetime, timezone, date
