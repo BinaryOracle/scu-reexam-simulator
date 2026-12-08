@@ -18,12 +18,6 @@ test("full-session playback uses an explicit seek slider instead of native brows
   assert.ok(!styles.includes(".session-playback-seek:disabled { cursor: wait"));
 });
 
-test("expanded answer review gets a larger reading area than the live answer editor", () => {
-  assert.ok(interview.includes('editor.classList.add("is-review")'));
-  assert.ok(styles.includes(".answer-editor.is-review .answer-transcript"));
-  assert.ok(styles.includes("min-height: min(320px, 45vh)"));
-});
-
 test("professional question history appears only when both old and new questions were saved", () => {
   assert.ok(interview.includes("questionHistory.length > 1"));
   assert.ok(!interview.includes("question_choices > 1) {\n    const history"));
@@ -50,7 +44,7 @@ test("dragging playback keeps its preview and cancellation restores the actual p
     notify() {},
   });
   const start = interview.indexOf("function formatPlaybackTime(");
-  const end = interview.indexOf("async function saveAnswer(", start);
+  const end = interview.indexOf("function renderAnswer(", start);
   vm.runInContext(`${interview.slice(start, end)}\nthis.make = sessionPlaybackControl;`, context);
   const control = context.make({ id: 1 }, { id: 1 }, 1, new Element("section"));
   const [audio, , current, seek] = control.children;

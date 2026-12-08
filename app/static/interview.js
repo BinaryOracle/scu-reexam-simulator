@@ -39,7 +39,6 @@ let timerDock = null;
 let timerFullscreenListener = null;
 let interviewClock = null;
 let preparationFile = null;
-const drafts = new Map();
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
@@ -84,8 +83,6 @@ async function switchStage(stage) {
   }
   uploading = true;
   try {
-
-    if (activeInterview.status !== "finished" && !activeInterview.timed_out) await saveDrafts();
     if (!reviewMode() && activeInterview.workflow_version >= 5 &&
         activeInterview.status !== "finished" && !activeInterview.timed_out && (stage === 3 || stage === 4))
       activeInterview = await api(`/interviews/${activeInterview.id}/draw-question/${stage}`, { method: "POST" });
@@ -99,7 +96,6 @@ const audioUrls = new Set();
 const sessionPlaybackUrls = new Set();
 let playbackPanel = null;
 let playbackSignature = null;
-const answerKey = (id, stage) => `${id}:${stage}`;
 const stageName = (answer, item) => answer.stage === item.expert_stage ? "专家问答"
   : answer.stage === 1 && item.workflow_version >= 2 ? "PPT 自我介绍"
   : (item.workflow_version >= 5 ? { 2: "专业课问答", 3: "英文翻译", 4: "英文问答" }[answer.stage] : null) || `第 ${answer.stage} 个环节`;
@@ -156,7 +152,7 @@ export function allowNavigation() {
   return true;
 }
 export function hasUnsavedWork() {
-  return sessionAudio.active || sessionAudio.pending || recording || uploading || ending || drafts.size > 0 || Boolean(preparationFile);
+  return sessionAudio.active || sessionAudio.pending || recording || uploading || ending || Boolean(preparationFile);
 }
 export function pauseInterviewAudio() {
   cancelStageSpeech();
@@ -331,7 +327,7 @@ function renderInterviewList() {
       emptyState(
         reviewMode() ? "还没有用户面试记录" : "你的第一次模拟，从这里开始",
         reviewMode()
-          ? "用户完成练习后，可在这里查看回答并回听录音。"
+          ? "用户完成练习后，可在这里查看面试题目并回听录音。"
           : "点击「开始新面试」，逐环节完成练习并保存录音。",
       ),
     );
@@ -382,7 +378,7 @@ function renderInterviewCard(item) {
     const bottom = el("div", "", "record-bottom");
     const actions = el("div", "", "record-actions");
     actions.append(button(
-      closed ? "查看回顾 →" : reviewMode() ? "查看回答 →" : "继续面试 →",
+      closed ? "查看回顾 →" : reviewMode() ? "查看记录 →" : "继续面试 →",
       () => openInterview(item.id),
       "text-button",
     ));
@@ -507,7 +503,7 @@ export async function openInterview(id, stage) {
     stage ||
     (item.status === "finished" ? 1 : null) ||
     (item.workflow_version >= 2 && !item.intro_completed ? 1 : null) ||
-    item.answers.find((a) => !a.answer_text.trim())?.stage ||
+    item.answers.find((answer) => !answerIsComplete(item, answer))?.stage ||
     item.answers[0]?.stage ||
     1;
   activeInterview = item;
@@ -711,9 +707,7 @@ function renderInterview() {
     if (!pointerInsideDrawer && !drawer.contains(event.relatedTarget)) setDrawerOpen(false);
   });
   workspace.append(drawer);
-  const answerReview = el("section", "", "panel answer-review-panel");
-  answerReview.id = "answerReview";
-  if (answer) workspace.append(renderAnswer(item, answer, readOnly, answerReview));
+  if (answer) workspace.append(renderAnswer(item, answer, readOnly));
   const recordingNotice = el("p", "", "field-hint");
   recordingNotice.id = "interviewRecordingNotice";
   recordingNotice.setAttribute("role", "status");
@@ -721,15 +715,6 @@ function renderInterview() {
   container.replaceChildren(topline, recordingNotice, workspace);
   renderInterviewTimer(item);
   updateRecordingStatus();
-  if (answerReview.childElementCount) container.append(answerReview);
-  const reviewTranscript = answerReview.querySelector(".answer-editor.is-review .answer-transcript");
-  if (reviewTranscript && !CSS.supports("field-sizing", "content")) {
-    requestAnimationFrame(() => {
-      if (!reviewTranscript.isConnected) return;
-      reviewTranscript.style.height = "auto";
-      reviewTranscript.style.height = `${Math.min(reviewTranscript.scrollHeight, window.innerHeight * 0.6)}px`;
-    });
-  }
   if (item.workflow_version >= 4) {
     const signature = JSON.stringify([item.id, readOnly, sessionAudio.active,
       sessionAudio.pending, item.recordings]);
@@ -753,7 +738,6 @@ async function enterExpert() {
   $("interviewDetail").inert = true;
   try {
     if (sessionAudio.active) await sessionAudio.checkpoint();
-    await saveDrafts();
     await api(`/interviews/${item.id}/teacher-question`, { method: "POST" });
     activeInterview = await api(`/interviews/${item.id}`);
     selectedStage = item.expert_stage;
@@ -774,13 +758,11 @@ async function endCurrentInterview({ automatic = false, returnStage = 1, showNot
   }
   const item = activeInterview;
   if (!item || item.status === "finished") return;
-  if (!automatic && !await confirmAction("确认结束本轮面试？系统会保存录音与回答并返回第一个面试环节。")) return;
+  if (!automatic && !await confirmAction("确认结束本轮面试？系统会保存录音并返回第一个面试环节。")) return;
   if (ending || activeInterview !== item || activeInterview?.status === "finished") return;
   ending = true;
   cancelStageSpeech();
   $("interviewDetail").inert = true;
-  const expired = item.timed_out || (interviewClock?.id === item.id &&
-    interviewClock.remaining - (performance.now() - interviewClock.anchor) / 1000 <= 0);
   try {
     if (item.workflow_version >= 4) {
       sessionAudio.stopCapture();
@@ -789,17 +771,13 @@ async function endCurrentInterview({ automatic = false, returnStage = 1, showNot
       if (current.recorder.state !== "inactive") current.recorder.stop();
       if (!await current.completed) throw new Error("录音未成功保存，请检查提示后重试。");
     }
-    if (item.started_at && !expired) {
-      try { await saveDrafts(); }
-      catch (error) { if (error.status !== 409) throw error; }
-    }
     activeInterview = await api(`/interviews/${item.id}/stop`, { method: "POST" });
     selectedStage = returnStage;
     if (item.workflow_version >= 4 && sessionAudio.current?.iid === item.id) {
       try { activeInterview = await sessionAudio.finalize() || activeInterview; }
       catch (error) { notify(`面试已结束，录音待上传：${error.message}。请重试保存或下载录音。`, "error"); }
     }
-    if (showNotice && !sessionAudio.pending) notify("本轮面试已结束，录音与回答已保存。");
+    if (showNotice && !sessionAudio.pending) notify("本轮面试已结束，录音已保存。");
   } finally {
     ending = false;
     $("interviewDetail").inert = false;
@@ -976,23 +954,7 @@ function sessionPlaybackControl(item, part, index, panel) {
   control.append(audio, toggle, current, seek, duration, mute, volume);
   return control;
 }
-async function saveAnswer(item, answer, value) {
-  await api(`/interviews/${item.id}/answers/${answer.stage}`, {
-    method: "PUT",
-    body: JSON.stringify({ answer_text: value }),
-  });
-  answer.answer_text = value;
-  const key = answerKey(item.id, answer.stage);
-  if (drafts.get(key) === value) drafts.delete(key);
-}
-async function saveDrafts() {
-  const item = activeInterview;
-  for (const answer of item.answers) {
-    const key = answerKey(item.id, answer.stage);
-    if (drafts.has(key)) await saveAnswer(item, answer, drafts.get(key));
-  }
-}
-function renderAnswer(item, answer, readOnly, reviewContainer) {
+function renderAnswer(item, answer, readOnly) {
   const panel = el("article", "", "panel answer-panel");
   const isIntro = item.workflow_version >= 2 && answer.stage === 1;
   const isExpert = answer.stage === item.expert_stage;
@@ -1010,8 +972,8 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
     el(
       "p",
       readOnly
-        ? "回顾回答，回听录音，关注可以改进的细节。"
-        : item.workflow_version >= 4 ? "全程录音已自动开启，请自然作答。" : "先整理思路，再自然表达；也可补充文字回答。",
+        ? "查看本环节题目，回听面试录音。"
+        : item.workflow_version >= 4 ? "全程录音已自动开启，请自然作答。" : "先整理思路，再自然表达。",
     ),
   );
   if (isExpert) {
@@ -1098,11 +1060,10 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
     const buttons = el("div", "", "subject-change-actions");
     for (const [subject, name] of Object.entries(subjectNames)) if (subject !== answer.subject) buttons.append(button(name, async () => {
       if (!allowInteraction()) return;
-      if (!await confirmAction("确认使用唯一一次换题机会？请选择另一门学科，原题文字回答将清空，全程录音保留。")) return;
+      if (!await confirmAction("确认使用唯一一次换题机会？请选择另一门学科，全程录音将保留。")) return;
       uploading = true;
       try {
         activeInterview = await api(`/interviews/${item.id}/professional-question`, { method: "POST", body: JSON.stringify({ subject }) });
-        drafts.delete(answerKey(item.id, 2));
         renderInterview();
       } finally { uploading = false; }
     }, "button secondary"));
@@ -1110,59 +1071,10 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
     changePanel = change;
   }
   const content = el("div", "", "answer-content");
-  const compactAnswer = item.workflow_version >= 4;
-  const editor = compactAnswer ? el("details", "", "answer-editor") : content;
-  if (compactAnswer) {
-    if (reviewing) editor.classList.add("is-review");
-    if (reviewing) editor.append(el("summary", "查看完整回答", "transcript-editor-toggle"));
-  }
-  const input = el("textarea", "", "answer-transcript");
-  const key = answerKey(item.id, answer.stage);
-  input.id = "answerTranscript";
-  input.value = drafts.get(key) ?? answer.answer_text;
-  input.readOnly = readOnly;
-  input.placeholder = "可记录文字回答，也可以仅录音并在回顾时试听。";
-  input.maxLength = 20000;
-  const status = el(
-    "span",
-    drafts.has(key)
-      ? "有修改尚未保存"
-      : answer.answer_text
-        ? "回答已保存"
-        : "等待作答",
-    `save-state${drafts.has(key) ? " dirty" : ""}`,
-  );
-  const label = el("div", "", "transcript-label");
-  const inputLabel = el("label", "文字回答");
-  inputLabel.htmlFor = input.id;
-  label.append(inputLabel, status);
-  const count = el("span", `${input.value.length} / 20000`);
-  input.addEventListener("input", () => {
-    if (input.value === answer.answer_text) drafts.delete(key);
-    else drafts.set(key, input.value);
-    status.textContent = drafts.has(key) ? "有修改尚未保存" : "回答已保存";
-    status.classList.toggle("dirty", drafts.has(key));
-    count.textContent = `${input.value.length} / 20000`;
-  });
-  if (!readOnly && item.workflow_version < 4 && !isIntro && !(isExpert && item.presentation)) content.append(recordingBar(item, answer));
-  editor.append(label, input);
-  const help = el("div", "", "transcript-help");
-  help.append(
-    el(
-      "span",
-      readOnly
-        ? "已提交的文字回答仅可查看。"
-        : isIntro
-          ? "可直接录音介绍，结束后自动保存。"
-          : "录音之外，也可在此记录文字回答。",
-    ),
-    count,
-  );
-  editor.append(help);
-  const actions = el("div", "", "answer-actions");
-  const left = el("div", "", "action-group");
-  if (answer.has_audio && (reviewing || !compactAnswer))
-    left.append(
+  if (!readOnly && item.workflow_version < 4 && !isIntro && !(isExpert && item.presentation))
+    content.append(recordingBar(item, answer));
+  if (answer.has_audio)
+    content.append(
       button(
         "▷ 回听录音",
         async () => {
@@ -1185,24 +1097,6 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
         "button secondary",
       ),
     );
-  actions.append(left);
-  if (!readOnly && !isIntro)
-    actions.append(
-      button(
-        "保存回答",
-        async () => {
-          if (!allowInteraction()) return;
-          await saveAnswer(item, answer, input.value);
-          renderInterview();
-          notify("回答已保存。");
-        },
-        "button primary",
-      ),
-    );
-  editor.append(actions);
-  if (compactAnswer) {
-    if (reviewing) content.append(editor);
-  }
   const footer = el("div", "", "stage-footer");
   const previous = button(
     "← 上一环节",
@@ -1216,21 +1110,16 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
       if (isExpert && !readOnly) { await endCurrentInterview(); return; }
       if (isIntro && !item.intro_completed && !readOnly) {
         uploading = true;
-        input.readOnly = true;
         try {
           if (item.workflow_version >= 4) {
             if (sessionAudio.active) await sessionAudio.checkpoint();
           }
-          await saveAnswer(item, answer, drafts.get(key) ?? input.value);
-          status.textContent = "回答已保存";
-          status.classList.remove("dirty");
           activeInterview = await api(
             `/interviews/${item.id}/complete-introduction`,
             { method: "POST" },
           );
         } finally {
           uploading = false;
-          input.readOnly = false;
         }
       }
       await switchStage(selectedStage + 1);
@@ -1262,10 +1151,7 @@ function renderAnswer(item, answer, readOnly, reviewContainer) {
     history.append(list);
     panel.append(history);
   }
-  if (compactAnswer && reviewing) {
-    if (!isIntro) reviewContainer.append(el("h3", `回答回顾 · ${stageName(answer, item)}`),
-      el("p", answer.answer_text ? "结合录音回顾本环节的完整回答。" : "本环节暂无文字回答，可结合下方全程录音复盘。", "muted"), content);
-  } else if (!compactAnswer && !isIntro) panel.append(content);
+  if (content.children.length) panel.append(content);
   panel.append(footer);
   if (!reviewMode() && item.status !== "finished" && !isExpert)
     panel.append(button("结束本轮面试", endCurrentInterview, "button secondary end-interview-button"));
@@ -1283,7 +1169,6 @@ function presentationControls() {
       renderInterview();
     },
     uploaded: (updated) => {
-      drafts.delete(answerKey(updated.id, 1));
       activeInterview = updated;
       renderInterview();
     },
@@ -1415,7 +1300,7 @@ function recordingBar(item, answer) {
           );
           answer.has_audio = 1;
           saved = true;
-          notify("录音已保存，可以回听或补充文字回答。");
+          notify("录音已保存，可以回听。");
         });
         uploading = false;
         completeRecording(saved);
@@ -1453,7 +1338,6 @@ export function clearInterviewState() {
   preparationFile = null;
   stopMicrophoneTest();
   sessionAudio.clear();
-  drafts.clear();
   clearPresentation();
   activeInterview = null;
   document.body.classList.remove("interview-immersive", "interview-shell-open");

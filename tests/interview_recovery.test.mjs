@@ -23,7 +23,7 @@ test('saved audio counts as an answer even when transcription is unavailable', (
 test('history keeps timed-out interviews available for review without listing active sessions', () => {
   assert.match(source, /interviewItems = allItems\.filter\(item => item\.status === "finished" \|\| item\.status === "expired"\)/);
   assert.match(source, /const closed = item\.status === "finished" \|\| item\.status === "expired"/);
-  assert.match(source, /closed \? "查看回顾 →" : reviewMode\(\) \? "查看回答 →" : "继续面试 →"/);
+  assert.match(source, /closed \? "查看回顾 →" : reviewMode\(\) \? "查看记录 →" : "继续面试 →"/);
 });
 
 test('keeps the interview search toolbar exclusive to the records list', async () => {
