@@ -13,7 +13,7 @@ import {
   hasUnsavedWork,
   pauseInterviewAudio,
   clearInterviewState,
-} from "./interview.js?v=20261207-interview-delete-v1";
+} from "./interview.js?v=20261208-hide-intro-transcript-v1";
 import {
   refreshContests,
   createContest,
