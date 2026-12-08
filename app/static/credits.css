@@ -150,8 +150,22 @@
 .account-admin-note { margin: 22px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: 12px; color: #8a6748; line-height: 1.7; }
 .user-profile .avatar { flex-shrink: 0; cursor: pointer; }
 .user-profile .avatar:hover { box-shadow: 0 0 0 3px #a3423418; }
-.interview-quota { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border: 1px solid #e7d9c7; border-radius: 10px; margin-bottom: 18px; background: #fffaf2; color: #937657; font-size: 12px; }
-.interview-quota .text-button { color: var(--accent); }
+.interview-page-heading > div:first-child { flex: 1; min-width: 0; }
+.interview-page-heading > .button { flex-shrink: 0; }
+.interview-quota { flex-shrink: 0; max-width: 100%; margin-left: auto; padding: 4px 22px 4px 0; border-right: 1px solid var(--line); }
+.interview-quota-balance { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 22px; color: #67564b; font-size: 12px; font-weight: 550; }
+.interview-quota-count { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.interview-quota-count strong { color: var(--accent); font-size: 30px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.interview-quota-count > span { color: #77675b; font-size: 12px; }
+.interview-quota-details { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 9px; color: #89786a; font-size: 11px; }
+.interview-quota-details .text-button { padding: 3px 0; color: var(--accent); font-size: 11px; white-space: nowrap; }
+.interview-quota.is-empty .interview-quota-count strong { color: #a05c45; }
+@media (max-width: 1000px) {
+  .interview-page-heading { flex-wrap: wrap; }
+  .interview-page-heading > div:first-child { flex-basis: 100%; }
+  .interview-quota { margin-left: 0; border-right: 0; padding: 4px 0; }
+  .interview-page-heading > .button { margin-top: 0; margin-left: auto; }
+}
 @media (max-width: 1050px) {
   .credit-admin-grid { grid-template-columns: 1fr; }
   .voucher-toolbar { flex-wrap: wrap; }
@@ -177,7 +191,9 @@
   .credit-package-grid { grid-template-columns: 1fr; }
   .redeem-form { flex-direction: column; }
   .redeem-form input { font-size: 11px; }
-  .interview-quota { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .interview-quota-balance { gap: 14px; }
+  .interview-quota-count strong { font-size: 26px; }
+  .interview-quota-details { gap: 4px 10px; }
 }
 
 @media (max-width: 620px) {

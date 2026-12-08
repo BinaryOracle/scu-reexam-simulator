@@ -1,3 +1,4 @@
+import { renderInterviewQuota } from "./interview-quota.js?v=20261208-interview-quota";
 import { renderHeaderPoints } from './header-points.js?v=20261206-v1';
 /** Interview balances and voucher administration have no external shop API. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
@@ -272,9 +273,7 @@ export async function refreshInterviewShop() {
   $("interviewPointsShop").hidden = Boolean(data.is_admin || state.adminMode);
   $("pointsProductPrice").textContent = `${unitPointsCost} 积分 / 次`;
   updatePurchaseTotal();
-  $("interviewQuotaText").textContent = data.is_admin
-    ? "模拟面试已开通"
-    : `剩余 ${data.remaining} 次模拟面试 · 正式开始时消耗 1 次`;
+  renderInterviewQuota();
 }
 
 async function openRebateRequest(item) {

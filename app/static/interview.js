@@ -1,3 +1,4 @@
+import { renderInterviewQuota } from "./interview-quota.js?v=20261208-interview-quota";
 import { speak, cancelSpeech } from "./speech-output.mjs?v=20261208-local-speech-v2";
 import {hasAdminPermission} from './admin-access.js?v=20261206-admin-access-v1';
 import { SessionAudio, microphoneCheck, stopMicrophoneTest } from "./interview-audio.js?v=20261208-local-speech-v2";
@@ -302,9 +303,8 @@ function renderInterviewTimer(item) {
 export async function refreshInterviews() {
   if (!reviewMode()) {
     state.user = await api("/me");
-    $("interviewQuotaText").textContent = state.user.is_admin ? "模拟面试已开通" : `剩余 ${state.user.interview_credits} 次模拟面试 · 正式开始时消耗 1 次`;
   }
-  $("interviewQuota").hidden = reviewMode();
+  renderInterviewQuota();
   const allItems = await api(interviewPath("/interviews"));
   if (!reviewMode() && $("interviewDetail").hidden) {
     let resumeId;

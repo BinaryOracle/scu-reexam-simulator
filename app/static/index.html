@@ -8,7 +8,7 @@
     <script src="/static/browser-compat.js?v=20261126-uuid-v1"></script>
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=0.19.1" />
-    <link rel="stylesheet" href="/static/style.css?v=20261208-no-answer-review" />
+    <link rel="stylesheet" href="/static/style.css?v=20261208-interview-quota" />
     <link rel="stylesheet" href="/static/workspace.css?v=20261208-pane-focus-priority-v1" />
     <link rel="stylesheet" href="/static/contest-focus.css?v=20261115-contest-records-v2" />
     <link rel="stylesheet" href="/static/live.css?v=20261205-copy-preview-v1" />
@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="/static/training.css?v=20261205-settings-button-layout-v1" />
     <link rel="stylesheet" href="/static/leaderboard.css?v=20261117-weekly-leaderboard-v3" />
     <link rel="stylesheet" href="/static/service-packages.css?v=20261207-feishu-chat-refresh-v1" />
-    <link rel="stylesheet" href="/static/credits.css?v=20261122-voucher-spacing-v2" />
+    <link rel="stylesheet" href="/static/credits.css?v=20261208-interview-quota" />
     <link rel="stylesheet" href="/static/select-controls.css?v=20261116-v2" />
     <script>
       try {
@@ -651,7 +651,7 @@
           </section>
 
           <section id="interview" aria-labelledby="interviewTitle">
-            <div class="page-heading">
+            <div class="page-heading interview-page-heading">
               <div>
                 <div class="eyebrow">INTERVIEW PRACTICE</div>
                 <h1 id="interviewTitle">
@@ -661,12 +661,15 @@
                   把准备变成表达，在一次次练习中找到节奏。
                 </p>
               </div>
+              <div id="interviewQuota" class="interview-quota" role="status" aria-live="polite" hidden>
+                <div class="interview-quota-balance"><span>剩余模拟面试</span><span class="interview-quota-count"><strong id="interviewQuotaValue">—</strong><span id="interviewQuotaUnit">次</span></span></div>
+                <div class="interview-quota-details"><span id="interviewQuotaHint">正式开始时扣除 1 次</span><button id="openRedeemProfile" type="button" class="text-button">账户明细 →</button></div>
+              </div>
               <button id="newInterview" type="button" class="button primary">
                 <span aria-hidden="true">＋</span> 开始新面试
               </button>
             </div>
             <div id="interviewOverview">
-              <div id="interviewQuota" class="interview-quota"><span id="interviewQuotaText">正在读取剩余次数…</span><button id="openRedeemProfile" type="button" class="text-button">卡密兑换 / 账户明细 →</button></div>
               <section id="interviewPointsShop" class="panel points-shop" aria-labelledby="pointsShopTitle">
                 <div class="points-shop-heading"><div><span class="eyebrow">POINTS STORE</span><h2 id="pointsShopTitle">积分购买</h2><p class="muted">使用训练和签到获得的积分，兑换模拟面试次数。</p></div><span class="points-shop-mark" aria-hidden="true">◇</span></div>
                 <div class="points-product"><div class="points-product-copy"><span class="points-product-tag">模拟面试</span><h3>再来一场，表现更从容</h3><p>兑换次数可长期保留，正式开始面试时才扣除。</p><strong id="pointsProductPrice">1 积分 / 次</strong></div>
@@ -1011,6 +1014,6 @@
       </form>
     </dialog>
     <dialog id="announcementDialog" class="account-dialog announcement-dialog" aria-labelledby="announcementDialogTitle"><div class="dialog-header"><div><span class="eyebrow">公告</span><h2 id="announcementDialogTitle">公告详情</h2></div><button id="closeAnnouncementDialog" type="button" class="icon-button" aria-label="关闭公告">×</button></div><div id="announcementDialogContent" class="dialog-body announcement-dialog-content"></div></dialog>
-    <script type="module" src="/static/app.js?v=20261208-no-answer-review"></script>
+    <script type="module" src="/static/app.js?v=20261208-interview-quota"></script>
   </body>
 </html>
