@@ -59,7 +59,7 @@ def _message_text(body):
     return content.strip()
 
 
-def chat(prompt, *, system=None, media=None, model=None, request_timeout_seconds=None, service='interview'):
+def chat(prompt, *, system=None, media=None, model=None, request_timeout_seconds=None, max_tokens=None, service='interview'):
     """Keep the expert role separate from user material and request text-only output."""
     cfg = model_settings.resolve(service, load_config())
     key = _key(cfg, 'AI')
@@ -70,6 +70,8 @@ def chat(prompt, *, system=None, media=None, model=None, request_timeout_seconds
     messages.append({'role': 'user', 'content': content})
     selected_model = model or cfg['model']
     payload = {'model': selected_model, 'messages': messages, 'stream': False}
+    if max_tokens is not None:
+        payload['max_tokens'] = max_tokens
     if 'omni' in selected_model.lower():
         payload['modalities'] = ['text']
         payload['reasoning_effort'] = 'none'

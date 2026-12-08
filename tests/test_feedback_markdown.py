@@ -24,3 +24,11 @@ def test_model_html_scripts_unsafe_links_and_remote_images_are_inert(client):
     assert 'href="javascript:' not in html
     assert '&lt;script&gt;' in html
     assert 'href="https://cs.scu.edu.cn"' in html
+
+
+def test_unrendered_bold_markers_are_removed_from_feedback(client):
+    from app.services.feedback import render_feedback
+    html = render_feedback('### 点评\n\n**表达清楚，但建议补充依据。\n\n结论** 仍需精简。')
+    assert '**' not in html
+    assert '表达清楚，但建议补充依据。' in html
+    assert '结论' in html

@@ -100,6 +100,7 @@ def test_feedback_is_manual_covers_audio_and_keeps_original_end_after_failure(cl
     assert result.json()['feedback'] == '整场评价'
     assert result.json()['ended_at'] == stopped['ended_at']
     assert 'Research project' in calls[-1][0] and '证据不足' in calls[-1][1]['system']
+    assert calls[-1][1]['max_tokens'] == 900
     assert any(part['type'] == 'input_audio' for part in calls[-1][1]['media'])
     assert client.post(f'/api/interviews/{iid}/finish', headers=headers).json()['feedback'] == '整场评价'
     assert len(calls) == 2

@@ -87,6 +87,8 @@ def test_all_full_session_segments_precede_per_answer_audio_without_duplication(
     assert len([part for part in result.media if part['type'] == 'input_audio']) == 1
     assert '片段一' in result.prompt and '片段二' in result.prompt
     assert '证据不足' in expert_context.FEEDBACK_SYSTEM
+    assert '500 字' in expert_context.FEEDBACK_SYSTEM
+    assert '不要使用 Markdown 加粗标记' in expert_context.FEEDBACK_SYSTEM
     item['recordings'] = []
     expert_context.build(item, purpose='feedback')
     assert calls[-1] == [tmp_path / 'answer.webm']

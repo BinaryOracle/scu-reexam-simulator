@@ -474,7 +474,7 @@ def finish(iid: int, user=Depends(interview_user)):
         evidence = expert_context.snapshot(db, item)
         evidence['interview']['ended_at'] = ended
     context = expert_context.build(evidence, purpose='feedback')
-    feedback = ai.chat(context.prompt, system=expert_context.FEEDBACK_SYSTEM, media=context.media)
+    feedback = ai.chat(context.prompt, system=expert_context.FEEDBACK_SYSTEM, media=context.media, max_tokens=900)
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
         item = interview(db, iid, user)

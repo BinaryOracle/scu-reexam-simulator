@@ -25,12 +25,13 @@ def test_chat_separates_role_from_untrusted_media_and_uses_omni_text_mode(monkey
             'choices': [{'message': {'content': [{'type': 'text', 'text': '专家问题'}]}}]})
     monkeypatch.setattr(ai.httpx, 'post', post)
     media = [{'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,aGVsbG8='}}]
-    assert ai.chat('用户材料', system='只担任面试专家', media=media) == '专家问题'
+    assert ai.chat('用户材料', system='只担任面试专家', media=media, max_tokens=900) == '专家问题'
     payload = captured['json']
     assert payload['messages'] == [{'role': 'system', 'content': '只担任面试专家'},
         {'role': 'user', 'content': [{'type': 'text', 'text': '用户材料'}, *media]}]
     assert payload['modalities'] == ['text']
     assert payload['reasoning_effort'] == 'none'
+    assert payload['max_tokens'] == 900
     assert payload['stream'] is False
     assert captured['timeout'] == 90
     assert media[0]['type'] == 'image_url'
