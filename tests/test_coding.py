@@ -172,6 +172,30 @@ def test_stage_order_stars_pagination_disable_and_delete_protection(client):
     assert client.delete(f"/api/admin/coding/stages/{second['id']}", headers=admin).status_code == 204
 
 
+def test_question_list_filters_and_sorts_before_server_pagination(client):
+    alice, admin = login(client, 'alice'), login(client, 'manager')
+    stage = _stage(client, admin, '分页筛选阶段')
+    for index in range(25):
+        _question(client, admin, stage, official=True, title=f'分页题目{index:02}',
+                  topic='图论' if index % 2 else '搜索', stars=5 if index in (3, 18, 23) else 2,
+                  position=index)
+    response = client.get(f'/api/coding/questions?stage_id={stage["id"]}&stars=5&order=stars&page_size=2&page=2',
+                          headers=alice)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['total'] == 3 and result['pages'] == 2
+    assert len(result['items']) == 1 and result['items'][0]['stars'] == 5
+    assert result['topics'] == ['图论', '搜索']
+    assert result['items'][0]['title'] == '分页题目23'
+    topic_page = client.get(f'/api/coding/questions?stage_id={stage["id"]}&topic=图论&page_size=2',
+                            headers=alice).json()
+    assert topic_page['total'] == 12 and all(item['topic'] == '图论' for item in topic_page['items'])
+    difficulty_page = client.get(f'/api/coding/questions?stage_id={stage["id"]}&order=difficulty&page_size=2',
+                                 headers=alice).json()
+    assert [item['difficulty'] for item in difficulty_page['items']] == sorted(
+        item['difficulty'] for item in difficulty_page['items'])
+
+
 def test_position_zero_inserts_before_existing_questions_in_the_stage(client):
     alice, admin = login(client, 'alice'), login(client, 'manager')
     stage = _stage(client, admin)

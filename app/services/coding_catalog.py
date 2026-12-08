@@ -103,7 +103,8 @@ def serialize(db, row, uid):
     return result
 
 
-def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view='roadmap', page=1, page_size=20):
+def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view='roadmap', page=1, page_size=20,
+                   topic='', stars=0, order='stage'):
     clauses, values = ['q.deleted=0'], []
     if status is not None:
         clauses.append("(q.visibility='public' OR q.review_status='pending')")
@@ -137,21 +138,37 @@ def list_questions(db, user, *, stage_id='', q='', mine=False, status=None, view
     if q:
         clauses.append('(instr(lower(q.title),lower(?))>0 OR instr(lower(q.topic),lower(?))>0)')
         values.extend([q, q])
+    topic_where = ' WHERE ' + ' AND '.join(clauses)
+    topic_values = list(values)
+    if topic:
+        clauses.append('q.topic=?')
+        values.append(topic)
+    if stars:
+        clauses.append('q.stars>=?')
+        values.append(stars)
     where = ' WHERE ' + ' AND '.join(clauses)
     total = db.execute('SELECT COUNT(*) FROM (' + SELECT + where + ')', values).fetchone()[0]
-    ordering = 's.position,s.id,q.position,q.id'
     order_values = []
+    stage_ordering = 's.position,s.id,q.position,q.id'
     if stage_id:
-        ordering = '''COALESCE((SELECT membership.position FROM coding_stage_questions membership
+        stage_ordering = '''COALESCE((SELECT membership.position FROM coding_stage_questions membership
             WHERE membership.stage_id=? AND membership.question_id=q.id),q.position),q.id'''
         order_values.append(stage_id)
+    ordering = stage_ordering
+    if order == 'difficulty':
+        ordering = 'q.difficulty,' + stage_ordering
+    elif order == 'stars':
+        ordering = 'q.stars DESC,' + stage_ordering
     rows = db.execute(SELECT + where + ' ORDER BY ' + ordering + ' LIMIT ? OFFSET ?',
                       (*values, *order_values, page_size, (page - 1) * page_size)).fetchall()
     items = [serialize(db, row, user['id']) for row in rows]
+    topic_rows = db.execute('SELECT DISTINCT q.topic FROM ' + SELECT.split(' FROM ', 1)[1] + topic_where +
+                            ' AND q.topic<>? ORDER BY q.topic COLLATE NOCASE', (*topic_values, '')).fetchall()
     if status is not None:
         for item, row in zip(items, rows):
             item['owner_name'] = row['owner_name'] or '官方题库'
-    return dict(items=items, total=total, page=page, page_size=page_size, pages=(total + page_size - 1) // page_size)
+    return dict(items=items, total=total, page=page, page_size=page_size,
+                pages=(total + page_size - 1) // page_size, topics=[row['topic'] for row in topic_rows])
 
 
 def validate_item(db, data, *, admin=False):

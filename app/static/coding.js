@@ -10,7 +10,7 @@ import { hasCodeDraft } from "./draft-compat.mjs?v=20261121-cache-compat-v2";
 import { createLayoutStore, mountWorkspaceLayout } from "./workspace-layout.mjs?v=20261121-workspace-v7";
 import { editCodingQuestion, codingDialog } from "./coding-form.mjs?v=20261203-reference-code-label-v1";
 import { judgePlatform, judgeSubmitPayload } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
-import { codingQuestionId, filterCodingQuestions, codingDraftKey, acceptsCodingStatus } from "./coding-model.mjs?v=20261115-coding-v1";
+import { codingQuestionId, codingDraftKey, acceptsCodingStatus } from "./coding-model.mjs?v=20261115-coding-v1";
 import { renderSubmissionDetails } from "./submission-details.mjs?v=20261121-judge-platforms-v2";
 import { mountLeaderboard } from "./leaderboard.js?v=20261122-points-display-v1";
 import { createSubmissionFeedback, renderRemoteResult } from "./remote-result.mjs?v=20261207-verdicts-v2";
@@ -40,6 +40,7 @@ let remoteFeedback;
 const drafts = createCodeDrafts(() => window.localStorage);
 const pending = new Map();
 const terminal = new Set(["Accepted", "Wrong Answer", "Runtime Error", "Compile Error", "Time Limit Exceeded", "Memory Limit Exceeded", "Output Limit Exceeded", "Judge Error", "System Error", "Submission Failed"]);
+const questionPageSize = 20;
 const languages = [["cpp11", "C++11"], ["c", "C"], ["python3", "Python 3"]];
 const reviewLabels = { draft: "私人草稿", pending: "审核中", approved: "已公开", rejected: "需修改" };
 const active = (request, userId) => revision === request && state.user?.id === userId && !$("coding")?.hidden;
@@ -167,32 +168,31 @@ async function loadQuestions(request, userId) {
   const target = $("codingQuestions"); if (!target) return;
   target.setAttribute("aria-busy", "true");
   try {
-    const params = new URLSearchParams({ mine: String(mode === "mine"), page_size: "100", q: query });
+    const params = new URLSearchParams({ mine: String(mode === "mine"), page_size: String(questionPageSize),
+      page: String(page), q: query, view: mode, stars: String(stars), order });
     if (stageId) params.set("stage_id", stageId);
-    const items = []; let next = 1; let pages = 1;
-    do {
-      params.set("view", mode); params.set("mine", String(mode === "mine"));
-      params.set("page", String(next)); const result = await api(`/coding/questions?${params}`);
-      if (!active(request, userId) || turn !== listRevision || !target.isConnected) return;
-      items.push(...result.items); pages = result.pages; next++;
-    } while (next <= pages);
-    const topics = [...new Set(items.map(item => item.topic).filter(Boolean))].sort();
+    if (topic) params.set("topic", topic);
+    const result = await api(`/coding/questions?${params}`);
+    if (!active(request, userId) || turn !== listRevision || !target.isConnected) return;
+    const items = result.items;
+    const topics = result.topics || [];
     const picker = $("codingTopic"); picker.replaceChildren(...[["", "全部知识点"], ...topics.map(value => [value,value])].map(([key, title]) => Object.assign(el("option", title), { value: key })));
-    if (!topics.includes(topic)) topic = ""; picker.value = topic;
-    const filtered = filterCodingQuestions(items, { topic, stars, order });
+    picker.value = topic;
     const render = () => {
-      const start = (page - 1) * 15; target.replaceChildren();
+      target.replaceChildren();
       const titles = { mine: "我的题库", solved: "已完成题目", failed: "尝试未通过", favorites: "收藏题目" };
-      const heading = el("div", "", "coding-list-heading"); heading.append(el("strong", mode === "roadmap" ? home.stages.find(stage => String(stage.id) === stageId)?.title || "全部练习" : titles[mode]), el("span", `${filtered.length} 道题`, "muted")); target.append(heading);
+      const heading = el("div", "", "coding-list-heading"); heading.append(el("strong", mode === "roadmap" ? home.stages.find(stage => String(stage.id) === stageId)?.title || "全部练习" : titles[mode]), el("span", `${result.total} 道题`, "muted")); target.append(heading);
       const emptyCopy = mode === "favorites" ? ["还没有收藏题目", "在题单或写题页点击收藏，方便之后继续练习。"]
         : mode === "solved" ? ["还没有已完成题目", "通过评测的题目会集中显示在这里。"]
         : mode === "failed" ? ["没有待复盘的题目", "完成评测但尚未通过的题目会显示在这里。"]
         : ["这里还没有题目", "试试其他阶段或筛选条件，也可以添加自己的题目。"];
-      if (!filtered.length) target.append(emptyState(...emptyCopy));
-      filtered.slice(start, start + 15).forEach((item, index) => target.append(questionRow(item, start + index + 1)));
-      renderPagination($("codingPagination"), page, filtered.length, 15, value => { page = value; render(); });
+      if (!result.total) target.append(emptyState(...emptyCopy));
+      items.forEach((item, index) => target.append(questionRow(item, (page - 1) * result.page_size + index + 1)));
+      renderPagination($("codingPagination"), page, result.total, result.page_size, value => { page = value; void loadQuestions(request, userId); });
     };
-    page = Math.min(page, Math.max(1, Math.ceil(filtered.length / 15))); render();
+    page = Math.min(page, Math.max(1, result.pages));
+    if (page !== result.page) return void loadQuestions(request, userId);
+    render();
   } catch (error) {
     if (active(request, userId) && turn === listRevision && target.isConnected) target.replaceChildren(emptyState("题单加载失败", error.message), button("重试", refreshList));
   } finally { if (turn === listRevision) target.removeAttribute("aria-busy"); }

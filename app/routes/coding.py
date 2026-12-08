@@ -174,11 +174,14 @@ def home(user=Depends(current_user)):
 @router.get('/api/coding/questions')
 def questions(stage_id: str = Query('', max_length=100), q: str = Query('', max_length=300), mine: bool = False,
               view: Literal['roadmap', 'mine', 'solved', 'failed', 'favorites'] = 'roadmap',
-              page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), user=Depends(current_user)):
+              page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+              topic: str = Query('', max_length=100), stars: int = Query(0, ge=0, le=5),
+              order: Literal['stage', 'difficulty', 'stars'] = 'stage', user=Depends(current_user)):
     if not mine and view != 'mine':
         require_coding(user)
     with connect() as db:
-        return catalog.list_questions(db, user, stage_id=stage_id, q=q, mine=mine, view=view, page=page, page_size=page_size)
+        return catalog.list_questions(db, user, stage_id=stage_id, q=q, mine=mine, view=view, page=page,
+                                      page_size=page_size, topic=topic, stars=stars, order=order)
 
 
 @router.get('/api/coding/questions/{qid}')
