@@ -34,8 +34,8 @@ import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncem
 import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261208-collection-labels-v1";
-import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261208-stage-question-submit-v2";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261209-question-session-v1";
+import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261209-question-session-v1";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
 import { refreshPackageStore, refreshPackageManagement } from './package-interests.js?v=20261207-package-cleanup-clear-v3';

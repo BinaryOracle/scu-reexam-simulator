@@ -21,6 +21,8 @@
 
 所有接口需要现有 Bearer 登录。前台 `/api/coding`，后台 `/api/admin/coding`。
 
+题目编辑器与主页面必须引用同一个完整 URL 的 `api.js` 模块，复用登录后的内存会话；不能单独为编辑器使用旧版 API 导入地址。题目搜索、导入和保存使用当前 Bearer token，更新编辑器时同步刷新前后台入口资源版本。
+
 - GET `/coding/home` → `{stages:[{id,title,description,position,active,total,solved}],progress:{total,solved},daily:{date,question_id,question_title,solved,checked_in,streak,reward},contribution:{approved_count,questions_per_reward,credits_per_reward,credits_earned},judge:{available,languages,notice}}`。每日题未选择时 question_id=null，不因 GET 计入签到。
 - GET `/coding/questions?stage_id=&q=&mine=false&page=1&page_size=20` → `{items:[question],total,page,page_size,pages}`。
 - GET `/coding/questions/{id}` → question，含安全渲染 `statement_html`、samples、reference_code、reference_language、source_info，私有题受 owner 检查。

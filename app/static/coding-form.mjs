@@ -1,6 +1,6 @@
 import { testCaseFormat } from "./test-case-formats.mjs?v=20261121-local-cases-v1";
 import { el, button } from "./ui.js?v=20261114-ui-v17";
-import { api } from "./api.js?v=20261114-ui-v17";
+import { api } from "./api.js?v=20261122-session-guard-v1";
 import { judgePlatform } from "./judge-platforms.mjs?v=20261121-china-judge-v2";
 
 import {questionMarkdownEditor} from "./question-markdown-editor.js?v=20261121-v1";
