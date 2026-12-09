@@ -166,6 +166,23 @@ def initialize_coding(db):
         seen = set()
         ordered_items = [item for item in normalized_items
                          if not (item[0] in seen or seen.add(item[0]))]
+        if collection['id'] == 'csp-historic':
+            current_positions = {row['source_key']: row['position'] for row in db.execute('''
+                SELECT q.source_key,m.position FROM coding_stage_questions m
+                JOIN coding_questions q ON q.id=m.question_id WHERE m.stage_id=?''',
+                (collection['id'],))}
+            prior_keys = [key for key, _ in ordered_items if key in current_positions]
+            prior_positions = {key: position for position, key in enumerate(prior_keys)}
+            legacy_positions = collection.get('previous_positions', {})
+            legacy_subset = {key: legacy_positions[key] for key in current_positions
+                             if key in legacy_positions}
+            # Reorder only an unchanged seed order, including the older overlapping imports.
+            if current_positions and current_positions in (prior_positions, legacy_subset):
+                for position, (key, _) in enumerate(ordered_items):
+                    if key in current_positions:
+                        db.execute('''UPDATE coding_stage_questions SET position=?
+                            WHERE stage_id=? AND question_id=(SELECT id FROM coding_questions WHERE source_key=?)''',
+                            (position, collection['id'], key))
         for position, (key, display_title) in enumerate(ordered_items):
             question = db.execute('SELECT id FROM coding_questions WHERE source_key=?', (key,)).fetchone()
             if question is None:

@@ -16,18 +16,18 @@ def test_csp_historic_collection_seeds_distinct_questions_and_membership_titles(
     home = client.get('/api/coding/home', headers=alice)
     assert home.status_code == 200, home.text
     stage = next(item for item in home.json()['stages'] if item['id'] == 'csp-historic')
-    assert stage['total'] == 128
+    assert stage['total'] == 129
     result = client.get('/api/coding/questions?stage_id=csp-historic&page_size=100', headers=alice)
     assert result.status_code == 200, result.text
     items = result.json()['items']
-    assert result.json()['total'] == 128
+    assert result.json()['total'] == 129
     assert len(items) == 100
     assert len({item['id'] for item in items}) == 100
     assert all(item['display_title'].startswith('20') for item in items)
     assert all(item['samples'] for item in items)
     assert items[0]['display_title'].startswith('201312-1')
     second_page = client.get('/api/coding/questions?stage_id=csp-historic&page=2&page_size=100', headers=alice)
-    assert len(second_page.json()['items']) == 28
+    assert len(second_page.json()['items']) == 29
     assert second_page.json()['items'][-1]['display_title'].startswith('202605-5')
     assert items[0]['display_title'] == '201312-1 出现次数最多的数'
     from app.db import connect, initialize
@@ -40,6 +40,23 @@ def test_csp_historic_collection_seeds_distinct_questions_and_membership_titles(
         label = db.execute("SELECT display_title FROM coding_stage_questions WHERE stage_id='csp-historic' AND question_id=(SELECT id FROM coding_questions WHERE source_key='csp-202305-1')").fetchone()
         assert question['title'] == 'CSP 202305-1 · 重复局面'
         assert label['display_title'] == '202305-1 重复局面'
+
+
+def test_csp_train_ticket_is_in_collection_once_with_public_sample(client):
+    from app.db import connect, initialize
+
+    alice = login(client, 'alice')
+    initialize()
+    response = client.get('/api/coding/questions?stage_id=csp-historic&q=火车购票', headers=alice)
+    assert response.status_code == 200, response.text
+    assert response.json()['total'] == 1
+    question = response.json()['items'][0]
+    assert question['display_title'] == '201609-2 火车购票'
+    assert question['samples'] == [{'input': '4\n2 5 4 2\n',
+                                    'output': '1 2\n6 7 8 9 10\n11 12 13 14\n3 4\n'}]
+    assert question['judge_mode'] == 'samples'
+    with connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM coding_questions WHERE source_key='csp-201609-2'").fetchone()[0] == 1
 
 
 def _stage(client, admin, title='练习阶段', position=0):
