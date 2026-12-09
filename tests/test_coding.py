@@ -16,18 +16,18 @@ def test_csp_historic_collection_seeds_distinct_questions_and_membership_titles(
     home = client.get('/api/coding/home', headers=alice)
     assert home.status_code == 200, home.text
     stage = next(item for item in home.json()['stages'] if item['id'] == 'csp-historic')
-    assert stage['total'] == 129
+    assert stage['total'] == 193
     result = client.get('/api/coding/questions?stage_id=csp-historic&page_size=100', headers=alice)
     assert result.status_code == 200, result.text
     items = result.json()['items']
-    assert result.json()['total'] == 129
+    assert result.json()['total'] == 193
     assert len(items) == 100
     assert len({item['id'] for item in items}) == 100
     assert all(item['display_title'].startswith('20') for item in items)
     assert all(item['samples'] for item in items)
     assert items[0]['display_title'].startswith('201312-1')
     second_page = client.get('/api/coding/questions?stage_id=csp-historic&page=2&page_size=100', headers=alice)
-    assert len(second_page.json()['items']) == 29
+    assert len(second_page.json()['items']) == 93
     assert second_page.json()['items'][-1]['display_title'].startswith('202605-5')
     assert items[0]['display_title'] == '201312-1 出现次数最多的数'
     from app.db import connect, initialize

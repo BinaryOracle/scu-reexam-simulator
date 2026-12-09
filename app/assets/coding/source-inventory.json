@@ -12,10 +12,10 @@
     "local_adapter": 4
   },
   "unique_luogu_ids": 347,
-  "seed_questions": 556,
+  "seed_questions": 620,
   "judge_modes": {
     "luogu": 379,
-    "samples": 177
+    "samples": 241
   },
   "stages": {
     "foundation": 102,
