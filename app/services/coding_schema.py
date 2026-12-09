@@ -1,4 +1,5 @@
 """Independent coding catalog, submissions and atomic attendance/reward storage."""
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -131,6 +132,19 @@ def initialize_coding(db):
         db.execute(f'''INSERT INTO coding_questions(source_key,{','.join(fields)},visibility,review_status,created,updated)
             VALUES (?,{','.join('?' for _ in fields)},'public','approved',?,?) ON CONFLICT(source_key) DO NOTHING''',
             (item['source_key'], *(values[key] for key in fields), now, now))
+    revisions_path = ASSETS / 'local-statement-updates.json'
+    if revisions_path.exists():
+        previous_statements = json.loads(revisions_path.read_text(encoding='utf-8'))
+        for item in catalog['questions']:
+            previous_digest = previous_statements.get(item['source_key'])
+            if not previous_digest or item.get('judge_mode', 'samples') != 'samples':
+                continue
+            row = db.execute('''SELECT id,statement FROM coding_questions
+                WHERE source_key=? AND judge_mode='samples' AND deleted=0''', (item['source_key'],)).fetchone()
+            if row and hashlib.sha256(row['statement'].encode('utf-8')).hexdigest() == previous_digest:
+                # Editorial wording leaves the sample judge and solved progress intact.
+                db.execute('''UPDATE coding_questions SET statement=?,version=version+1,updated=?
+                    WHERE id=?''', (item['statement'], now, row['id']))
     for collection in catalog.get('collections', []):
         db.execute('''INSERT INTO coding_stages(id,title,description,position,active)
             SELECT ?,?,?,COALESCE(MAX(position),-1)+1,1 FROM coding_stages WHERE true
