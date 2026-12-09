@@ -142,7 +142,7 @@ function manageStageQuestions(stage, turn, user) {
   const search = el("input"); search.type = "search"; search.placeholder = "搜索题目标题或知识点";
   search.className = "coding-stage-question-search";
   search.setAttribute("aria-label", search.placeholder);
-  let currentPage = 1, request = 0, timer, changed = false;
+  let currentPage = 1, request = 0, timer, changed = false, adding = false;
   const selection = new Set();
   const sourceStage = filterSelect("题目原归属阶段", [["", "全部原归属阶段"], ...stages.map(item => [item.id, item.title])], "", () => {
     currentPage = 1; selection.clear(); add.disabled = true; void load();
@@ -150,9 +150,12 @@ function manageStageQuestions(stage, turn, user) {
   sourceStage.className = "coding-stage-question-source";
   const results = el("div", "", "coding-admin-list coding-stage-question-results");
   const pagination = el("nav", "", "coding-admin-pagination"); pagination.setAttribute("aria-label", "可加入题目分页");
-  const add = button("加入所选题目", async () => {
-    if (!selection.size || add.disabled || !valid(turn, user)) return;
+  const add = el("button", "加入所选题目", "button primary"); add.type = "button";
+  add.addEventListener("click", async () => {
+    if (!selection.size || adding || !valid(turn, user)) return;
+    adding = true;
     add.disabled = true;
+    add.setAttribute("aria-busy", "true");
     try {
       const result = await api(`/admin/coding/stages/${encodeURIComponent(stage.id)}/questions`, {
         method: "POST", body: JSON.stringify({ question_ids: [...selection] }),
@@ -161,9 +164,9 @@ function manageStageQuestions(stage, turn, user) {
       changed ||= result.added > 0;
       notify(result.added ? `已将 ${result.added} 道题加入题单。` : "所选题目已在当前题单中。");
       selection.clear(); await load();
-    } catch (error) { if (dialog.isConnected) notify(error.message); }
-    finally { add.disabled = false; }
-  }, "button primary");
+    } catch (error) { if (dialog.isConnected) notify(error.message, "error"); }
+    finally { adding = false; add.disabled = !selection.size; add.removeAttribute("aria-busy"); }
+  });
   add.disabled = true;
   body.append(search, sourceStage, results, pagination);
   footer.append(button("完成", () => dialog.close()), add);
@@ -196,7 +199,7 @@ function manageStageQuestions(stage, turn, user) {
           checkbox.setAttribute("aria-label", `选择 ${question.title}`);
           checkbox.addEventListener("change", () => {
             if (checkbox.checked) selection.add(question.id); else selection.delete(question.id);
-            add.disabled = !selection.size;
+            add.disabled = adding || !selection.size;
           });
           const label = el("label", "加入"); label.append(checkbox); actions.append(label);
         }

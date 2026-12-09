@@ -26,7 +26,8 @@ test('refreshes cached entry modules for the pane focus fix', () => {
 });
 
 test('refreshes the coding administration pagination assets', () => {
-  assert.match(appSource, /coding-admin\.js\?v=20261208-stage-question-picker-v1/);
+  assert.match(appSource, /coding-admin\.js\?v=20261208-stage-question-submit-v2/);
+  assert.match(indexSource, /app\.js\?v=20261208-stage-question-submit-v2/);
   assert.match(indexSource, /coding\.css\?v=20261208-stage-question-picker-v1/);
 });
 
