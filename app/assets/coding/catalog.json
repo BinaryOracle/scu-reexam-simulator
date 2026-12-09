@@ -52,7 +52,7 @@
     {
       "id": "csp-historic",
       "title": "CSP 历年上机真题",
-      "description": "已整理 58 道可核验题目，覆盖 2023-05、2023-12、2024-03、2024-06、2024-09、2024-12、2025-03、2025-06、2025-09、2025-12、2026-03、2026-05。按考试批次和题号排序，本站仅运行公开样例。",
+      "description": "当前收录 128 道题，覆盖 2013-12 至 2026-05 中已完成题面核验的场次。部分场次仍待补齐；本站仅运行公开样例。",
       "position": 8,
       "active": true
     }
@@ -27891,6 +27891,2183 @@
         "sample_judging": "仅验证公开样例，不代表隐藏测试。",
         "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
       }
+    },
+    {
+      "source_key": "csp-201312-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201312-1 · 出现次数最多的数",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n给定 $n$ 个正整数，找出它们中出现次数最多的数。\n\n如果这样的数有多个，请输出其中最小的一个。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行有一个正整数 $n$，表示数字的个数。\n\n输入的第二行有 $n$ 个整数 $s_1,...,s_n$，相邻的数用空格分隔。\n\n## 输出格式\n\n输出到标准输出。\n\n输出这 $n$ 个数中出现次数最多的数。\n\n如果这样的数有多个，输出其中最小的一个。\n\n```input1\n6\n10 1 10 20 30 20\n```\n\n```output1\n10\n```\n\n## 数据范围\n\n对于所有数据，保证 $1\\le n\\le 1000,~1\\le s_i\\le 10^4$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6\n10 1 10 20 30 20\n",
+          "output": "10\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201312-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201312-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201312-3 · 最大的矩形",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n在横轴上放了 $n$ 个相邻的矩形，每个矩形的宽度是 $1$，而第 $i~(1 \\le i \\le n)$ 个矩形的高度是 $h_i$。这 $n$ 个矩形构成了一个直方图。例如，下图中六个矩形的高度就分别是 $3, 1, 6, 5, 2, 3$。\n\n![](https://oj.shumeng.tech/p/3/file/1.png)\n\n请找出能放在给定直方图里面积最大的矩形，它的边要与坐标轴平行。对于上面给出的例子，最大矩形如下图所示的阴影部分，面积是 $10$。\n\n![](https://oj.shumeng.tech/p/3/file/2.png)\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含一个整数 $n$，即矩形的数量。\n\n第二行包含 $n$ 个整数 $h_1, h_2,\\cdots, h_n$，相邻的数之间由空格分隔。$h_i$ 是第 $i$ 个矩形的高度。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含一个整数，即给定直方图内的最大矩形的面积。\n\n```input1\n6\n3 1 6 5 2 3\n```\n\n```output1\n10\n```\n\n## 子任务\n\n本题数据范围有所加强，对于所有数据，保证 $1\\le n\\le 10^5,~1\\le h_i\\le 10^9$。\n\n前 20 组数据每个测试点 4 分，后续 66 个测试点总计 20 分，需要全部通过获得。\n\n## 提示\n\nChap 04 栈 直方图内最大矩形\n\n利用单调栈找到两边第一个比自己小的数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6\n3 1 6 5 2 3\n",
+          "output": "10\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201312-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201312-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201312-4 · 有趣的数",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>为保证数据强度，我们对原题的输入输出进行了微调，将一组输入改为多组输入。</p>\n</blockquote>\n\n**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n我们把一个数称为有趣的，当且仅当：\n\n1. 它的数字只包含 $0,1,2,3$，且这四个数字都出现过至少一次。\n2. 所有的 $0$ 都出现在所有的 $1$ 之前，而所有的 $2$ 都出现在所有的 $3$ 之前。\n3. 最高位数字不为 $0$。\n\n因此，符合我们定义的最小的有趣的数是 $2013$。除此之外，$4$ 位的有趣的数还有两个：$2031$ 和 $2301$。\n\n请计算恰好有 $n$ 位的有趣的数的个数。由于答案可能非常大，只需要输出答案除以 $10^9+7$ 的余数。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个正整数 $T$，表示共有 $T$ 组数据。\n\n接下来 $T$ 行，每组数据占一行，分别包含一个正整数 $n$。\n\n## 输出格式\n\n输出到标准输出。\n\n共输出 $T$ 行，每行一个整数，对应询问所求的答案，为恰好 $n$ 位整数中有趣的数的个数除以 $10^9+7$ 的余数。\n\n```input1\n2\n4\n100\n```\n\n```output1\n3\n929078566\n```\n## 数据范围\n\n对于所有数据，$1\\le T\\le 100,~1\\le n\\le 1000$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "2\n4\n100\n",
+          "output": "3\n929078566\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201312-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201312-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201312-5 · I’m stuck!",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n给定一个 $R$ 行 $C$ 列的地图，地图的每一个方格可能是 `#`、`+`、`-`、`|`、`.`、`S`、`T` 七个字符中的一个，分别表示如下意思：\n\n- `#`：任何时候玩家都不能移动到此方格；\n- `+`：当玩家到达这一方格后，下一步可以向上下左右四个方向相邻的任意一个非 `#` 方格移动一格；\n- `-`：当玩家到达这一方格后，下一步可以向左右两个方向相邻的一个非 `#` 方格移动一格；\n- `|`：当玩家到达这一方格后，下一步可以向上下两个方向相邻的一个非 `#` 方格移动一格；\n- `.`：当玩家到达这一方格后，下一步只能向下移动一格。如果下面相邻的方格为 `#`，则玩家不能再移动；\n- `S`：玩家的初始位置，地图中只会有一个初始位置。玩家到达这一方格后，下一步可以向上下左右四个方向相邻的任意一个非 `#` 方格移动一格；\n- `T`：玩家的目标位置，地图中只会有一个目标位置。玩家到达这一方格后，可以选择完成任务，也可以选择不完成任务继续移动。如果继续移动下一步可以向上下左右四个方向相邻的任意一个非 `#` 方格移动一格。\n\n此外，玩家不能移动出地图。\n\n请找出满足下面两个性质的方格个数：\n\n1. 玩家**可以**从初始位置移动到此方格；\n2. 玩家**不可以**从此方格移动到目标位置。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包括两个整数 $R$ 和 $C$，分别表示地图的行和列数。\n\n接下来的 $R$ 行，每行都包含 $C$ 个字符，表示地图的格子。保证地图上有且只有一个 `S` 和一个 `T`。\n\n## 输出格式\n\n输出到标准输出。\n\n如果玩家在初始位置就已经不能到达终点了，就输出 `I'm stuck!`；否则的话，输出满足性质的方格的个数。\n\n```input1\n5 5\n--+-+\n..|#.\n..|##\nS-+-T\n####.\n```\n\n```output1\n2\n```\n\n## 样例 1 解释\n\n如果把满足性质的方格在地图上用 `X` 标记出来的话，地图如下所示：\n\n```plain\n--+-+\n..|#X\n..|##\nS-+-T\n####X\n```\n\n## 数据范围\n\n对于所有数据，保证 $1\\le R,C\\le 50$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 5\n--+-+\n..|#.\n..|##\nS-+-T\n####.\n",
+          "output": "2\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201312-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201312E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201403-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201403-1 · 相反数",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n有 $N$ 个非零且各不相同的整数。请你编一个程序求出它们中有多少对相反数（$a$ 和 $-a$ 为一对相反数）。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含一个正整数 $N$。\n\n第二行为 $N$ 个用单个空格隔开的非零整数。\n\n## 输出格式\n\n输出到标准输出。\n\n只输出一个整数，即这 $N$ 个数中包含多少对相反数。\n\n```input1\n5\n1 2 3 -1 -2\n```\n\n```output1\n2\n```\n\n## 数据范围\n\n对于所有数据，保证 $1 \\le N \\le 500$，每个数的绝对值不超过 $1000$，保证这些整数各不相同。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5\n1 2 3 -1 -2\n",
+          "output": "2\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201403-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201403-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201403-2 · 窗口",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n在某图形操作系统中，有 $N$ 个窗口，每个窗口都是一个两边与坐标轴分别平行的矩形区域。窗口的边界上的点也属于该窗口。窗口之间有层次的区别，在多于一个窗口重叠的区域里，只会显示位于顶层的窗口里的内容。\n\n当你点击屏幕上一个点的时候，你就选择了处于被点击位置的最顶层窗口，并且这个窗口就会被移到所有窗口的最顶层,而剩余的窗口的层次顺序不变。如果你点击的位置不属于任何窗口，则系统会忽略你这次点击。\n\n现在我们希望你写一个程序模拟点击窗口的过程。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行有两个正整数，即 $N$ 和 $M$。\n\n接下来 $N$ 行按照从最下层到最顶层的顺序给出 $N$ 个窗口的位置。 每行包含四个非负整数 $x_1, y_1, x_2, y_2$，表示该窗口的一对顶点坐标分别为 $(x_1, y_1)$ 和 $(x_2, y_2)$。保证 $x_1 \\lt x_2,~y_1 \\lt y_2$。\n\n接下来 $M$ 行每行包含两个非负整数 $x, y$，表示一次鼠标点击的坐标。\n\n## 输出格式\n\n输出到标准输出。\n\n输出包括 $M$ 行,每一行表示一次鼠标点击的结果。如果该次鼠标点击选择了一个窗口，则输出这个窗口的编号（窗口按照输入中的顺序从 $1$ 编号到 $N$）；如果没有，则输出 `IGNORED`。\n\n```input1\n3 4\n0 0 4 4\n1 1 5 5\n2 2 6 6\n1 1\n0 0\n4 4\n0 5\n```\n\n```output1\n2\n1\n1\nIGNORED\n```\n\n\n## 样例 1 解释\n\n第一次点击的位置同时属于第 $1$ 和第 $2$ 个窗口，但是由于第 $2$ 个窗口在上面，它被选择并且被置于顶层。\n\n第二次点击的位置只属于第 $1$ 个窗口，因此该次点击选择了此窗口并将其置于顶层。现在的三个窗口的层次关系与初始状态恰好相反了。\n\n第三次点击的位置同时属于三个窗口的范围，但是由于现在第 $1$ 个窗口处于顶层，它被选择。\n\n最后点击的 $(0, 5)$ 不属于任何窗口。\n\n## 数据范围\n\n对于所有数据，保证 $1 \\le N \\le 10,~1 \\le M \\le 10$，所有点和矩形的顶点的 $x, y$ 坐标分别不超过 $2559$ 和 $1439$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 4\n0 0 4 4\n1 1 5 5\n2 2 6 6\n1 1\n0 0\n4 4\n0 5\n",
+          "output": "2\n1\n1\nIGNORED\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201403-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201403-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201403-3 · 命令行选项",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n\n## 题目描述\n\n请你写一个命令行分析程序，用以分析给定的命令行里包含哪些选项。每个命令行由若干个字符串组成，它们之间恰好由一个空格分隔。这些字符串中的第一个为该命令行工具的名字，由小写字母组成，你的程序不用对它进行处理。在工具名字之后可能会包含若干选项，然后可能会包含一些不是选项的参数。\n\n选项有两类：带参数的选项和不带参数的选项。一个合法的无参数选项的形式是一个减号后面跟单个小写字母，如 `-a` 或 `-b`。而带参数选项则由两个由空格分隔的字符串构成，前者的格式要求与无参数选项相同，后者则是该选项的参数，是由小写字母，数字和减号组成的非空字符串。\n\n该命令行工具的作者提供给你一个格式字符串以指定他的命令行工具需要接受哪些选项。这个字符串由若干小写字母和冒号组成，其中的每个小写字母表示一个该程序接受的选项。如果该小写字母后面紧跟了一个冒号，它就表示一个带参数的选项，否则则为不带参数的选项。例如， `ab:m:` 表示该程序接受三种选项，即 `-a`（不带参数），`-b`（带参数）， 以及 `-m`（带参数）。\n\n命令行工具的作者准备了若干条命令行用以测试你的程序。对于每个命令行，你的工具应当一直向后分析。当你的工具遇到某个字符串既不是合法的选项，又不是某个合法选项的参数时，分析就停止。命令行剩余的未分析部分不构成该命令的选项，因此你的程序应当忽略它们。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行是一个格式字符串，它至少包含一个字符，且长度不超过 $52$。格式字符串只包含小写字母和冒号，保证每个小写字母至多出现一次，不会有两个相邻的冒号，也不会以冒号开头。\n\n输入的第二行是一个正整数 $N~(1 \\le N \\le 20)$，表示你需要处理的命令行的个数。\n\n接下来有 $N$ 行，每行是一个待处理的命令行，它包括不超过 $256$ 个字符。该命令行一定是若干个由单个空格分隔的字符串构成，每个字符串里只包含小写字母，数字和减号。\n\n## 输出格式\n\n输出到标准输出。\n\n输出有 $N$ 行。其中第 $i$ 行以 `Case i:` 开始，然后应当有恰好一个空格，然后应当按照字母升序输出该命令行中用到的所有选项的名称，对于带参数的选项，在输出它的名称之后还要输出它的参数。如果一个选项在命令行中出现了多次，只输出一次。如果一个带参数的选项在命令行中出现了多次，只输出最后一次出现时所带的参数。\n\n```input1\nalbw:x\n4\nls -a -l -a documents -b\nls\nls -w 10 -x -w 15\nls -a -b -c -d -e -l\n```\n\n```output1\nCase 1: -a -l\nCase 2:\nCase 3: -w 15 -x\nCase 4: -a -b\n```\n\n## 提示\n\n需要注意，开头为 `-` 的字符串也可能作为参数被处理。此外，参数也可能是长度大于 1 的字符串。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "albw:x\n4\nls -a -l -a documents -b\nls\nls -w 10 -x -w 15\nls -a -b -c -d -e -l\n",
+          "output": "Case 1: -a -l\nCase 2:\nCase 3: -w 15 -x\nCase 4: -a -b\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201403-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201403-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201403-4 · 无线网络",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n目前在一个很大的平面房间里有 $n$ 个无线路由器，每个无线路由器都固定在某个点上。任何两个无线路由器只要距离不超过 $r$ 就能互相建立网络连接。\n\n除此以外，另有 $m$ 个可以摆放无线路由器的位置。你可以在这些位置中选择至多 $k$ 个增设新的路由器。\n\n你的目标是使得第 $1$ 个路由器和第 $2$ 个路由器之间的网络连接经过尽量少的中转路由器。请问在最优方案下中转路由器的最少个数是多少？\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含四个正整数 $n,m,k,r$。\n\n接下来 $n$ 行，每行包含两个整数 $x_i$ 和 $y_i$，表示一个已经放置好的无线路由器在 $(x_i, y_i)$ 点处。输入数据保证第 $1$ 和第 $2$ 个路由器在仅有这 $n$ 个路由器的情况下已经可以互相连接（经过一系列的中转路由器）。\n\n接下来 $m$ 行，每行包含两个整数 $x_i$ 和 $y_i$，表示 $(x_i, y_i)$ 点处可以增设一个路由器。\n\n## 输出格式\n\n输出到标准输出。\n\n输出只有一个数，即在指定的位置中增设 $k$ 个路由器后，从第 $1$ 个路由器到第 $2$ 个路由器最少经过的中转路由器的个数。\n\n\n```input1\n5 3 1 3\n0 0\n5 5\n0 3\n0 5\n3 5\n3 3\n4 4\n3 0\n```\n\n```output1\n2\n```\n\n## 数据范围\n\n对于所有数据，保证 $2 \\le n \\le 100,~1 \\le k \\le m \\le 100,~1 \\le r \\le 10^8$，输入中所有的坐标的绝对值不超过 $10^8$，保证输入中的坐标各不相同。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 3 1 3\n0 0\n5 5\n0 3\n0 5\n3 5\n3 3\n4 4\n3 0\n",
+          "output": "2\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201403-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201403-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201403-5 · 任务调度",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n有若干个任务需要在一台机器上运行。它们之间没有依赖关系，因此可以被按照任意顺序执行。\n\n该机器有两个 CPU 和一个 GPU。对于每个任务，你可以为它分配不同的硬件资源：\n\n1. 在单个 CPU 上运行；\n2. 在两个 CPU 上同时运行；\n3. 在单个 CPU 和 GPU 上同时运行；\n4. 在两个 CPU 和 GPU 上同时运行。\n\n一个任务开始执行以后，将会独占它所用到的所有硬件资源，不得中断，直到执行结束为止。第 $i$ 个任务用单个 CPU，两个 CPU，单个 CPU 加 GPU，两个 CPU 加 GPU 运行所消耗的时间分别为 $a_i, b_i, c_i$ 和 $d_i$。\n\n现在需要你计算出至少需要花多少时间可以把所有给定的任务完成。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行只有一个正整数 $n~(1 \\le n \\le 40)$，是总共需要执行的任务个数。\n\n接下来的 $n$ 行每行有四个正整数 $a_i, b_i, c_i, d_i~(a_i, b_i, c_i, d_i \\le 10)$，以空格隔开。\n\n## 输出格式\n\n输出到标准输出。\n\n输出只有一个整数，即完成给定的所有任务所需的最少时间。\n\n\n```input1\n3\n4 4 2 2\n7 4 7 4\n3 3 3 3\n```\n\n```output1\n7\n```\n\n\n\n## 样例 1 解释\n\n有很多种调度方案可以在 $7$ 个时间单位里完成给定的三个任务，以下是其中的一种方案:\n\n同时运行第一个任务（单 CPU 加上 GPU）和第三个任务（单 CPU）， 它们分别在时刻 $2$ 和时刻 $3$ 完成。在时刻 $3$ 开始双 CPU 运行任务 $2$，在时刻 $7$ 完成。\n\n## 子任务\n\n本题分两个 subtask，均满足上述数据范围。\n\n子任务 1：总计 97 分。\n\n子任务 2：总计 3 分，为 Hack 数据，需要通过全部数据获得对应分数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3\n4 4 2 2\n7 4 7 4\n3 3 3 3\n",
+          "output": "7\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201403-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201403E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201409-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201409-1 · 相邻数对",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定 $n$ 个不同的整数，问这些数中有多少对整数，它们的值正好相差 $1$。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示给定整数的个数。\n\n第二行包含所给定的 $n$ 个整数。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示值正好相差 $1$ 的数对的个数。\n\n```input1\n6\n10 2 6 3 7 8\n```\n\n```output1\n3\n```\n\n## 样例说明\n\n值正好相差 $1$ 的数对包括 $(2, 3),~(6, 7),~(7, 8)$。\n\n## 数据范围\n\n对于所有数据，保证 $1\\le n\\le 1000$，给定的整数为不超过 $10000$ 的非负整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6\n10 2 6 3 7 8\n",
+          "output": "3\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201409-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201409-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201409-2 · 画图",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n在一个定义了直角坐标系的纸上，画一个 $(x_1, y_1)$ 到 $(x_2, y_2)$ 的矩形指将横坐标范围从 $x_1$ 到 $x_2$，纵坐标范围从 $y_1$ 到 $y_2$ 之间的区域涂上颜色。\n\n下图给出了一个画了两个矩形的例子。第一个矩形是 $(1, 1)$ 到 $(4, 4)$，用绿色和紫色表示。第二个矩形是 $(2, 3)$ 到 $(6, 5)$，用蓝色和紫色表示。图中，一共有 $15$ 个单位的面积被涂上颜色，其中紫色部分被涂了两次，但在计算面积时只计算一次。在实际的涂色过程中，所有的矩形都涂成统一的颜色，图中显示不同颜色仅为说明方便。\n\n![](https://oj.shumeng.tech/p/69/file/1.png)\n\n给出所有要画的矩形，请问总共有多少个单位的面积被涂上颜色。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示要画的矩形的个数。\n\n接下来 $n$ 行，每行 $4$ 个非负整数，分别表示要画的矩形的左下角的横坐标与纵坐标，以及右上角的横坐标与纵坐标。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示有多少个单位的面积被涂上颜色。\n\n```input1\n2\n1 1 4 4\n2 3 6 5\n```\n\n```output1\n15\n```\n\n## 评测用例规模与约定\n\n$1 \\le n \\le 100,~0 \\le$ 横坐标、纵坐标 $\\le 100$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "2\n1 1 4 4\n2 3 6 5\n",
+          "output": "15\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201409-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201409-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201409-3 · 字符串匹配",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给出一个字符串和多行文字，在这些文字中找到字符串出现的那些行。你的程序还需支持大小写敏感选项：当选项打开时，表示同一个字母的大写和小写看作不同的字符；当选项关闭时，表示同一个字母的大写和小写看作相同的字符。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个字符串 $S$，由大小写英文字母组成。\n\n第二行包含一个数字，表示大小写敏感的选项，当数字为 $0$ 时表示大小写不敏感，当数字为 $1$ 时表示大小写敏感。\n\n第三行包含一个整数 $n$，表示给出的文字的行数。\n\n接下来 $n$ 行，每行包含一个字符串，字符串由大小写英文字母组成，不含空格和其他字符。\n\n## 输出格式\n\n输出到标准输出。\n\n输出多行，每行包含一个字符串，按出现的顺序依次给出那些包含了字符串 $S$ 的行。\n\n```input1\nHello\n1\n5\nHelloWorld\nHiHiHelloHiHi\nGrepIsAGreatTool\nHELLO\nHELLOisNOTHello\n```\n\n```output1\nHelloWorld\nHiHiHelloHiHi\nHELLOisNOTHello\n```\n\n## 样例说明\n\n在上面的样例中，第四个字符串虽然也是 `Hello`，但是大小写不正确。如果将输入的第二行改为 $0$，则第四个字符串应该输出。\n\n## 评测用例规模与约定\n\n$1 \\le n \\le 100$，每个字符串的长度不超过 $100$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "Hello\n1\n5\nHelloWorld\nHiHiHelloHiHi\nGrepIsAGreatTool\nHELLO\nHELLOisNOTHello\n",
+          "output": "HelloWorld\nHiHiHelloHiHi\nHELLOisNOTHello\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201409-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201409-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201409-4 · 最优配餐",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n栋栋最近开了一家餐饮连锁店，提供外卖服务。随着连锁店越来越多，怎么合理的给客户送餐成为了一个急需解决的问题。\n\n栋栋的连锁店所在的区域可以看成是一个 $n \\times n$ 的方格图（如下图所示），方格的格点上的位置上可能包含栋栋的分店（绿色标注）或者客户（蓝色标注），有一些格点是不能经过的（红色标注）。\n\n方格图中的线表示可以行走的道路，相邻两个格点的距离为 $1$。栋栋要送餐必须走可以行走的道路，而且不能经过红色标注的点。\n\n![](https://oj.shumeng.tech/p/71/file/1.png)\n\n送餐的主要成本体现在路上所花的时间，每一份餐每走一个单位的距离需要花费 $1$ 块钱。每个客户的需求都可以由栋栋的任意分店配送，每个分店没有配送总量的限制。\n\n现在你得到了栋栋的客户的需求，请问在最优的送餐方式下，送这些餐需要花费多大的成本。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含四个整数 $n, m, k, d$，分别表示方格图的大小、栋栋的分店数量、客户的数量，以及不能经过的点的数量。\n\n接下来 $m$ 行，每行两个整数 $x_i, y_i$，表示栋栋的一个分店在方格图中的横坐标和纵坐标。\n\n接下来 $k$ 行，每行三个整数 $x_i, y_i, c_i$，分别表示每个客户在方格图中的横坐标、纵坐标和订餐的量。（注意，可能有多个客户在方格图中的同一个位置）\n\n接下来 $d$ 行，每行两个整数，分别表示每个不能经过的点的横坐标和纵坐标。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示最优送餐方式下所需要花费的成本。\n\n```input1\n10 2 3 3\n1 1\n8 8\n1 5 1\n2 3 3\n6 7 2\n1 2\n2 2\n6 8\n```\n\n```output1\n29\n```\n\n## 评测用例规模与约定\n\n前 $30\\%$ 的评测用例满足：$1 \\le n \\le 20$。\n\n前 $60\\%$ 的评测用例满足：$1 \\le n \\le 100$。\n\n所有评测用例都满足：$1 \\le n \\le 1000,~1 \\le m, k, d \\le n^2$。\n\n可能有多个客户在同一个格点上。每个客户的订餐量不超过 $1000$，每个客户所需要的餐都能被送到。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "10 2 3 3\n1 1\n8 8\n1 5 1\n2 3 3\n6 7 2\n1 2\n2 2\n6 8\n",
+          "output": "29\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201409-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201409-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201409-5 · 拼图",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 3.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给出一个 $n \\times m$ 的方格图，现在要用如下 $L$ 型的积木拼到这个图中，使得方格图正好被拼满，请问总共有多少种拼法。其中，方格图的每一个方格正好能放积木中的一块。积木可以任意旋转。\n\n![](https://oj.shumeng.tech/p/66/file/1.png)\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n,m$，表示方格图的大小。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，表示可以放的方案数，由于方案数可能很多，所以请输出方案数除以 $10^9 + 7$ 的余数。\n\n```input1\n6 2\n```\n\n```output1\n4\n```\n\n## 样例说明\n\n四种拼法如下图所示：\n\n![](https://oj.shumeng.tech/p/66/file/2.png)\n\n\n## 评测用例规模与约定\n\n在评测时将使用 $10$ 个评测用例对你的程序进行评测。\n\n| 测试点编号 | $n\\le$ | $m\\le $ |\n| :---: | :---: | :---: |\n| $1\\sim 2$ | $30$ | $2$ |\n| $3\\sim 4$ | $6$ | $6$ |\n| $5$ | $100$ | $6$ <!---> |\n| $6\\sim 7$ | $1000$ | $6$ |\n| $8\\sim 10$ | $10^{15}$ | $7$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6 2\n",
+          "output": "4\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201409-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201409E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201412-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201412-1 · 门禁系统",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n涛涛最近要负责图书馆的管理工作，需要记录下每天读者的到访情况。每位读者有一个编号，每条记录用读者的编号来表示。给出读者的来访记录，请问每一条记录中的读者是第几次出现。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示涛涛的记录条数。\n\n第二行包含 $n$ 个整数，依次表示涛涛的记录中每位读者的编号。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含 $n$ 个整数，由空格分隔，依次表示每条记录中的读者编号是第几次出现。\n\n```input1\n5\n1 2 1 1 3\n```\n\n```output1\n1 1 2 3 1\n```\n\n## 评测用例规模与约定\n\n$1 \\le n \\le 1000$，读者的编号为不超过 $n$ 的正整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5\n1 2 1 1 3\n",
+          "output": "1 1 2 3 1\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201412-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201412-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201412-3 · 集合竞价",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n某股票交易所请你编写一个程序，根据开盘前客户提交的订单来确定某特定股票的开盘价和开盘成交量。\n\n该程序的输入由很多行构成，每一行为一条记录，记录可能有以下几种：\n\n1. `buy p s` 表示一个购买股票的买单，每手出价为 $p$，购买股数为 $s$。\n\n1. `sell p s` 表示一个出售股票的卖单，每手出价为 $p$，出售股数为 $s$。\n\n1. `cancel i` 表示撤销第 $i$ 行的记录。\n\n如果开盘价为 $p_0$，则系统可以将所有出价至少为 $p_0$ 的买单和所有出价至多为 $p_0$ 的卖单进行匹配。因此，此时的开盘成交量为出价至少为 $p_0$ 的买单的总股数和所有出价至多为 $p_0$ 的卖单的总股数之间的较小值。\n\n你的程序需要确定一个开盘价，使得开盘成交量尽可能地大。如果有多个符合条件的开盘价，你的程序应当输出最高的那一个。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入数据有任意多行，每一行是一条记录。保证输入合法。股数为不超过 $10^8$ 的正整数，出价为精确到恰好小数点后两位的正实数，且不超过 $10000.00$。\n\n## 输出格式\n\n输出到标准输出。\n\n你需要输出一行，包含两个数，以一个空格分隔。第一个数是开盘价，第二个是此开盘价下的成交量。开盘价需要精确到小数点后恰好两位。\n\n```input1\nbuy 9.25 100\nbuy 8.88 175\nsell 9.00 1000\nbuy 9.00 400\nsell 8.92 400\ncancel 1\nbuy 100.00 50\n```\n\n```output1\n9.00 450\n```\n\n## 评测用例规模与约定\n\n对于 $100\\%$ 的数据，输入的行数不超过 $5000$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "buy 9.25 100\nbuy 8.88 175\nsell 9.00 1000\nbuy 9.00 400\nsell 8.92 400\ncancel 1\nbuy 100.00 50\n",
+          "output": "9.00 450\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201412-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201412-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201412-4 · 最优灌溉",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n雷雷承包了很多片麦田，为了灌溉这些麦田，雷雷在第一个麦田挖了一口很深的水井，所有的麦田都从这口井来引水灌溉。\n\n为了灌溉，雷雷需要建立一些水渠，以连接水井和麦田，雷雷也可以利用部分麦田作为“中转站”，利用水渠连接不同的麦田，这样只要一片麦田能被灌溉，则与其连接的麦田也能被灌溉。\n\n现在雷雷知道哪些麦田之间可以建设水渠和建设每个水渠所需要的费用（注意不是所有麦田之间都可以建立水渠）。请问灌溉所有麦田最少需要多少费用来修建水渠。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个正整数 $n, m$，分别表示麦田的片数和雷雷可以建立的水渠的数量。麦田使用 $1, 2, 3, \\cdots$ 依次标号。\n\n接下来 $m$ 行，每行包含三个整数 $a_i, b_i, c_i$，表示第 $a_i$ 片麦田与第 $b_i$ 片麦田之间可以建立一条水渠，所需要的费用为 $c_i$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含一个整数，表示灌溉所有麦田所需要的最小费用。\n\n```input1\n4 4\n1 2 1\n2 3 4\n2 4 2\n3 4 3\n```\n\n```output1\n6\n```\n\n## 样例说明\n\n建立以下三条水渠：麦田 $1$ 与麦田 $2$、麦田 $2$ 与麦田 $4$、麦田 $4$ 与麦田 $3$。\n\n## 评测用例规模与约定\n\n前 $20\\%$ 的评测用例满足：$n \\le 5$。\n\n前 $40\\%$ 的评测用例满足：$n \\le 20$。\n\n前 $60\\%$ 的评测用例满足：$n \\le 100$。\n\n所有评测用例都满足：$1 \\le n \\le 10^3,~1 \\le m \\le 10^5,~1 \\le c_i \\le 10^4$。\n\n## 提示\n\nChap 11 图应用，最小生成树。\n\n观察本题的数据范围不难发现，Prim 算法和 Kruskal 算法都可以完成。Kruskal 算法详见讲义对应章节或习题解析中的习题 [6-28]。\n\n我们建议两者均实现一遍，其他有多种解法的题目同理。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 4\n1 2 1\n2 3 4\n2 4 2\n3 4 3\n",
+          "output": "6\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201412-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201412-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201412-5 · 货物调度",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n某公司要处理一个周期性的物流问题。\n\n有 $n$ 个城市，第 $i$ 个城市在每周的第 $j(1≤j≤7)$ 天会生产 $a_{i,j}$ 吨某种货物，同时需要消耗 $b_{i,j}$ 吨该种货物。已知每周的产量等于消耗量（即 $a_{i,j}$ 之和等于 $b_{i,j}$ 之和）。\n\n城市之间有 $m$ 条道路，第 $k$ 条道路连接了城市 $s_k$ 和 $t_k$。一条道路上运输 $1$ 吨货物有一个固定的成本 $c_k$。道路都可以双向使用。每天运输的货物量没有限制。城市之间的距离并不远，货物可以从任意一个城市运输到任意另一个城市并且在当天到达。\n\n货物如果在当天没有被消耗掉，就需要存放在仓库里过夜。第 $i$ 个城市的仓库容量为 $v_i$，存放 $1$ 吨货物过一夜所需的成本是 $w_i$。\n\n请你计算该公司如果每周循环性地按照一个固定的流程调度货物的话，该公司在最优方案下每周需要为货物的运输和存储消耗多少成本。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行有两个正整数 $n$ 和 $m$，即城市的个数和道路的条数。\n\n接下来有 $n$ 行，每行包含 $16$ 个整数，用以描述第 $i$ 个城市的相关数据。其中第 $i$ 行包含的数为 $a_{i,1}, a_{i,2}, a_{i,3}, a_{i,4}, a_{i,5}, a_{i,6}, a_{i,7}, b_{i,1}, b_{i,2}, b_{i,3}, b_{i,4}, b_{i,5}, b_{i,6}, b_{i,7}, v_i, w_i$。\n\n接下来有 $m$ 行，每行包含 $3$ 个整数，用以描述一条道路的相关数据。其中第 $k$ 行包含的数为 $s_k,t_k,c_k$。\n\n输入数据中城市的编号均为 $1$ 到 $n$ 之间。输入数据的每行的行首行尾均保证没有空格，两个数之间恰好被一个空格隔开。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行一个整数，即最优方案下每周的支出。\n\n```input1\n3 3\n0 0 0 0 5 0 0 0 0 0 0 0 0 0 2 4\n0 0 0 0 0 0 0 2 0 0 0 0 0 0 2 1\n0 0 0 0 0 0 0 0 0 3 0 0 0 0 2 5\n1 2 1\n1 3 5\n2 3 1\n```\n\n```output1\n67\n```\n\n## 样例 1 解释\n\n城市 1 每周五生产 5 吨货物，把其中 2 吨运到存储费用低廉的城市 2 存储，把 1 吨运到城市 3 存储，剩下的 2 吨留在城市 1。\n\n在次周一的时候城市 2 会消耗掉存放在那里的 2 吨货物。为了节约存储成本，将囤放在城市 1 的货物运到城市 2 存放。周三再将所有货物运到城市 3 以满足该城市的需求。\n\n在此方案下，每周的运输成本为 8，每周的存储成本为 59，因此每周的总支出为 67。\n\n## 子任务\n\n对于 $100\\%$ 的数据，保证：\n- $1≤n≤100,1≤m≤500,0≤a_{i,j},b_{i,j},v_i≤100,1≤w_i,c_k≤100$；\n- 道路不存在重边和自环；\n- 不会出现未消耗完货物且无法全部存入仓库的情况；\n- 不会出现当天生产货物量加仓库库存量小于当天消耗货物量的情况。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 3\n0 0 0 0 5 0 0 0 0 0 0 0 0 0 2 4\n0 0 0 0 0 0 0 2 0 0 0 0 0 0 2 1\n0 0 0 0 0 0 0 0 0 3 0 0 0 0 2 5\n1 2 1\n1 3 5\n2 3 1\n",
+          "output": "67\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201412-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201412E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201503-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201503-1 · 图像旋转",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** ~~5.0 秒~~ 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n旋转是图像处理的基本操作，在这个问题中，你需要将一个图像逆时针旋转 $90$ 度。\n\n计算机中的图像表示可以用一个矩阵来表示，为了旋转一个图像，只需要将对应的矩阵旋转即可。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，分别表示图像矩阵的行数和列数。\n\n接下来 $n$ 行每行包含 $m$ 个整数，表示输入的图像。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $m$ 行，每行包含 $n$ 个整数，表示原始矩阵逆时针旋转 $90$ 度后的矩阵。\n\n```input1\n2 3\n1 5 3\n3 2 4\n```\n\n```output1\n3 4\n5 2\n1 3\n```\n\n## 评测用例规模与约定\n\n$1 \\le n, m \\le 1000$，矩阵中的数都是不超过 $1000$ 的非负整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "2 3\n1 5 3\n3 2 4\n",
+          "output": "3 4\n5 2\n1 3\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201503-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201503-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201503-2 · 数字排序",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定 $n$ 个整数，请统计出每个整数出现的次数，按出现次数从多到少的顺序输出。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示给定数字的个数。\n\n第二行包含 $n$ 个整数，相邻的整数之间用一个空格分隔，表示所给定的整数。\n\n## 输出格式\n\n输出到标准输出。\n\n输出多行，每行包含两个整数，分别表示一个给定的整数和它出现的次数。按出现次数递减的顺序输出。如果两个整数出现的次数一样多，则先输出值较小的，然后输出值较大的。\n\n```input1\n12\n5 2 3 3 1 3 4 2 5 2 3 5\n```\n\n```output1\n3 4\n2 3\n5 3\n1 1\n4 1\n```\n\n## 评测用例规模与约定\n\n$1 \\le n \\le 1000$，给出的数都是不超过 $1000$ 的非负整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "12\n5 2 3 3 1 3 4 2 5 2 3 5\n",
+          "output": "3 4\n2 3\n5 3\n1 1\n4 1\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201503-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201503-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201503-3 · 节日",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n有一类节日的日期并不是固定的，而是以“$a$ 月的第 $b$ 个星期 $c$”的形式定下来的，比如说母亲节就定为每年的五月的第二个星期日。\n\n现在，给你 $a,b,c$ 和 $y_1, y_2~(1850 \\le y_1, y_2 \\le 2050)$，希望你输出从公元 $y_1$ 年到公元 $y_2$ 年间的每年的 $a$ 月的第 $b$ 个星期 $c$ 的日期。\n\n提示：关于闰年的规则：年份是 $400$ 的整数倍时是闰年，否则年份是 $4$ 的倍数并且不是 $100$ 的倍数时是闰年，其他年份都不是闰年。例如 $1900$ 年就不是闰年，而 $2000$ 年是闰年。\n\n为了方便你推算，已知 $1850$ 年 $1$ 月 $1$ 日是星期二。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入包含恰好一行，有五个整数 $a, b, c, y_1, y_2$。其中 $c=1, 2, \\cdots, 6, 7$ 分别表示星期一、二、$\\cdots$、六、日。\n\n## 输出格式\n\n输出到标准输出。\n\n对于 $y_1$ 和 $y_2$ 之间的每一个年份，包括 $y_1$ 和 $y_2$，按照年份从小到大的顺序输出一行。\n\n如果该年的 $a$ 月第 $b$ 个星期 $c$ 确实存在，则以 `yyyy/mm/dd` 的格式输出，即输出四位数的年份，两位数的月份，两位数的日期，中间用斜杠 `/` 分隔，位数不足时前补零。\n\n如果该年的 $a$ 月第 $b$ 个星期 $c$ 并不存在，则输出 `none`。\n\n```input1\n5 2 7 2014 2015\n```\n\n```output1\n2014/05/11\n2015/05/10\n```\n\n## 评测用例规模与约定\n\n所有评测用例都满足：$1 \\le a \\le 12,~1 \\le b \\le 5,~1 \\le c \\le 7,~1850 \\le y_1, y_2 \\le 2050$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 2 7 2014 2015\n",
+          "output": "2014/05/11\n2015/05/10\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201503-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201503-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201503-4 · 网络延时",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定一个公司的网络，由 $n$ 台交换机和 $m$ 台终端电脑组成，交换机与交换机、交换机与电脑之间使用网络连接。交换机按层级设置，编号为 $1$ 的交换机为根交换机，层级为 $1$。其他的交换机都连接到一台比自己上一层的交换机上，其层级为对应交换机的层级加 $1$。所有的终端电脑都直接连接到交换机上。\n\n当信息在电脑、交换机之间传递时，每一步只能通过自己传递到自己所连接的另一台电脑或交换机。请问，电脑与电脑之间传递消息、或者电脑与交换机之间传递消息、或者交换机与交换机之间传递消息最多需要多少步。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，分别表示交换机的台数和终端电脑的台数。\n\n第二行包含 $n - 1$ 个整数，分别表示第 $2, 3, \\cdots, n$ 台交换机所连接的比自己上一层的交换机的编号。第 $i$ 台交换机所连接的上一层的交换机编号一定比自己的编号小。\n\n第三行包含 $m$ 个整数，分别表示第 $1, 2, \\cdots, m$ 台终端电脑所连接的交换机的编号。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示消息传递最多需要的步数。\n\n```input1\n4 2\n1 1 3\n2 1\n```\n\n```output1\n4\n```\n\n## 样例 1 解释\n\n样例的网络连接模式如下，其中圆圈表示交换机，方框表示电脑：\n\n![](https://oj.shumeng.tech/p/79/file/1.png)\n\n其中电脑 $1$ 与交换机 $4$ 之间的消息传递花费的时间最长，为 $4$ 个单位时间。\n\n```input2\n4 4\n1 2 2\n3 4 4 4\n```\n\n```output2\n4\n```\n\n## 样例 2 解释\n\n样例的网络连接模式如下：\n\n![](https://oj.shumeng.tech/p/79/file/2.png)\n\n其中电脑 $1$ 与电脑 $4$ 之间的消息传递花费的时间最长，为 $4$ 个单位时间。\n\n## 评测用例规模与约定\n\n前 $30\\%$ 的评测用例满足：$n \\le 5,~m \\le 5$。\n\n前 $50\\%$ 的评测用例满足：$n \\le 20,~m \\le 20$。\n\n前 $70\\%$ 的评测用例满足：$n \\le 100,~m \\le 100$。\n\n所有评测用例都满足：$1 \\le n \\le 10000,~1 \\le m \\le 10000$。\n\n## 提示\n\nChap 11 图应用，树的最长通路（直径），习题 [6-9]。\n\n习题解析上写的是“无向连通图的最长通路”，需要注意的是这个说法是**完全错误的**。一般图最长路径问题是 NP-Hard 问题，除非 P=NP，否则无法在多项式内解决该问题。\n\n但是习题解析给出的 BFS 树做法对于求树的最长通路是适用的，除此之外还有树形 DP 的做法。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 2\n1 1 3\n2 1\n",
+          "output": "4\n"
+        },
+        {
+          "input": "4 4\n1 2 2\n3 4 4 4\n",
+          "output": "4\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201503-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201503D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201509-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201509-1 · 数列分段",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定一个整数数列，数列中连续相同的最长整数序列算成一段，问数列中共有多少段？\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示数列中整数的个数。\n\n第二行包含 $n$ 个整数 $a_1, a_2, \\cdots, a_n$，表示给定的数列，相邻的整数之间用一个空格分隔。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示给定的数列有多个段。\n\n```input1\n8\n8 8 8 0 12 12 8 0\n```\n\n```output1\n5\n```\n\n## 样例 1 解释\n\n`8 8 8` 是第一段，`0` 是第二段，`12 12` 是第三段，倒数第二个整数 `8` 是第四段，最后一个 `0` 是第五段。\n\n## 评测用例规模与约定\n\n$1 \\le n \\le 1000,~0 \\le a_i \\le 1000$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "8\n8 8 8 0 12 12 8 0\n",
+          "output": "5\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201509-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201509-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201509-2 · 日期计算",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定一个年份 $y$ 和一个整数 $d$，问这一年的第 $d$ 天是几月几日？\n\n注意闰年的 $2$ 月有 $29$ 天。满足下面条件之一的是闰年：\n\n1. 年份是 $4$ 的整数倍，而且不是 $100$ 的整数倍；\n2. 年份是 $400$ 的整数倍。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $y$，表示年份，年份在 $1900$ 到 $2015$ 之间（包含 $1900$ 和 $2015$）。\n\n输入的第二行包含一个整数 $d$，$d$ 在 $1$ 至 $365$ 之间。\n\n## 输出格式\n\n输出到标准输出。\n\n输出两行，每行一个整数，分别表示答案的月份和日期。\n\n```input1\n2015\n80\n```\n\n```output1\n3\n21\n```\n\n```input2\n2000\n40\n```\n\n```output2\n2\n9\n```\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "2015\n80\n",
+          "output": "3\n21\n"
+        },
+        {
+          "input": "2000\n40\n",
+          "output": "2\n9\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201509-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201509-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201509-3 · 模板生成系统",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n成成最近在搭建一个网站，其中一些页面的部分内容来自数据库中不同的数据记录，但是页面的基本结构是相同的。例如，对于展示用户信息的页面，当用户为 `Tom` 时，网页的源代码是：\n\n```html\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>User Tom</title>\n  </head>\n  <body>\n    <h1>Tom</h1>\n    <p>Email: <a href= \"mailto:tom@example.com\">tom@example.com</a></p>\n  </body>\n</html>\n```\n\n\n而当用户为 `Jerry` 时，网页的源代码是：\n\n```html\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>User Jerry</title>\n  </head>\n  <body>\n    <h1>Jerry</h1>\n    <p>Email: <a href= \"mailto:jerry@example.com\">jerry@example.com</a></p>\n  </body>\n</html>\n```\n\n这样的例子在包含动态内容的网站中还有很多。为了简化生成网页的工作，成成觉得他需要引入一套模板生成系统。\n\n模板是包含特殊标记的文本。成成用到的模板只包含一种特殊标记，格式为 `{{ VAR }}`，其中 `VAR` 是一个变量。该标记在模板生成时会被变量 `VAR` 的值所替代。例如，如果变量 `name = \"Tom\"`，则 `{{ name }}` 会生成 `Tom`。具体的规则如下：\n\n- 变量名由大小写字母、数字和下划线 (`_`) 构成，且第一个字符不是数字，长度不超过 $16$ 个字符。\n\n- 变量名是大小写敏感的，`Name` 和 `name` 是两个不同的变量。\n\n- 变量的值是字符串。\n\n- 如果标记中的变量没有定义，则生成空串，相当于把标记从模板中删除。\n\n- 模板不递归生成。也就是说，如果变量的值中包含形如 `{{ VAR }}` 的内容，不再做进一步的替换。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $m, n$，分别表示模板的行数和模板生成时给出的变量个数。\n\n接下来 $m$ 行，每行是一个字符串，表示模板。\n\n接下来 $n$ 行，每行表示一个变量和它的值，中间用一个空格分隔。值是字符串，用双引号 (`\"`) 括起来，内容可包含除双引号以外的任意可打印 ASCII 字符（ASCII 码范围 $32, 33, 35 \\sim 126$）。\n\n## 输出格式\n\n输出到标准输出。\n\n输出包含若干行，表示模板生成的结果。\n\n```input1\n11 2\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>User {{ name }}</title>\n  </head>\n  <body>\n    <h1>{{ name }}</h1>\n    <p>Email: <a href= \"mailto:{{ email }}\">{{ email }}</a></p>\n    <p>Address: {{ address }}</p>\n  </body>\n</html>\nname \"David Beckham\"\nemail \"david@beckham.com\"\n```\n\n```output1\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>User David Beckham</title>\n  </head>\n  <body>\n    <h1>David Beckham</h1>\n    <p>Email: <a href= \"mailto:david@beckham.com\">david@beckham.com</a></p>\n    <p>Address: </p>\n  </body>\n</html>\n```\n\n## 评测用例规模与约定\n\n$0 \\le m \\le 100$\n\n$0 \\le n \\le 100$\n\n输入的模板每行长度不超过 $80$ 个字符（不包含换行符）。\n\n输入保证模板中所有以 `{{` 开始的子串都是合法的标记，开始是两个左大括号和一个空格，然后是变量名，结尾是一个空格和两个右大括号。\n\n输入中所有变量的值字符串长度不超过 $100$ 个字符（不包括双引号）。\n\n保证输入的所有变量的名字各不相同。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "11 2\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>User {{ name }}</title>\n  </head>\n  <body>\n    <h1>{{ name }}</h1>\n    <p>Email: <a href= \"mailto:{{ email }}\">{{ email }}</a></p>\n    <p>Address: {{ address }}</p>\n  </body>\n</html>\nname \"David Beckham\"\nemail \"david@beckham.com\"\n",
+          "output": "<!DOCTYPE html>\n<html>\n  <head>\n    <title>User David Beckham</title>\n  </head>\n  <body>\n    <h1>David Beckham</h1>\n    <p>Email: <a href= \"mailto:david@beckham.com\">david@beckham.com</a></p>\n    <p>Address: </p>\n  </body>\n</html>\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201509-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201509-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201509-4 · 高速公路",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n某国有 $n$ 个城市，为了使得城市间的交通更便利，该国国王打算在城市之间修一些高速公路，由于经费限制，国王打算第一阶段先在部分城市之间修一些单向的高速公路。\n\n现在，大臣们帮国王拟了一个修高速公路的计划。看了计划后，国王发现，有些城市之间可以通过高速公路直接（不经过其他城市）或间接（经过一个或多个其他城市）到达，而有的却不能。如果城市 A 可以通过高速公路到达城市 B，而且城市 B 也可以通过高速公路到达城市 A，则这两个城市被称为便利城市对。\n\n国王想知道，在大臣们给他的计划中，有多少个便利城市对。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，分别表示城市和单向高速公路的数量。\n\n接下来 $m$ 行，每行两个整数 $a, b$，表示城市 $a$ 有一条单向的高速公路连向城市 $b$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含一个整数，表示便利城市对的数量。\n\n```input1\n5 5\n1 2\n2 3\n3 4\n4 2\n3 5\n```\n\n```output1\n3\n```\n\n## 样例 1 解释\n\n![](https://oj.shumeng.tech/p/84/file/1.png)\n\n城市间的连接如图所示。有 $3$ 个便利城市对，它们分别是 $(2, 3), (2, 4), (3, 4)$，请注意 $(2, 3)$ 和 $(3, 2)$ 看成同一个便利城市对。\n\n## 评测用例规模与约定\n\n前 $30\\%$ 的评测用例满足 $1 \\le n \\le 100,~1 \\le m \\le 1000$；\n\n前 $60\\%$ 的评测用例满足 $1 \\le n \\le 1000,~1 \\le m \\le 10000$；\n\n所有评测用例满足 $1 \\le n \\le 10000,~1 \\le m \\le 100000$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 5\n1 2\n2 3\n3 4\n4 2\n3 5\n",
+          "output": "3\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201509-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201509-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201509-5 · 最佳文章",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n小明最近在研究一门新的语言，叫做 Q 语言。Q 语言单词和文章都可以用且仅用只含有小写英文字母的字符串表示，任何由这些字母组成的字符串也都是一篇合法的 Q 语言文章。\n\n在 Q 语言的所有单词中，小明选出了他认为最重要的 $n$ 个。使用这些单词，小明可以评价一篇 Q 语言文章的“重要度”。\n\n文章“重要度”的定义为：在该文章中，所有重要的 Q 语言单词出现次数的总和。其中多次出现的单词，不论是否发生包含、重叠等情况，每次出现均计算在内。\n\n例如，假设 $n = 2$，小明选出的单词是 `gvagv` 和 `agva`。在文章 `gvagvagvagv` 中，`gvagv` 出现了 $3$ 次，`agva` 出现了 $2$ 次，因此这篇文章的重要度为 $3+2=5$。\n\n现在，小明想知道，一篇由 $m$ 个字母组成的 Q 语言文章，重要度最高能达到多少。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，表示小明选出的单词个数和最终文章包含的字母个数。\n\n接下来 $n$ 行，每行包含一个仅由英文小写字母构成的字符串，表示小明选出的这 $n$ 个单词。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行一个整数，表示由 $m$ 个字母组成的 Q 语言文章中，重要度最高的文章的重要度。\n\n```input1\n3 15\nagva\nagvagva\ngvagva\n```\n\n```output1\n11\n```\n\n## 样例 1 解释\n\n$15$ 个字母组成的重要度最高的文章为 `gvagvagvagvagva`。\n\n在这篇文章中，`agva` 出现 $4$ 次，`agvagva` 出现 $3$ 次，`gvagva` 出现 $4$ 次，共计 $4+3+4=11$ 次。\n\n## 评测用例规模与约定\n\n在评测时将使用 $10$ 个评测用例对你的程序进行评测。\n\n设 $s$ 为构成 $n$ 个重要单词字母的总个数，例如在样例中，$s=4+7+6=17$；$a$ 为构成 $n$ 个重要单词字母的种类数，例如在样例中，共有 $3$ 中字母 `a`, `g`, `v`，因此 $a=3$。\n\n对于所有数据，保证 $1\\le n\\le 30,~1 \\le m \\le 10^{15},~1 \\le s \\le 100$，每个单词至少包含 $1$ 个字母，保证单词中仅出现英文小写字母，输入中不含多余字符，不会出现重复的单词。\n\n| 测试点编号 | 特殊性质 |\n| :---: | :---: |\n| $1\\sim 2$ | $2 \\le n \\le 3,~1500 \\le m \\le 2000,~s = 40$ |\n| $3\\sim 4$ | $m = 20,~2 \\le a \\le 3$ |\n| $5\\sim 7$ | $2000 \\le m \\le 100000$ |\n| $8$ | $n=2$ |\n| $9\\sim 10$ | 无 |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 15\nagva\nagvagva\ngvagva\n",
+          "output": "11\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201509-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201509E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201512-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201512-1 · 数位之和",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定一个十进制整数 $n$，输出 $n$ 的各位数字之和。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入一个整数 $n$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示答案。\n\n```input1\n20151220\n```\n\n```output1\n13\n```\n\n## 样例说明\n\n$20151220$ 的各位数字之和为 $2+0+1+5+1+2+2+0=13$。\n\n## 评测用例规模与约定\n\n所有评测用例满足：$0 \\le n \\le 10^9$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "20151220\n",
+          "output": "13\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201512-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201512-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201512-2 · 消除类游戏",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n消除类游戏是深受大众欢迎的一种游戏，游戏在一个包含有 $n$ 行 $m$ 列的游戏棋盘上进行，棋盘的每一行每一列的方格上放着一个有颜色的棋子，当一行或一列上有连续三个或更多的相同颜色的棋子时，这些棋子都被消除。当有多处可以被消除时，这些地方的棋子将同时被消除。\n\n现在给你一个 $n$ 行 $m$ 列的棋盘，棋盘中的每一个方格上有一个棋子，请给出经过一次消除后的棋盘。\n\n请注意：一个棋子可能在某一行和某一列同时被消除。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，用空格分隔，分别表示棋盘的行数和列数。\n\n接下来 $n$ 行，每行 $m$ 个整数，用空格分隔，分别表示每一个方格中的棋子的颜色。颜色使用 $1$ 至 $9$ 编号。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $n$ 行，每行 $m$ 个整数，相邻的整数之间使用一个空格分隔，表示经过一次消除后的棋盘。如果一个方格中的棋子被消除，则对应的方格输出 $0$，否则输出棋子的颜色编号。\n\n```input1\n4 5\n2 2 3 1 2\n3 4 5 1 4\n2 3 2 1 3\n2 2 2 4 4\n```\n\n```output1\n2 2 3 0 2\n3 4 5 0 4\n2 3 2 0 3\n0 0 0 4 4\n```\n\n## 样例 1 解释\n\n棋盘中第 $4$ 列的 $1$ 和第 $4$ 行的 $2$ 可以被消除，其他的方格中的棋子均保留。\n\n```input2\n4 5\n2 2 3 1 2\n3 1 1 1 1\n2 3 2 1 3\n2 2 3 3 3\n```\n\n```output2\n2 2 3 0 2\n3 0 0 0 0\n2 3 2 0 3\n2 2 0 0 0\n```\n\n## 样例 2 解释\n\n棋盘中所有的 $1$ 以及最后一行的 $3$ 可以被同时消除，其他的方格中的棋子均保留。\n\n## 评测用例规模与约定\n\n所有的评测用例满足：$1 \\le n,m \\le 30$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 5\n2 2 3 1 2\n3 4 5 1 4\n2 3 2 1 3\n2 2 2 4 4\n",
+          "output": "2 2 3 0 2\n3 4 5 0 4\n2 3 2 0 3\n0 0 0 4 4\n"
+        },
+        {
+          "input": "4 5\n2 2 3 1 2\n3 1 1 1 1\n2 3 2 1 3\n2 2 3 3 3\n",
+          "output": "2 2 3 0 2\n3 0 0 0 0\n2 3 2 0 3\n2 2 0 0 0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201512-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201512-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201512-3 · 画图",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n用 ASCII 字符来画图是一件有趣的事情，并形成了一门被称为 ASCII Art 的艺术。例如，下图是用 ASCII 字符画出来的 CSPRO 字样。\n\n```plain\n..____.____..____..____...___..\n\n./.___/.___||.._.\\|.._.\\./._.\\.\n\n|.|...\\___.\\|.|_).|.|_).|.|.|.|\n\n|.|___.___).|..__/|.._.<|.|_|.|\n\n.\\____|____/|_|...|_|.\\_\\\\___/.\n```\n\n本题要求编程实现一个用 ASCII 字符来画图的程序，支持以下两种操作：\n\n- 画线：给出两个端点的坐标，画一条连接这两个端点的线段。简便起见题目保证要画的每条线段都是水平或者竖直的。水平线段用字符 `-` 来画，竖直线段用字符 `|` 来画。如果一条水平线段和一条竖直线段在某个位置相交，则相交位置用字符 `+` 代替。\n\n- 填充：给出填充的起始位置坐标和需要填充的字符，从起始位置开始，用该字符填充相邻位置，直到遇到画布边缘或已经画好的线段。注意这里的相邻位置只需要考虑上下左右 $4$ 个方向，如下图所示，字符 `@` 只和 $4$ 个字符 `*` 相邻。\n\n```plain\n.*.\n*@*\n.*.\n```\n\n## 输入格式\n\n从标准输入读入数据。\n\n第 $1$ 行有三个整数 $m, n$ 和 $q$。$m$ 和 $n$ 分别表示画布的宽度和高度，以字符为单位。$q$ 表示画图操作的个数。\n\n第 $2$ 行至第 $q + 1$ 行，每行是以下两种形式之一：\n\n- $0~x_1~y_1~x_2~y_2$：表示画线段的操作，$(x_1, y_1)$ 和 $(x_2, y_2)$ 分别是线段的两端，满足要么 $x_1 = x_2$ 且 $y_1 \\neq y_2$，要么 $y_1 = y_2$ 且 $x_1 \\neq x_2$。\n\n- $1~x~y~c$：表示填充操作，$(x, y)$ 是起始位置，保证不会落在任何已有的线段上；$c$ 为填充字符，是大小写字母。\n\n画布的左下角是坐标为 $(0, 0)$ 的位置，向右为 $x$ 坐标增大的方向，向上为 $y$ 坐标增大的方向。这 $q$ 个操作按照数据给出的顺序依次执行。画布最初时所有位置都是字符 `.`（小数点）。\n\n## 输出格式\n\n输出到标准输出。\n\n输出有 $n$ 行，每行 $m$ 个字符，表示依次执行这 $q$ 个操作后得到的画图结果。\n\n```input1\n4 2 3\n1 0 0 B\n0 1 0 2 0\n1 0 0 A\n```\n\n```output1\nAAAA\nA--A\n```\n\n```input2\n16 13 9\n0 3 1 12 1\n0 12 1 12 3\n0 12 3 6 3\n0 6 3 6 9\n0 6 9 12 9\n0 12 9 12 11\n0 12 11 3 11\n0 3 11 3 1\n1 4 2 C\n```\n\n```output2\n................\n...+--------+...\n...|CCCCCCCC|...\n...|CC+-----+...\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC+-----+...\n...|CCCCCCCC|...\n...+--------+...\n................\n```\n\n## 评测用例规模与约定\n\n所有的评测用例满足：$2 \\le m,~n \\le 100,~0 \\le q \\le 100,~0 \\le x < m$（$x$ 表示输入数据中所有位置的 $x$ 坐标），$0 \\le y < n$（$y$ 表示输入数据中所有位置的 $y$ 坐标）。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 2 3\n1 0 0 B\n0 1 0 2 0\n1 0 0 A\n",
+          "output": "AAAA\nA--A\n"
+        },
+        {
+          "input": "16 13 9\n0 3 1 12 1\n0 12 1 12 3\n0 12 3 6 3\n0 6 3 6 9\n0 6 9 12 9\n0 12 9 12 11\n0 12 11 3 11\n0 3 11 3 1\n1 4 2 C\n",
+          "output": "................\n...+--------+...\n...|CCCCCCCC|...\n...|CC+-----+...\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC|.........\n...|CC+-----+...\n...|CCCCCCCC|...\n...+--------+...\n................\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201512-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201512-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201512-4 · 送货",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n为了增加公司收入，F 公司新开设了物流业务。由于 F 公司在业界的良好口碑，物流业务一开通即受到了消费者的欢迎，物流业务马上遍及了城市的每条街道。然而，F 公司现在只安排了小明一个人负责所有街道的服务。\n\n任务虽然繁重，但是小明有足够的信心，他拿到了城市的地图，准备研究最好的方案。城市中有 $n$ 个交叉路口，$m$ 条街道连接在这些交叉路口之间，每条街道的首尾都正好连接着一个交叉路口。除开街道的首尾端点，街道不会在其他位置与其他街道相交。每个交叉路口都至少连接着一条街道，有的交叉路口可能只连接着一条或两条街道。\n\n小明希望设计一个方案，从编号为 $1$ 的交叉路口出发，每次必须沿街道去往街道另一端的路口，再从新的路口出发去往下一个路口，直到所有的街道都经过了正好一次。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，表示交叉路口的数量和街道的数量，交叉路口从 $1$ 到 $n$ 标号。\n\n接下来 $m$ 行，每行两个整数 $a, b$，表示和标号为 $a$ 的交叉路口和标号为 $b$ 的交叉路口之间有一条街道，街道是双向的，小明可以从任意一端走向另一端。两个路口之间最多有一条街道。\n\n## 输出格式\n\n输出到标准输出。\n\n如果小明可以经过每条街道正好一次，则输出一行包含 $m+1$ 个整数 $p_1, p_2, p_3, \\cdots, p_{m+1}$，表示小明经过的路口的顺序，相邻两个整数之间用一个空格分隔。如果有多种方案满足条件，则输出字典序最小的一种方案，即首先保证 $p_1$ 最小，$p_1$ 最小的前提下再保证 $p_2$ 最小，依此类推。\n\n如果不存在方案使得小明经过每条街道正好一次，则输出一个整数 $-1$。\n\n```input1\n4 5\n1 2\n1 3\n1 4\n2 4\n3 4\n```\n\n```output1\n1 2 4 1 3 4\n```\n\n## 样例说明\n\n城市的地图和小明的路径如下图所示。\n\n![](https://oj.shumeng.tech/p/65/file/1.png)\n\n```input2\n4 6\n1 2\n1 3\n1 4\n2 4\n3 4\n2 3\n```\n\n```output2\n-1\n```\n\n## 样例说明\n\n城市的地图如下图所示，不存在满足条件的路径。\n\n![](https://oj.shumeng.tech/p/65/file/2.png)\n\n## 评测用例规模与约定\n\n前 $30\\%$ 的评测用例满足：$1 \\le n \\le 10,~n-1 \\le m \\le 20$。\n\n前 $50\\%$ 的评测用例满足：$1 \\le n \\le 100,~n-1 \\le m \\le 10000$。\n\n所有评测用例满足：$1 \\le n \\le 10000,~n-1 \\le m \\le 100000$。\n\n## 提示\n\nChap 11 图应用，无向图的欧拉回路/欧拉路径，习题 [6-10]。\n\n请认真阅读教材对应内容，在除去对邻接表排序的时间之后，需要在 $O(n+m)$ 的复杂度下构造对应的欧拉回路/欧拉路径。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 5\n1 2\n1 3\n1 4\n2 4\n3 4\n",
+          "output": "1 2 4 1 3 4\n"
+        },
+        {
+          "input": "4 6\n1 2\n1 3\n1 4\n2 4\n3 4\n2 3\n",
+          "output": "-1\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201512-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201512-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201512-5 · 矩阵",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n创造一个世界只需要定义一个初状态和状态转移规则。\n\n宏观世界的物体运动规律始终跟物体当前的状态有关，也就是说只要知道物体足够多的状态信息，例如位置、速度等，我们就能知道物体之后任意时刻的状态。\n\n现在小 M 创造了一个简化的世界。\n\n这个世界中，时间是离散的，物理规律是线性的：世界的初始状态可以用一个 $m$ 维向量 $b^{(0)}$ 表示，状态的转移方式用 $m \\times m$ 的矩阵 $A$ 表示。\n\n若已知这个世界当前的状态是 $b$，那么下一时刻就等于 $b$ 左乘状态转移矩阵 $A$，即 $Ab$。\n\n这个世界中，物体的状态也是离散的，也就是说可以用整数表示。再进一步，整数都可以用二进制编码拆分为有限位 $0$ 和 $1$。因此，这里的矩阵 $A$ 和向量 $b$ 的每个元素都是 $0$ 或 $1$，矩阵乘法中的加法运算视为异或运算（$\\mathrm{xor}$），乘法运算视为与运算（$\\mathrm{and}$）。\n\n具体地，设矩阵 $A$ 第 $i$ 行第 $j$ 列的元素为 $a_{i, j}$，向量 $b$ 的第 $i$ 个元素为 $b_i$。那么乘法 $Ab$ 所得的第 $k$ 个元素为\n\n$$\n(a_{k,1}\\text{ and }b_1)\\text{ xor }(a_{k,2}\\text{ and }b_2)\\text{ xor } \\cdots\\text{ xor }(a_{k,m}\\text{ and }b_m)\n$$\n\n矩阵和矩阵的乘法也有类似的表达。\n\n小 M 发现，这样的矩阵运算也有乘法结合律，例如有 $A(Ab) = (AA)b = A^2b$。\n\n为了保证自己创造的世界维度不轻易下降，小 M 保证了矩阵 $A$ 可逆，也就是说存在一个矩阵 $A^{-1}$，使得对任意向量 $d$，都有 $A^{-1}Ad=d$。\n\n小 M 想了解自己创造的世界是否合理，他希望知道这个世界在不同时刻的状态。\n\n具体地，小 M 有 $n$ 组询问，每组询问会给出一个非负整数 $k$，小 M 希望你帮他求出 $A^kb$。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入第一行包含一个整数 $m$，表示矩阵和向量的规模。\n\n接下来 $m$ 行，每行包含一个长度为 $m$ 的 $01$ 串，表示矩阵 $A$。\n\n接下来一行，包含一个长度为 $m$ 的 $01$ 串，表示初始向量 $b^{(0)}$。（$b^{(0)}$ 是列向量，这里表示它的转置）\n\n注意：$01$ 串两个相邻的数字之间均没有空格。\n\n接下来一行，包含一个正整数 $n$，表示询问的个数。\n\n最后 $n$ 行，每行包含一个非负整数 $k$，表示询问 $A^kb(0)$。\n\n注意：$k$ 可能为 $0$，此时是求 $A^0b^{(0)} = b^{(0)}$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $n$ 行，每行包含一个 $01$ 串，表示对应询问中 $A^kb^{(0)}$ 的结果。\n\n注意：$01$ 串两个相邻的数字之间不要输出空格。\n\n```input1\n3\n110\n011\n111\n101\n10\n0\n2\n3\n14\n1\n1325\n6\n124124\n151\n12312\n```\n\n```output1\n101\n010\n111\n101\n110\n010\n100\n101\n001\n100\n```\n\n## 评测用例规模与约定\n\n| 测试点编号 | $m=$ | $n=$ | $k\\le $ |\n| :---: | :---: | :---: | :---: |\n|1|$10$|$100$|$10^3$|\n|2|$10$|$100$|$10^4$|\n|3|$30$|$100$|$10^5$|\n|4|$180$|$100$|$10^5$|\n|5|$10$|$100$|$10^9$|\n|6|$30$|$100$|$10^9$|\n|7|$180$|$100$|$10^9$|\n|8|$600$|$100$|$10^9$|\n|9|$800$|$100$|$10^9$|\n|10|$1000$|$100$|$10^9$|\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3\n110\n011\n111\n101\n10\n0\n2\n3\n14\n1\n1325\n6\n124124\n151\n12312\n",
+          "output": "101\n010\n111\n101\n110\n010\n100\n101\n001\n100\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201512-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201512E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201604-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201604-1 · 折点计数",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n给定 $n$ 个整数表示一个商店连续 $n$ 天的销售量。如果某天之前销售量在增长，而后一天销售量减少，则称这一天为折点，反过来如果之前销售量减少而后一天销售量增长，也称这一天为折点。其他的天都不是折点。如下图中，第 $3$ 天和第 $6$ 天是折点。\n\n![](https://oj.shumeng.tech/p/86/file/1.png)\n\n给定 $n$ 个整数 $a_1, a_2, \\cdots, a_n$ 表示销售量，请计算出这些天总共有多少个折点。\n\n为了减少歧义，我们给定的数据保证：在这 $n$ 天中相邻两天的销售量总是不同的，即 $a_{i-1} \\neq a_i$。注意，如果两天不相邻，销售量可能相同。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$。\n\n第二行包含 $n$ 个整数，用空格分隔，分别表示 $a_1, a_2, \\cdots, a_n$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示折点出现的数量。\n\n```input1\n7\n5 4 1 2 3 6 4\n```\n\n```output1\n2\n```\n\n## 评测用例规模与约定\n\n所有评测用例满足：$1 \\le n \\le 1000$，每天的销售量是不超过 $10000$ 的非负整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "7\n5 4 1 2 3 6 4\n",
+          "output": "2\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201604-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201604-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201604-2 · 俄罗斯方块",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n俄罗斯方块是俄罗斯人阿列克谢·帕基特诺夫发明的一款休闲游戏。\n\n游戏在一个 $15$ 行 $10$ 列的方格图上进行，方格图上的每一个格子可能已经放置了方块，或者没有放置方块。每一轮，都会有一个新的由 $4$ 个小方块组成的板块从方格图的上方落下，玩家可以操作板块左右移动放到合适的位置，当板块中某一个方块的下边缘与方格图上的方块上边缘重合或者达到下边界时，板块不再移动，如果此时方格图的某一行全放满了方块，则该行被消除并得分。\n\n在这个问题中，你需要写一个程序来模拟板块下落，你不需要处理玩家的操作，也不需要处理消行和得分。\n\n具体的，给定一个初始的方格图，以及一个板块的形状和它下落的初始位置，你要给出最终的方格图。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的前 $15$ 行包含初始的方格图，每行包含 $10$ 个数字，相邻的数字用空格分隔。如果一个数字是 $0$，表示对应的方格中没有方块，如果数字是 $1$，则表示初始的时候有方块。输入保证前 $4$ 行中的数字都是 $0$。\n\n输入的第 $16$ 至第 $19$ 行包含新加入的板块的形状，每行包含 $4$ 个数字，组成了板块图案，同样 $0$ 表示没方块，$1$ 表示有方块。输入保证板块的图案中正好包含 $4$ 个方块，且 $4$ 个方块是连在一起的（准确的说，$4$ 个方块是四连通的，即给定的板块是俄罗斯方块的标准板块）。\n\n第 $20$ 行包含一个 $1$ 到 $7$ 之间的整数，表示板块图案最左边开始的时候是在方格图的哪一列中。注意，这里的板块图案指的是 $16$ 至 $19$ 行所输入的板块图案，如果板块图案的最左边一列全是 $0$，则它的左边和实际所表示的板块的左边是不一致的（见样例）\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $15$ 行，每行 $10$ 个数字，相邻的数字之间用一个空格分隔，表示板块下落后的方格图。注意，你不需要处理最终的消行。\n\n```input1\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 1 0 0\n0 0 0 0 0 0 1 0 0 0\n0 0 0 0 0 0 1 0 0 0\n1 1 1 0 0 0 1 1 1 1\n0 0 0 0 1 0 0 0 0 0\n0 0 0 0\n0 1 1 1\n0 0 0 1\n0 0 0 0\n3\n```\n\n```output1\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 1 0 0\n0 0 0 0 0 0 1 0 0 0\n0 0 0 0 0 0 1 0 0 0\n1 1 1 1 1 1 1 1 1 1\n0 0 0 0 1 1 0 0 0 0\n```\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 1 0 0\n0 0 0 0 0 0 1 0 0 0\n0 0 0 0 0 0 1 0 0 0\n1 1 1 0 0 0 1 1 1 1\n0 0 0 0 1 0 0 0 0 0\n0 0 0 0\n0 1 1 1\n0 0 0 1\n0 0 0 0\n3\n",
+          "output": "0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 1 0 0\n0 0 0 0 0 0 1 0 0 0\n0 0 0 0 0 0 1 0 0 0\n1 1 1 1 1 1 1 1 1 1\n0 0 0 0 1 1 0 0 0 0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201604-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201604-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201604-3 · 路径解析",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n在操作系统中，数据通常以文件的形式存储在文件系统中。文件系统一般采用层次化的组织形式，由目录（或者文件夹）和文件构成，形成一棵树的形状。文件有内容，用于存储数据。目录是容器，可包含文件或其他目录。同一个目录下的所有文件和目录的名字各不相同，不同目录下可以有名字相同的文件或目录。\n\n为了指定文件系统中的某个文件，需要用路径来定位。在类 Unix 系统（Linux、Max OS X、FreeBSD 等）中，路径由若干部分构成，每个部分是一个目录或者文件的名字，相邻两个部分之间用 `/` 符号分隔。\n\n有一个特殊的目录被称为根目录，是整个文件系统形成的这棵树的根节点，用一个单独的 `/` 符号表示。在操作系统中，有当前目录的概念，表示用户目前正在工作的目录。根据出发点可以把路径分为两类：\n\n- 绝对路径：以 `/` 符号开头，表示从根目录开始构建的路径。\n\n- 相对路径：不以 `/` 符号开头，表示从当前目录开始构建的路径。\n\n例如，有一个文件系统的结构如下图所示。在这个文件系统中，有根目录 `/` 和其他普通目录 `d1`、`d2`、`d3`、`d4`，以及文件 `f1`、`f2`、`f3`、`f1`、`f4`。其中，两个 `f1` 是同名文件，但在不同的目录下。\n\n```plain\n/ -+- d1 -+- f1\n   |      \\- f2\n   |\n   \\- d2 -+- d3 --- f3\n          |\n          +- d4 --- f1\n          |\n          \\- f4\n```\n\n\n对于 `d4` 目录下的 `f1` 文件，可以用绝对路径 `/d2/d4/f1` 来指定。如果当前目录是 `/d2/d3`，这个文件也可以用相对路径 `../d4/f1` 来指定，这里 `..` 表示上一级目录（注意，根目录的上一级目录是它本身）。还有 `.` 表示本目录，例如 `/d1/./f1` 指定的就是 `/d1/f1`。注意，如果有多个连续的 `/` 出现，其效果等同于一个 `/`，例如 `/d1///f1` 指定的也是 `/d1/f1`。\n\n本题会给出一些路径，要求对于每个路径，给出正规化以后的形式。一个路径经过正规化操作后，其指定的文件不变，但是会变成一个不包含 `.` 和 `..` 的绝对路径，且不包含连续多个 `/` 符号。如果一个路径以 `/` 结尾，那么它代表的一定是一个目录，正规化操作要去掉结尾的 `/`。若这个路径代表根目录，则正规化操作的结果是 `/`。若路径为空字符串，则正规化操作的结果是当前目录。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含一个整数 $P$，表示需要进行正规化操作的路径个数。\n\n第二行包含一个字符串，表示当前目录。\n\n以下 $P$ 行，每行包含一个字符串，表示需要进行正规化操作的路径。\n\n## 输出格式\n\n输出到标准输出。\n\n共 $P$ 行，每行一个字符串，表示经过正规化操作后的路径，顺序与输入对应。\n\n```input1\n7\n/d2/d3\n/d2/d4/f1\n../d4/f1\n/d1/./f1\n/d1///f1\n/d1/\n///\n/d1/../../d2\n```\n\n```output1\n/d2/d4/f1\n/d2/d4/f1\n/d1/f1\n/d1/f1\n/d1\n/\n/d2\n```\n\n## 评测用例规模与约定\n\n$1 \\le P \\le 10$。\n\n文件和目录的名字只包含大小写字母、数字和小数点 `.`、减号 `-` 以及下划线 `_`。\n\n不会有文件或目录的名字是 `.` 或 `..` ，它们具有题目描述中给出的特殊含义。\n\n输入的所有路径每个长度不超过 $1000$ 个字符。\n\n输入的当前目录保证是一个经过正规化操作后的路径。\n\n对于前 $30\\%$ 的测试用例，需要正规化的路径的组成部分不包含 `.` 和 `..`。\n\n对于前 $60\\%$ 的测试用例，需要正规化的路径都是绝对路径。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "7\n/d2/d3\n/d2/d4/f1\n../d4/f1\n/d1/./f1\n/d1///f1\n/d1/\n///\n/d1/../../d2\n",
+          "output": "/d2/d4/f1\n/d2/d4/f1\n/d1/f1\n/d1/f1\n/d1\n/\n/d2\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201604-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201604-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201604-4 · 游戏",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n小明在玩一个电脑游戏，游戏在一个 $n \\times m$ 的方格图上进行，小明控制的角色开始的时候站在第一行第一列，目标是前往第 $n$ 行第 $m$ 列。\n\n方格图上有一些方格是始终安全的，有一些在一段时间是危险的，如果小明控制的角色到达一个方格的时候方格是危险的，则小明输掉了游戏，如果小明的角色到达了第 $n$ 行第 $m$ 列，则小明过关。第一行第一列和第 $n$ 行第 $m$ 列永远都是安全的。\n\n每个单位时间，小明的角色必须向上下左右四个方向相邻的方格中的一个移动一格。\n\n经过很多次尝试，小明掌握了方格图的安全和危险的规律：每一个方格出现危险的时间一定是连续的。并且，小明还掌握了每个方格在哪段时间是危险的。\n\n现在，小明想知道，自己最快经过几个时间单位可以达到第 $n$ 行第 $m$ 列过关。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含三个整数 $n, m, t$，用一个空格分隔，表示方格图的行数 $n$、列数 $m$，以及方格图中有危险的方格数量。\n\n接下来 $t$ 行，每行 $4$ 个整数 $r, c, a, b$，表示第 $r$ 行第 $c$ 列的方格在第 $a$ 个时刻到第 $b$ 个时刻之间是危险的，包括 $a$ 和 $b$。游戏开始时的时刻为 $0$。输入数据保证 $r$ 和 $c$ 不同时为 $1$，而且当 $r$ 为 $n$ 时 $c$ 不为 $m$。一个方格只有一段时间是危险的（或者说不会出现两行拥有相同的 $r$ 和 $c$）。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示小明最快经过几个时间单位可以过关。输入数据保证小明一定可以过关。\n\n```input1\n3 3 3\n2 1 1 1\n1 3 2 10\n2 2 2 10\n```\n\n```output1\n6\n```\n\n## 样例 1 解释\n\n第 $2$ 行第 $1$ 列时刻 $1$ 是危险的，因此第一步必须走到第 $1$ 行第 $2$ 列。 第二步可以走到第 $1$ 行第 $1$ 列，第三步走到第 $2$ 行第 $1$ 列，后面经过第 $3$ 行第 $1$ 列、第 $3$ 行第 $2$ 列到达第 $3$ 行第 $3$ 列。\n\n## 评测用例规模与约定\n\n前 $30\\%$ 的评测用例满足：$0 < n, m \\le 10,~0 \\le t < 99$。\n\n所有评测用例满足：$0 < n, m \\le 100,~0 \\le t < 9999,~1 \\le r \\le n,~1 \\le c \\le m,~0 \\le a \\le b \\le 100$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 3 3\n2 1 1 1\n1 3 2 10\n2 2 2 10\n",
+          "output": "6\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201604-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201604-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201604-5 · 网络连接",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 5.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n某校新建的大楼中有 $n$ 台设备，学校需要利用这些设备搭建一个网络。我们用 $1$ 到 $n$ 的整数给这些设备编号。\n\n这些设备之间一共可以建立 $m$ 条连线，建立每条连线会消耗一定的费用。连接建立后两台设备就可以相互通信了。两台设备可以借助其他设备进行通信，即通信关系可传递：如果设备 A 和设备 B 都能与设备 C 相互通信，那么设备 A 和设备 B 也能相互通信。\n\n由于大楼的拓扑结构所限，可以建立连线的两台设备，一定满足其编号之差的绝对值不超过 $p$。\n\n这 $n$ 台设备中的一部分属于用户设备。学校要求在最终的网络中，用户设备必须两两能够相互通信，其他设备则可以根据需要选择连线或不连线。\n\n现在问要达到学校的要求最少要消耗多少的费用。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个正整数 $T$，表示数据的组数，保证 $T\\le 5$。接下来依次描述每组数据。\n\n每组数据的第一行包含三个正整数 $n, m, p$，表示设备的总数，可以建立的连线数量和拓扑结构的参数。\n\n第二行包含一个长度为 $n$ 的 01 字符串，依次表示这 $n$ 台设备是否为用户设备；为 `1` 表示是，为 `0` 表示不是。相邻字符之间无空格隔开，保证不会出现除了 `0` 和 `1` 之外的字符。保证至少有 $2$ 个设备是用户设备。\n\n接下来 $m$ 行，每行包含三个非负整数 $u, v, w$，表示设备 $u$ 和设备 $v$ 可以消耗 $w$ 的费用建立连线。其中 $1\\le  u < v ≤ n,~1\\le v – u ≤ p,~0\\le w ≤ 10^6$。\n\n除第二行外，所有的数之间用一个空格隔开。\n\n保证两台设备之间最多只有一条可以建立的连线，保证至少存在一种方案能够满足学校的要求。\n\n## 输出格式\n\n输出到标准输出。\n\n对于每组数据，输出一行一个整数，表示能达到要求所需的最少费用。\n\n```input1\n1\n20 11 6\n10000100001100000000\n1 6 300\n1 3 100\n3 6 100\n4 10 100\n4 6 100\n6 10 400\n10 15 100\n11 15 100\n10 11 500\n12 15 100\n15 20 100\n```\n\n```output1\n700\n```\n\n## 样例 1 解释\n\n用户设备分别是 $1,6,11,12$。最优的方案需要选择以下连线：设备 $1$ 和 $3$，费用 $100$；设备 $3$ 和 $6$，费用 $100$；设备 $4$ 和 $6$，费用 $100$；设备 $4$ 和 $10$，费用 $100$；设备 $10$ 和 $15$，费用 $100$；设备 $11$ 和 $15$，费用 $100$；设备 $12$ 和 $15$，费用 $100$。共计 $700$。\n\n## 样例 2\n\n见题目文件区的 [2.in](https://oj.shumeng.tech/p/269/file/2.in) 和 [2.ans](https://oj.shumeng.tech/p/269/file/2.ans)。\n\n## 子任务\n\n对于所有数据，保证 $1\\le n\\le 500,~2\\le c\\le n,~1\\le p\\le 6$（其中 $c$ 为用户设备总数）。\n\n子任务 1（97 分）：传统计分，每组测试点满足以下限制：\n\n| 测试点编号 | $n=$ | $p=$ | $c=$ |\n| :---: | :---: | :---: | :---: |\n| $1$ | $500$ | $6$ | $n$ |\n| $2$ |$500$| $6$ | $2$ |\n| $3$ | $500$ | $6$ | $4$ |\n| $4$ | $500$ | $6$ | $6$ |\n| $5$ | $500$ | $6$ | $10$ |\n| $6$ | $500$ | $2$ | 无限制 |\n| $7$ | $500$| $2$ | 无限制 |\n| $8$ | $500$| $3$ | 无限制 |\n| $9$ | $500$ | $6$ | 无限制 |\n| $10$ | $500$ | $6$ | 无限制 |\n\n子任务 2（3 分）：捆绑测试，Hack 数据，无特殊限制。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "1\n20 11 6\n10000100001100000000\n1 6 300\n1 3 100\n3 6 100\n4 10 100\n4 6 100\n6 10 400\n10 15 100\n11 15 100\n10 11 500\n12 15 100\n15 20 100\n",
+          "output": "700\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201604-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201604E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201703-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201703-1 · 分蛋糕",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n小明今天生日，他有 $n$ 块蛋糕要分给朋友们吃，这 $n$ 块蛋糕（编号为 $1\\sim n$）的重量分别为 $a_1, a_2, \\ldots, a_n$。小明想分给每个朋友至少重量为 $k$ 的蛋糕。小明的朋友们已经排好队准备领蛋糕，对于每个朋友，小明总是先将自己手中编号最小的蛋糕分给他，当这个朋友所分得蛋糕的重量不到 $k$ 时，再继续将剩下的蛋糕中编号最小的给他，直到小明的蛋糕分完或者这个朋友分到的蛋糕的总重量大于等于 $k$。\n\n请问当小明的蛋糕分完时，总共有多少个朋友分到了蛋糕。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含了两个整数 $n, k$，意义如上所述。\n\n第二行包含 $n$ 个正整数，依次表示 $a_1, a_2, \\ldots, a_n$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示有多少个朋友分到了蛋糕。\n\n```input1\n6 9\n2 6 5 6 3 5\n```\n\n```output1\n3\n```\n\n## 样例 1 解释\n\n第一个朋友分到了前 3 块蛋糕，第二个朋友分到了第 4 和 5 块蛋糕，第三个朋友分到了最后一块蛋糕。\n\n## 子任务\n\n对于所有数据，$1 ≤ n ≤ 1000,\\ 1 ≤ k ≤ 10000,\\ 1 ≤ a_i ≤ 1000$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6 9\n2 6 5 6 3 5\n",
+          "output": "3\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201703-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201703-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201703-2 · 学生排队",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n体育老师小明要将自己班上的学生按顺序排队。他首先让学生按学号从小到大的顺序排成一排，学号小的排在前面，然后进行多次调整。一次调整小明可能让一位同学出队，向前或者向后移动一段距离后再插入队列。\n\n例如，下面给出了一组移动的例子，例子中学生的人数为 $8$ 人。\n\n0. 初始队列中学生的学号依次为 $1, 2, 3, 4, 5, 6, 7, 8$；\n1. 第一次调整，命令为“$3$ 号同学向后移动 $2$”，表示 $3$ 号同学出队，向后移动 $2$ 名同学的距离，再插入到队列中，新队列中学生的学号依次为 $1, 2, 4, 5, 3, 6, 7, 8$；\n2. 第二次调整，命令为“$8$ 号同学向前移动 $3$”，表示 $8$ 号同学出队，向前移动 $3$ 名同学的距离，再插入到队列中，新队列中学生的学号依次为 $1, 2, 4, 5, 8, 3, 6, 7$；\n3. 第三次调整，命令为“$3$ 号同学向前移动 $2$”，表示 $3$ 号同学出队，向前移动 $2$ 名同学的距离，再插入到队列中，新队列中学生的学号依次为 $1, 2, 4, 3, 5, 8, 6, 7$。\n\n小明记录了所有调整的过程，请问，最终从前向后所有学生的学号依次是多少？\n\n请特别注意，上述移动过程中所涉及的号码指的是学号，而不是在队伍中的位置。在向后移动时，移动的距离不超过对应同学后面的人数，如果向后移动的距离正好等于对应同学后面的人数则该同学会移动到队列的最后面。在向前移动时，移动的距离不超过对应同学前面的人数，如果向前移动的距离正好等于对应同学前面的人数则该同学会移动到队列的最前面。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示学生的数量，学生的学号由 $1$ 到 $n$ 编号。\n\n第二行包含一个整数 $m$，表示调整的次数。\n\n接下来 $m$ 行，每行两个整数 $p, q$，如果 $q$ 为正，表示学号为 $p$ 的同学向后移动 $q$，如果 $q$ 为负，表示学号为 $p$ 的同学向前移动 $-q$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含 $n$ 个整数，相邻两个整数之间由一个空格分隔，表示最终从前向后所有学生的学号。\n\n```input1\n8\n3\n3 2\n8 -3\n3 -2\n```\n\n```output1\n1 2 4 3 5 8 6 7\n```\n\n## 子任务\n\n对于所有数据，$1 ≤ n,m ≤ 1000$，所有移动均合法。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "8\n3\n3 2\n8 -3\n3 -2\n",
+          "output": "1 2 4 3 5 8 6 7\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201703-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201703-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201703-3 · Markdown",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\nMarkdown 是一种很流行的轻量级标记语言（lightweight markup language），广泛用于撰写带格式的文档。例如以下这段文本就是用 Markdown 的语法写成的：\n\n```markdown\n# Heading\n\n## Sub-heading\n\nParagraphs are separated\nby a blank line.\n\nText attributes _italic_.\n\nBullet list:\n\n* apples\n* oranges\n* pears\n\nA [link](http://example.com).\n```\n\n这些用 Markdown 写成的文本，尽管本身是纯文本格式，然而读者可以很容易地看出它的文档结构。同时，还有很多工具可以自动把 Markdown 文本转换成 HTML 甚至 Word、PDF 等格式，取得更好的排版效果。例如上面这段文本通过转化得到的 HTML 代码如下所示：\n\n```html\n<h1>Heading</h1>\n\n<h2>Sub-heading</h2>\n\n<p>Paragraphs are separated\nby a blank line.</p>\n\n<p>Text attributes <em>italic</em>.</p>\n\n<p>Bullet list:</p>\n\n<ul>\n<li>apples</li>\n<li>oranges</li>\n<li>pears</li>\n</ul>\n\n<p>A <a href=\"http://example.com\">link</a>.</p>\n```\n\n本题要求由你来编写一个 Markdown 的转换工具，完成 Markdown 文本到 HTML 代码的转换工作。简化起见，本题定义的 Markdown 语法规则和转换规则描述如下：\n\n- 区块：区块是文档的顶级结构。本题的 Markdown 语法有 3 种区块格式。在输入中，相邻两个区块之间用一个或多个空行分隔。输出时删除所有分隔区块的空行。\n    - 段落：一般情况下，连续多行输入构成一个段落。段落的转换规则是在段落的第一行行首插入 `<p>`，在最后一行行末插入 `</p>`。\n    - 标题：每个标题区块只有一行，由若干个 `#` 开头，接着一个或多个空格，然后是标题内容，直到行末。`#` 的个数决定了标题的等级。转换时，`# Heading` 转换为 `<h1>Heading</h1>`，`## Heading` 转换为 `<h2>Heading</h2>`，以此类推。标题等级最深为 6。\n    - 无序列表：无序列表由若干行组成，每行由 `*` 开头，接着一个或多个空格，然后是列表项目的文字，直到行末。转换时，在最开始插入一行 `<ul>`，最后插入一行 `</ul>`；对于每行，`* Item` 转换为 `<li>Item</li>`。本题中的无序列表只有一层，不会出现缩进的情况。\n- 行内：对于区块中的内容，有以下两种行内结构。\n    - 强调：`_Text_` 转换为 `<em>Text</em>`。强调不会出现嵌套，每行中 `_` 的个数一定是偶数，且不会连续相邻。注意 `_Text_` 的前后不一定是空格字符。\n    - 超级链接：`[Text](Link)` 转换为 `<a href=\"Link\">Text</a>`。超级链接和强调可以相互嵌套，但每种格式不会超过一层。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入由若干行组成，表示一个用本题规定的 Markdown 语法撰写的文档。\n\n## 输出格式\n\n输出到标准输出。\n\n输出由若干行组成，表示输入的 Markdown 文档转换成产生的 HTML 代码。\n\n```input1\n# Hello\n\nHello, world!\n```\n\n```output1\n<h1>Hello</h1>\n<p>Hello, world!</p>\n```\n\n```input2\n# Heading\n\n## Sub-heading\n\nParagraphs are separated\nby a blank line.\n\nText attributes _italic_.\n\nBullet list:\n\n* apples\n* oranges\n* pears\n\nA [link](http://example.com).\n```\n\n```output2\n<h1>Heading</h1>\n<h2>Sub-heading</h2>\n<p>Paragraphs are separated\nby a blank line.</p>\n<p>Text attributes <em>italic</em>.</p>\n<p>Bullet list:</p>\n<ul>\n<li>apples</li>\n<li>oranges</li>\n<li>pears</li>\n</ul>\n<p>A <a href=\"http://example.com\">link</a>.</p>\n```\n\n## 样例 2 解释\n\n与【题目描述】的示例不同，需要遵循“输出时删除所有分隔区块的空行”的原则进行输出。\n\n## 子任务\n\n本题的测试点满足以下条件：\n\n- 本题每个测试点的输入数据所包含的行数都不超过 100，每行字符的个数（包括行末换行符）都不超过 100。 \n- 除了换行符之外，所有字符都是 ASCII 码 32 至 126 的可打印字符。\n- 每行行首和行末都不会出现空格字符。\n- 输入数据除了 Markdown 语法所需，内容中不会出现 `#`、`*`、`_`、`[`、`]`、`(`、`)`、`<`、`>`、`&` 这些字符。 \n- 所有测试点均符合题目所规定的 Markdown 语法，你的程序不需要考虑语法错误的情况。 每个测试点包含的语法规则如下表所示，其中 $\\checkmark$ 表示包含，$\\times$ 表示不包含。\n\n| 测试点编号 | 段落 | 标题 | 无序列表 | 强调 | 超级链接 |\n| :---: | :---: | :---: | :---: | :---: | :---: |\n| $1$ | $\\checkmark$<!--> | $\\times$ | <!-->$\\times$ | $\\times$ | <!-->$\\times$ |\n| $2$ | $\\checkmark$ | <!-->$\\checkmark$ | $\\times$ | <!-->$\\times$ | $\\times$ |\n| $3$ | $\\checkmark$<!--> | $\\times$ | $\\checkmark$ | $\\times$ | <!-->$\\times$ |\n| $4$ | $\\checkmark$ | <!-->$\\times$ | $\\times$<!--> | $\\checkmark$ | $\\times$ |\n| $5$ | $\\checkmark$<!--> | $\\times$<!--> | $\\times$ | <!-->$\\times$ | $\\checkmark$ |\n| $6$ | $\\checkmark$ | <!-->$\\checkmark$ | $\\checkmark$ | $\\times$ | $\\times$<!--> |\n| $7$ | $\\checkmark$<!--> | $\\times$ |<!--> $\\times$ | $\\checkmark$<!--> | $\\checkmark$ | \n| $8$ | $\\checkmark$ | <!-->$\\checkmark$ | <!-->$\\times$ | $\\checkmark$ | $\\times$ | \n| $9$ | $\\checkmark$<!--> | <!-->$\\times$ | $\\checkmark$<!--> | $\\times$ | $\\checkmark$ |\n| $10$ | $\\checkmark$ | <!-->$\\checkmark$ | $\\checkmark$ | $\\checkmark$<!--> | <!-->$\\checkmark$ | \n\n## 提示\n\n由于本题要将输入数据当做一个文本文件来处理，要逐行读取直到文件结束，C/C++、Java 语言的用户可以参考以下代码片段来读取输入内容。\n\n> ### C++ 语言\n>\n> ```c++\n> #include <iostream>\n> #include <string>\n> \n> int main() {\n>     std::string line;\n>     while (std::getline(std::cin, line)) {\n>         /* Processing code here */\n>     }\n> }\n> ```\n>\n> ### C 语言\n>\n> ```c\n> #include <stdio.h>\n> \n> #define BUF_SS 101\n> \n> int main(void) {\n>     char buf[101];\n>     while (fgets(buf, BUF_SS, stdin)) {\n>         /* Processing code here */\n>     }\n> }\n> ```\n>\n> ### Java 语言\n>\n> ```java\n> import java.util.Scanner;\n> \n> class Main {\n>     public static void main(String[] args) {\n>         Scanner sc = new Scanner(System.in);\n>         String line = null;\n>         while (sc.hasNextLine()) {\n>             line = sc.nextLine();\n>             /* Processing code here */\n>         }\n>     }\n> }\n> ```\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "# Hello\n\nHello, world!\n",
+          "output": "<h1>Hello</h1>\n<p>Hello, world!</p>\n"
+        },
+        {
+          "input": "# Heading\n\n## Sub-heading\n\nParagraphs are separated\nby a blank line.\n\nText attributes _italic_.\n\nBullet list:\n\n* apples\n* oranges\n* pears\n\nA [link](http://example.com).\n",
+          "output": "<h1>Heading</h1>\n<h2>Sub-heading</h2>\n<p>Paragraphs are separated\nby a blank line.</p>\n<p>Text attributes <em>italic</em>.</p>\n<p>Bullet list:</p>\n<ul>\n<li>apples</li>\n<li>oranges</li>\n<li>pears</li>\n</ul>\n<p>A <a href=\"http://example.com\">link</a>.</p>\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201703-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201703-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201703-4 · 地铁修建",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\nA 市有 $n$ 个交通枢纽，其中 $1$ 号和 $n$ 号非常重要，为了加强运输能力，A 市决定在 $1$ 号到 $n$ 号枢纽间修建一条地铁。\n\n地铁由很多段隧道组成，每段隧道连接两个交通枢纽。经过勘探，有 $m$ 段隧道作为候选，两个交通枢纽之间最多只有一条候选的隧道，没有隧道两端连接着同一个交通枢纽。\n\n现在有 $n$ 家隧道施工的公司，每段候选的隧道只能由一个公司施工，每家公司施工需要的天数一致。而每家公司最多只能修建一条候选隧道。所有公司同时开始施工。\n\n作为项目负责人，你获得了候选隧道的信息，现在你可以按自己的想法选择一部分隧道进行施工，请问修建整条地铁最少需要多少天。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含两个整数 $n, m$，用一个空格分隔，分别表示交通枢纽的数量和候选隧道的数量。\n\n第 $2$ 行到第 $m+1$ 行，每行包含三个整数 $a, b, c$，表示枢纽 $a$ 和枢纽 $b$ 之间可以修建一条隧道，需要的时间为 $c$ 天。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，修建整条地铁线路最少需要的天数。\n\n```input1\n6 6\n1 2 4\n2 3 4\n3 6 7\n1 4 2\n4 5 5\n5 6 6\n```\n\n```output1\n6\n```\n\n## 样例 1 解释\n\n可以修建的线路有两种。\n\n第一种经过的枢纽依次为 $1, 2, 3, 6$，所需要的时间分别是 $4, 4, 7$，则整条地铁线需要 $7$ 天修完；\n\n第二种经过的枢纽依次为 $1, 4, 5, 6$，所需要的时间分别是 $2, 5, 6$，则整条地铁线需要 $6$ 天修完。\n\n第二种方案所用的天数更少。\n\n## 子任务\n\n对于所有数据，保证：\n\n- $1\\le n\\le 10^5,\\ 1\\le m\\le 2\\times 10^5,\\ 1\\le a,b\\le n,\\ 1\\le c\\le 10^6$；\n- 在所有候选隧道都修通时 $1$ 号枢纽可以通过隧道到达其他所有枢纽。\n\n| 测试点编号 | $n\\le$ | $m\\le$ | $c\\le$ |\n| :---: | :---: | :---: |:---: |\n| $1\\sim 4$ | $10$ | $20$ | $1000$ |\n| $5\\sim 8$ | $100$ | $1000$ | $1000$ |\n| $9\\sim 12$ | $1000$ | $10^4$ | $1000$ |\n| $13\\sim 16$ | $10^4$ | $10^5$ | $10^6$ |\n| $17\\sim 20$ | $10^5$ | $2\\times 10^5$ | $10^6$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "6 6\n1 2 4\n2 3 4\n3 6 7\n1 4 2\n4 5 5\n5 6 6\n",
+          "output": "6\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201703-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201703-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201703-5 · 引水入城",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 2.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\nMF 城建立在一片高原上。由于城市唯一的水源是位于河谷地带的湖中，人们在坡地上修筑了一片网格状的抽水水管，以将湖水抽入城市。如下图所示：\n\n![](https://oj.shumeng.tech/p/562/file/1.png)\n\n这片管网由 $n$ 行 $m$ 列节点（红色，图中 $n = 5,\\ m = 6$），横向管道（紫色）和纵向管道（橙色）构成。\n\n行和列分别用 $1$ 到 $n$ 的整数和 $1$ 到 $m$ 的整数表示。第 $1$ 行的任何一个节点均可以抽取湖水，湖水到达第 $n$ 行的任何一个节点即算作引入了城市。\n\n除第一行和最后一行外，横向相邻或纵向相邻的两个节点之间一定有一段管道，每一段管道都有各自的最大的抽水速率，并需要根据情况选择抽水还是放水。对于纵向的管道（橙色），允许从上方向下方抽水或从下方向上方放水；如果从图中的上方向下方抽水，那么单位时间内能通过的水量不能超过管道的最大速率；如果从下方向上方放水，因为下方海拔较高，因此可以允许有任意大的水量。对于横向的管道（紫色），允许从左向右或从右向左抽水，不允许放水，两种情况下单位时间流过的水量都不能超过管道的最大速率。\n\n现在 MF 城市的水务负责人想知道，在已知每个管道单位时间容量的情况下，MF 城每单位时间最多可以引入多少的湖水。\n\n## 输入格式\n\n从标准输入读入数据。\n\n由于输入规模较大，我们采用伪随机生成的方式生成数据。\n\n每组数据仅一行包含 6 个非负整数 $n, m, A, B, Q, X_0$。其中，$n$ 和 $m$ 如前文所述，表示管网的大小，保证 $2 ≤ n, m ≤ 5000$；保证 $1 ≤ A, B, Q, X_0 ≤ 10^9$。\n\n$A,B,Q,X_0$ 是数据生成的参数，我们用如下的方式定义一个数列 $\\{X_i\\}$：\n\n$$\nX_{i+1}=(AX_i+B)\\bmod Q\\quad(i\\ge 0)\n$$\n\n我们将数列的第 $1$ 项到第 $(n-1)m$ 项作为纵向管道的单位时间容量，其中 $X_{(s-1)m+t}$ 表示第 $s$ 行第 $t$ 列的节点到第 $s+1$ 行第 $t$ 列管道单位时间的容量；将数列的第 $(n-1)m+1$ 项到第 $(n-1)m+(n-2)(m-1)$ 项（即接下来的 $(n-2)(m-1)$ 项）作为横向管道的单位时间容量，其中 $X_{(n-1)m+(s-2)(m-1)+t}$ 表示第 $s$ 行第 $t$ 列的节点到第 $s$ 行第 $t+1$ 列管道单位时间的容量。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行一个整数，表示 MF 城每单位时间可以引入的水量。\n\n注意计算过程中有些参数可能超过 32 位整型表示的最大值，请注意使用 64 位整型存储相应数据。\n\n```input1\n3 3 10 3 19 7\n```\n\n```output1\n38\n```\n\n## 样例 1 解释\n\n使用参数得到数列 $\\{ X_i \\}=\\{ 7, 16, 11, 18, 12, 9, 17, 2, 4,\\ldots\\}$，按照输入格式可以得到每个管道的最大抽水量如下图所示：\n\n![](https://oj.shumeng.tech/p/562/file/2.png)\n\n在标准答案中，单位时间可以引水 38 单位。所有纵向管道均向下抽水即可，不需要横向管道抽水，也不需要向上放水。\n\n```input2\n2 5 595829232 749238243 603779819 532737791\n```\n\n```output2\n1029036148\n```\n\n```input3\n5 2 634932890 335818535 550589587 977780683\n```\n\n```output3\n192923706\n```\n\n```input4\n5 5 695192542 779962396 647834146 157661239\n```\n\n```output4\n1449991168\n```\n\n## 子任务\n\n| 测试点编号 | $n=$ | $m=$ |\n| :---: | :---: | :---: |\n| $1$ | $2$ | $1000$ |\n| $2$ | $1000$ | $2$ |\n| $3$ | $1000$ | $2$ |\n| $4$ | $5$ | $5$ |\n| $5$ | $10$ | $10$ |\n| $6$ | $100$ | $100$ |\n| $7$ | $500$ | $500$ |\n| $8$ | $1000$ | $1000$ |\n| $9$ | $2000$ | $2000$ |\n| $10$ | $5000$ | $5000$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 3 10 3 19 7\n",
+          "output": "38\n"
+        },
+        {
+          "input": "2 5 595829232 749238243 603779819 532737791\n",
+          "output": "1029036148\n"
+        },
+        {
+          "input": "5 2 634932890 335818535 550589587 977780683\n",
+          "output": "192923706\n"
+        },
+        {
+          "input": "5 5 695192542 779962396 647834146 157661239\n",
+          "output": "1449991168\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201703-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201703E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201809-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201809-1 · 卖菜",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n在一条街上有 $n$ 个卖菜的商店，按 $1\\sim n$ 的顺序排成一排，这些商店都卖一种蔬菜。\n\n第一天，每个商店都自己定了一个价格。店主们希望自己的菜价和其他商店的一致，第二天，每一家商店都会根据他自己和相邻商店的价格调整自己的价格。具体的，每家商店都会将第二天的菜价设置为自己和相邻商店第一天菜价的平均值（用去尾法取整）。\n\n注意，编号为 $1$ 的商店只有一个相邻的商店 $2$，编号为 $n$ 的商店只有一个相邻的商店 $n-1$，其他编号为 $i$ 的商店有两个相邻的商店 $i-1$ 和 $i+1$。\n\n给定第一天各个商店的菜价，请计算第二天每个商店的菜价。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示商店的数量。\n\n第二行包含 $n$ 个整数，依次表示每个商店第一天的菜价。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含 $n$ 个正整数，依次表示每个商店第二天的菜价。\n\n```input1\n8\n4 1 3 1 6 5 17 9\n```\n\n```output1\n2 2 1 3 4 9 10 13\n```\n\n## 数据规模和约定\n\n对于所有评测用例，$2 ≤ n ≤ 1000$，第一天每个商店的菜价为不超过 $10000$ 的正整数。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "8\n4 1 3 1 6 5 17 9\n",
+          "output": "2 2 1 3 4 9 10 13\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201809-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201809-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201809-2 · 买菜",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n小 H 和小 W 来到了一条街上，两人分开买菜，他们买菜的过程可以描述为，去店里买一些菜然后去旁边的一个广场把菜装上车，两人都要买 $n$ 种菜，所以也都要装 $n$ 次车。具体的，对于小 H 来说有 $n$ 个不相交的时间段 $[a_1,b_1],[a_2,b_2],\\dots,[a_n,b_n]$ 在装车，对于小 W 来说有 $n$ 个不相交的时间段 $[c_1,d_1],[c_2,d_2],\\dots,[c_n,d_n]$ 在装车。其中，一个时间段 $[s, t]$ 表示的是从时刻 $s$ 到时刻 $t$ 这段时间，时长为 $t-s$。\n\n由于他们是好朋友，他们都在广场上装车的时候会聊天，他们想知道他们可以聊多长时间。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个正整数 $n$，表示时间段的数量。\n\n接下来 $n$ 行每行两个数 $a_i,b_i$，描述小 H 的各个装车的时间段。\n\n接下来 $n$ 行每行两个数 $c_i,d_i$，描述小 W 的各个装车的时间段。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，一个正整数，表示两人可以聊多长时间。\n\n```input1\n4\n1 3\n5 6\n9 13\n14 15\n2 4\n5 7\n10 11\n13 14\n```\n\n```output1\n3\n```\n\n## 数据规模和约定\n\n对于所有的评测用例，$1 ≤ n ≤ 2000, a_i < b_i < a_{i+1}, c_i < d_i < c_{i+1}$，对于所有的 $i\\ (1 ≤ i ≤ n)$ 有 $1 ≤ a_i, b_i, c_i, d_i ≤ 10^6$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4\n1 3\n5 6\n9 13\n14 15\n2 4\n5 7\n10 11\n13 14\n",
+          "output": "3\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201809-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201809-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201809-3 · 元素选择器",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 题目背景\n\n层叠样式表（Cascading Style Sheets，简写 CSS）是一种用来为结构化文档（如 HTML 文档）添加样式（字体、间距和颜色等）的计算机语言。\n\n例如，对于以下的 HTML 文档：\n\n```html\n<html>\n  <head>\n    <title>Sample</title>\n  </head>\n  <body>\n    <h1>Hello</h1>\n    <p id=\"subtitle\">Greetings</div>\n    <p>Hello, world!</p>\n  </body>\n</html>\n```\n\n配合以下 CSS 片段可以为其中的标题和段落设置相应的格式：\n\n```css\nh1 { font-weight: bold; }\n#subtitle { font-size: 12px; }\n```\n\n这段 CSS 片段为前面 HTML 文档添加了样式，使得标题 `Hello`（第 6 行 `<h1>` 和 `</h1>` 标签之间的内容）具有粗体，使得段落 `Greetings`（第 7 行 `<p id=\"subtitle\">` 和 `<\\p>` 标签之间的内容）具有 12 个像素的字体大小。\n\n这里，CSS 片段第 1 行中出现的 `h1` 是一个选择器，它选中了 HTML 文档第 6 行的 `h1` 元素。CSS 片段第 2 行中出现的 `#subtitle` 也是一个选择器，选中了 HTML 文档第 7 行 id 属性为 `subtitle` 的 `p` 元素。注意它并没有选中 HTML 文档第 8 行不带属性的 `p` 元素。\n\n## 题目描述\n\n本题要实现一个简化版的元素选择器。给出一个结构化文档，和若干个选择器，对每个选择器找出文档中所对应选中的元素。\n\n### 结构化文档\n\n结构化文档由元素组成，一个元素可以包含若干个子元素（可以没有）。一个文档有一个根元素，在整体上形成树的结构。以下是本题结构化文档的一个例子：\n\n```plain\nhtml\n..head\n....title\n..body\n....h1\n....p #subtitle\n....div #main\n......h2\n......p #one\n......div\n........p #two\n```\n\n- 文档中每行表示一个元素，元素的标签由一个或者多个字母或数字组成。标签**大小写不敏感**，例如 `div`、`Div`、`DIV` 都是同一类标签。\n- 元素可以附加一个 id 属性，属性值也是由一个或者多个字母或数字组成，之前有一个井号 `#`。id 属性**大小写敏感**，例如 `a` 和 `A` 是两个不同的 id。如果元素有 id 属性，标签和属性之间用一个空格字符分隔。\n- 标签之前的缩进表示元素之间的包含关系：一个元素 $E$ 所在行之后连续的缩进更深的行代表的元素是元素 $E$ 的后代元素，其中缩进恰好深一层的是元素 $E$ 的子元素。为了便于观察，每一级缩进用两个小数点符号 `..` 表示。\n\n### 选择器\n\n本题中会出现的选择器有三种，分别为：\n\n- **标签选择器**：用标签来表示。例如 `p` 表示选择标签为 `p` 的所有元素。\n- **id 选择器**：用 id 属性来表示。例如 `#main` 表示选择 id 属性为 `main` 的所有元素。题目保证文档中不同的元素不会有相同的 id 属性。\n- **后代选择器**：复合表达式，格式为 `A B`，其中 `A` 和 `B` 均为标签选择器或 id 选择器，中间用一个空格字符分隔，表示选择满足选择器 `B` 的所有元素，且满足这些元素有祖先元素满足选择器 `A`。例如，选择器 `div p` 在上面的文档中会选中最后一行的元素 `p`，但不会选中 id 属性为 `subtitle` 的那个元素 `p`。注意，后代选择器可以有更多的组成部分构成，`div p` 是一个两级的后代选择器，而 `div div p` 则是一个三级的后代选择器。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入第一行是两个正整数 $n$ 和 $m$，分别表示结构化文档的行数，和待查询的选择器的个数，中间用一个空格字符分隔。\n\n第 $2$ 行至第 $n + 1$ 行逐行给出结构化文档的内容。\n\n第 $n + 2$ 行至第 $n + m + 1$ 行每行给出一个待查询的选择器。记第 $n + 1 + i$ 行的 CSS 选择器为 $s_i$，$1\\leq i \\leq m$。\n\n保证输入的结构化文档和待查询的选择器都是合法的。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共 $m$ 行，每行有若干个整数。\n\n第 $i$ 行表示选择器 $s_i$ 选中的结果 $(1\\leq i \\leq m)$。 其中第一个整数 $r_i$ 表示 $s_i$ 选中的元素个数。 随后 $r_i$ 个整数，分别表示选中元素在结构化文档中出现的行号（行号从 $1$ 开始编号）。\n\n行号按从小到大排序，相邻整数之间用一个空格字符分隔。\n\n**注意：本题中选择不具有继承性，与一般的 CSS 规则不同。即：如果父元素被选择，但子元素未被选择，则只输出父元素的行号。**\n\n```input1\n11 5\nhtml\n..head\n....title\n..body\n....h1\n....p #subtitle\n....div #main\n......h2\n......p #one\n......div\n........p #two\np\n#subtitle\nh3\ndiv p\ndiv div p\n```\n\n```output1\n3 6 9 11\n1 6\n0\n2 9 11\n1 11\n```\n\n## 样例 1 解释\n\n对于样例中查询的 5 个选择器:\n\n1. `p` 选中所有的元素 `p`;\n2. `#subtitle` 选中第 6 行 id 属性为 subtitle 的元素 `p`;\n3. 由于没有标签为 `h3` 的元素，因此 `h3` 没有选中任何元素;\n4. 第 9 行和第 11 行的 `p` 元素都有祖先是 `div` 元素，而第 6 行的 `p` 元素没有祖先是 `div` 元素;\n5. `div div p` 要求选中的 `p` 元素有两级祖先都是 `div` 元素，只有第 11 行的 `p` 元素满足这个条件。\n\n## 子任务\n\n- $1\\le n\\le 100$\n- $1\\le m\\le 10$\n- 结构化文档和待查询的选择器每行长度不超过 80 个字符(不包括换行符)。保证输入的结构化文档和待查询的选择器都是合法的。\n\n| 测试点编号 | 结构化文档级数 | id 属性 | 待查询选择器的类型 |\n| :---: | :---: | :---: | :---: |\n| $1$ | $=1$| 无 | 标签 |\n| $2$ | $=2$ |无| 标签 |\n| $3$ | $=2$ | 有 | 标签、id |\n| $4$ | $=2$ | 无 | 标签、后代（两级，不含 id）|\n| $5$ | $>2$ | 无| 标签 |\n| $6$ | $>2$ | 有 | 标签、id |\n| $7$ | $>2$ | 无 | 标签、后代（两级，不含 id）|\n| $8$ | $>2$ | 有 | 标签、id、后代（两级）|\n| $9$ | $>2$ | 无 | 标签、后代（多级，不含 id）|\n| $10$ | $>2$ | 有 | 标签、id、后代（多级）|\n\n与官方数据不同，本评测链接中全文无缩进的结构化文档级数视为 $0$。\n\n## 提示\n\n多级的后代选择器在匹配时，可以采用贪心的策略：除最后一级外，前面的部分都可以尽量匹配层级小的元素。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "11 5\nhtml\n..head\n....title\n..body\n....h1\n....p #subtitle\n....div #main\n......h2\n......p #one\n......div\n........p #two\np\n#subtitle\nh3\ndiv p\ndiv div p\n",
+          "output": "3 6 9 11\n1 6\n0\n2 9 11\n1 11\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201809-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201809-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201809-4 · 再卖菜",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 256 MB\n\n## 问题描述\n\n在一条街上有 $n$ 个卖菜的商店，按 $1\\sim n$ 的顺序排成一排，这些商店都卖一种蔬菜。\n\n第一天，每个商店都自己定了一个正整数的价格。店主们希望自己的菜价和其他商店的一致，第二天，每一家商店都会根据他自己和相邻商店的价格调整自己的价格。具体的，每家商店都会将第二天的菜价设置为自己和相邻商店第一天菜价的平均值（用去尾法取整）。\n\n注意，编号为 $1$ 的商店只有一个相邻的商店 $2$，编号为 $n$ 的商店只有一个相邻的商店 $n-1$，其他编号为 $i$ 的商店有两个相邻的商店 $i-1$ 和 $i+1$。\n\n给定第二天各个商店的菜价，可能存在不同的符合要求的第一天的菜价，请找到符合要求的第一天菜价中字典序最小的一种。\n\n字典序大小的定义：对于两个不同的价格序列 $(a_1, a_2, \\dots, a_n)$ 和 $(b_1, b_2, b_3, \\dots, b_n)$，若存在 $i\\  (i\\ge 1)$, 使得 $a_i<b_i$，且对于所有 $j<i，a_j=b_j$，则认为第一个序列的字典序小于第二个序列。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个整数 $n$，表示商店的数量。\n\n第二行包含 $n$ 个正整数，依次表示每个商店第二天的菜价。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，包含 $n$ 个正整数，依次表示每个商店第一天的菜价。\n\n```input1\n8\n2 2 1 3 4 9 10 13\n```\n\n```output1\n2 2 2 1 6 5 16 10\n```\n\n## 数据规模和约定\n\n对于 $30\\%$ 的评测用例，$2\\le n\\le5$，第二天每个商店的菜价为不超过 $10$ 的正整数；\n\n对于 $60\\%$ 的评测用例，$2\\le n\\le 20$，第二天每个商店的菜价为不超过 $100$ 的正整数；\n\n对于所有评测用例，$2\\le n\\le 300$，第二天每个商店的菜价为不超过 $100$ 的正整数，保证数据一定是有解的。\n\n请注意，以上都是给的第二天菜价的范围，第一天菜价可能会超过此范围。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "8\n2 2 1 3 4 9 10 13\n",
+          "output": "2 2 2 1 6 5 16 10\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201809-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201809-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201809-5 · 线性递推式",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>由于原题 1 秒的时限相对于本题复杂度上限极其不合理，本评测时限改为 5 秒，同时数据范围进行了一些微调。但是我们的 std 之一可以保证在 1 秒内同时通过官方数据和民间数据。</p>\n</blockquote>\n\n**时间限制：** ~~1.0 秒~~ 5.0 秒\n\n**空间限制：** 256 MB\n\n## 题目描述\n\n给出取模意义下的线性递推式： \n\n$$\n a_n \\equiv \\sum_{i=1}^{\\min(n,m)}{k_ia_{n-i} } \\pmod Q \n$$\n\n上式对 $n \\in \\mathbb{N}^+$ 成立，有 $a_0=1$，并且满足 $0\\le a_n < Q$。其中 $m,k_1,k_2,\\dots,k_m,Q$ 为给定的非负整数，$m,Q > 0$，$a \\equiv b \\pmod Q$ 表示 $a$ 和 $b$ 除以 $Q$ 的余数相等。\n\n已知 $Q=998244353$。给出非负整数 $l,r\\ (l\\le r)$，求 $a_l, a_{l+1}, \\dots, a_r$ 对 $Q$ 取模的结果。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含 $3$ 个非负整数 $m,l,r$。其中 $l \\le r$。\n\n第二行包含 $m$ 个非负整数 $k_1,k_2,\\dots,k_m$，保证 $0 \\le k_1,k_2,\\dots,k_m < Q$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $r-l+1$ 行，每行一个正整数，分别表示 $a_l, a_{l+1},\\dots,a_r$ 对 $Q$ 取模的结果。\n\n\n```input1\n3 3 6\n2 0 4\n```\n\n```output1\n12\n32\n80\n208\n```\n\n## 样例 1 解释\n\n$k_1 = 2,k_2=0,k_3=4$。需要求出 $a_3,a_4,a_5,a_6$。\n\n$a_1 = k_1 a_0 = 2 \\times 1 = 2$；\n\n$a_2 = k_1 a_1 + k_2 a_0 = 2 \\times 2 + 0 \\times 1 = 4$；\n\n$a_3 = k_1 a_2 + k_2 a_1 + k_3 a_0 = 2 \\times 4 + 0 \\times 2 + 4 \\times 1 = 12$；\n\n$a_4 = k_1 a_3 + k_2 a_2 + k_3 a_1 = 2 \\times 12 + 0 \\times 4 + 4 \\times 2 = 32$；\n\n$a_5 = k_1 a_4 + k_2 a_3 + k_3 a_2 = 2 \\times 32 + 0 \\times 12 + 4 \\times 4 = 80$；\n\n$a_6 = k_1 a_5 + k_2 a_4 + k_3 a_3 = 2 \\times 80 + 0 \\times 32 + 4 \\times 12 = 208$；\n\n```input2\n2 1 11\n1 1\n```\n\n```output2\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n```\n\n## 样例 2 解释\n\n因为 $k_1=k_2=1$，因此这组样例就是斐波那契数列 $a_n = a_{n-1} + a_{n-2}$。\n\n```input3\n10 10 20\n532737790 634932889 335818534 101179174 977780682 695192541 779962395 295668292 157661238 325351676\n```\n\n```output3\n119744921\n651421717\n601080475\n163399777\n291546699\n108479226\n406175654\n344671679\n459752012\n489415425\n349454810\n```\n\n## 子任务\n\n对于所有数据，保证 $1\\le m\\le 10^5,1\\le l\\le 10^{12},0\\le r-l\\le 3\\times 10^5$。\n\n子任务 1（97 分）：传统计分，每组测试点满足以下限制：\n\n| 测试点编号 | $m=r-l=$ | $l=$ |\n| :---: | :---: | :---: |\n| $1$ | $10$ | $10$|\n| $2$| $10^3$ | $10^3$ |\n| $3\\sim 4$ | $10^5$|$10^5$|\n|$5\\sim 6$ | $10^2$| $10^{12}$ |\n| $7\\sim 8$ | $10^3$ | $10^{12}$ |\n| $9\\sim 10$ | $10^5$ | $10^{12}$ |\n \n子任务 2（3 分）：捆绑测试，无特殊限制。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3 3 6\n2 0 4\n",
+          "output": "12\n32\n80\n208\n"
+        },
+        {
+          "input": "2 1 11\n1 1\n",
+          "output": "1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n"
+        },
+        {
+          "input": "10 10 20\n532737790 634932889 335818534 101179174 977780682 695192541 779962395 295668292 157661238 325351676\n",
+          "output": "119744921\n651421717\n601080475\n163399777\n291546699\n108479226\n406175654\n344671679\n459752012\n489415425\n349454810\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201809-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201809E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201912-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 201912-1 · 报数",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n甲乙丙丁决定玩一个报数的游戏来打发时间。游戏规则为四个人从 $1$ 开始轮流进行报数，但如果需要报出的数是 $7$ 的倍数或含有数字 $7$ 则直接跳过。\n\n此外大家约定，在总共报出了 $n$ 个数后（**不计入被跳过的数**）游戏结束。现在需要你来帮忙统计，游戏过程中每个人各自跳过了几次。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入仅一行，包含一个正整数 $n$，表示报出了多少个数后游戏结束。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共四行，每行一个整数，依次表示甲乙丙丁四人在游戏过程中跳过的次数。\n\n```input1\n20\n```\n\n```output1\n2\n1\n1\n0\n```\n\n## 样例 1 解释\n\n报数过程为：\n\n```plain\n甲：1，乙：2，丙：3，丁：4\n甲：5，乙：6，丙：跳过，丁：8\n甲：9，乙：10，丙：11，丁：12\n甲：13，乙：跳过，丙：15，丁：16\n甲：跳过，乙：18，丙：19，丁：20\n甲：跳过，乙：22，丙：23，丁：24\n```\n\n在丁报出 $24$ 后，四个人总计报出了 $20$ 个数，游戏结束。\n\n\n```input2\n66\n```\n\n```output2\n7\n5\n11\n5\n```\n\n## 子任务\n\n| 测试点编号 | $n\\le$ |\n| :---: | :---: |\n| $1\\sim 5$ | $100$ |\n| $6\\sim 10$ | $666$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "20\n",
+          "output": "2\n1\n1\n0\n"
+        },
+        {
+          "input": "66\n",
+          "output": "7\n5\n11\n5\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201912-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201912-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 201912-2 · 回收站选址",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n## 题目背景\n\n开学了，可是校园里堆积了不少垃圾杂物。\n\n热心的同学们纷纷自发前来清理，为学校注入正能量~\n\n## 题目描述\n\n通过无人机航拍我们已经知晓了 $n$ 处尚待清理的垃圾位置，其中第 $i\\ (1 \\leq i \\leq n)$ 处的坐标为 $(x_i, y_i)$，保证所有的坐标均为整数。\n\n我们希望在垃圾集中的地方建立些回收站。具体来说，对于一个位置 $(x, y)$ 是否适合建立回收站，我们主要考虑以下几点：\n\n- $(x, y)$ 必须是整数坐标，且该处存在垃圾；\n- 上下左右四个邻居位置，即 $(x, y+1),\\ (x, y-1),\\ (x+1, y),\\ (x-1, y)$ 处，必须全部存在垃圾；\n- 进一步地，我们会对满足上述两个条件的选址进行评分，分数为不大于 $4$ 的自然数，表示在 $(x \\pm 1, y \\pm 1)$ 四个对角位置中有几处存在垃圾。\n\n现在，请你统计一下每种得分的选址个数。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入总共有 $n+1$ 行。\n\n第 $1$ 行包含一个正整数 $n$，表示已查明的垃圾点个数。\n\n第 $1+i$ 行（$1 \\leq i \\leq n$）包含由一个空格分隔的两个整数 $x_i$ 和 $y_i$，表示第 $i$ 处垃圾的坐标。\n\n保证输入的 $n$ 个坐标互不相同。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共五行，每行一个整数，依次表示得分为 $0,1,2,3,4$ 的回收站选址个数。\n\n\n```input1\n7\n1 2\n2 1\n0 0\n1 1\n1 0\n2 0\n0 1\n```\n\n\n```output1\n0\n0\n1\n0\n0\n```\n\n## 样例 1 解释\n\n![img](https://oj.shumeng.tech/p/549/file/1.png)\n\n\n如图所示，仅有 $(1, 1)$ 可选为回收站地址，评分为 $2$。\n\n\n```input2\n2\n0 0\n-100000 10\n```\n\n\n```output2\n0\n0\n0\n0\n0\n```\n\n## 样例 2 解释\n\n不存在可选地址。\n\n```input3\n11\n9 10\n10 10\n11 10\n12 10\n13 10\n11 9\n11 8\n12 9\n10 9\n10 11\n12 11\n```\n\n```output3\n0\n2\n1\n0\n0\n```\n\n## 样例 3 解释\n\n$1$ 分选址：$(10, 10)$ 和 $(12, 10)$；\n\n$2$ 分选址：$(11, 9)$。\n\n## 子任务\n\n所有的测试点保证 $1 \\leq n \\leq 10^{3}$。\n\n| 测试点编号 | $x_i,y_i\\in$ |\n| :---: | :---: |\n| $1\\sim 2$ | $[0,2]$ |\n| $3\\sim 5$ | $[0, 500]$ |\n| $6\\sim 8$ | $[0,10^9]$ |\n| $9\\sim 10$ | $[-10^9, 10^9]$\n\n\n## 提示\n\n本题中所涉及的坐标皆为整数，且保证输入的坐标两两不同。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "7\n1 2\n2 1\n0 0\n1 1\n1 0\n2 0\n0 1\n",
+          "output": "0\n0\n1\n0\n0\n"
+        },
+        {
+          "input": "2\n0 0\n-100000 10\n",
+          "output": "0\n0\n0\n0\n0\n"
+        },
+        {
+          "input": "11\n9 10\n10 10\n11 10\n12 10\n13 10\n11 9\n11 8\n12 9\n10 9\n10 11\n12 11\n",
+          "output": "0\n2\n1\n0\n0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201912-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201912-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 201912-3 · 化学方程式",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n化学方程式，也称为化学反应方程式，是用化学式表示化学反应的式子。给出一组化学方程式，请你编写程序判断每个方程式是否配平（也就是方程式中等号左右两边的元素种类和对应的原子个数是否相同）。\n\n本题给出的化学方程式由大小写字母、数字和符号（包括等号 `=`、加号 `+`、左圆括号 `(` 和右圆括号 `)`）组成，不会出现其他字符（包括空白字符，如空格、制表符等）。 化学方程式的格式与化学课本中的形式基本相同（化学式中表示元素原子个数的下标用正常文本，如 $\\text{H}_2\\text{O}$ 写成 `H2O`），用自然语言描述如下：\n\n- **化学方程式**由左右两个**表达式**组成，中间用一个**等号** `=` 连接，如 `2H2+O2=2H2O`；\n- **表达式**由若干部分组成，每部分由**系数**和**化学式**构成，部分之间用**加号** `+` 连接，如 `2H2+O2`、`2H2O`；\n- **系数**是**整数**或**空串**，如为**空串**表示**系数**为 1；\n- **整数**由一个或多个**数字**构成；\n- **化学式**由若干部分组成，每部分由**项**和**系数**构成，部分之间直接连接，如 `H2O`、`CO2`、`Ca(OH)2`、`Ba3(PO4)2`；\n- **项**是**元素**或用**左右圆括号**括起来的**化学式**，如 `H`、`Ca`、`(OH)`、`(PO4)`；\n- **元素**可以是一个**大写字母**，也可以是一个**大写字母**跟着一个**小写字母**，如 `H`、`O`、`Ca`。\n\n用巴科斯范式（Backus-Naur form，BNF）给出的形式化定义如下：\n\n```plain\n<equation> ::= <expr> \"=\" <expr>\n<expr> ::= <coef> <formula> | <expr> \"+\" <coef> <formula>\n<coef> ::= <digits> | \"\"\n<digits> ::= <digit> | <digits> <digit>\n<digit> ::= \"0\" | \"1\" | ... | \"9\"\n<formula> ::= <term> <coef> | <formula> <term> <coef>\n<term> ::= <element> | \"(\" <formula> \")\"\n<element> ::= <uppercase> | <uppercase> <lowercase>\n<uppercase> ::= \"A\" | \"B\" | ... | \"Z\"\n<lowercase> ::= \"a\" | \"b\" | ... | \"z\"\n```\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个正整数 $n$，表示输入的化学方程式个数。\n\n接下来 $n$ 行，每行是一个符合定义的化学方程式。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共 $n$ 行，每行是一个大写字母 `Y` 或 `N`，回答输入中相应的化学方程式是否配平。\n\n```input1\n11\nH2+O2=H2O\n2H2+O2=2H2O\nH2+Cl2=2NaCl\nH2+Cl2=2HCl\nCH4+2O2=CO2+2H2O\nCaCl2+2AgNO3=Ca(NO3)2+2AgCl\n3Ba(OH)2+2H3PO4=6H2O+Ba3(PO4)2\n3Ba(OH)2+2H3PO4=Ba3(PO4)2+6H2O\n4Zn+10HNO3=4Zn(NO3)2+NH4NO3+3H2O\n4Au+8NaCN+2H2O+O2=4Na(Au(CN)2)+4NaOH\nCu+As=Cs+Au\n```\n\n```output1\nN\nY\nN\nY\nY\nY\nY\nY\nY\nY\nN\n```\n\n## 子任务\n\n对于所有数据，保证：\n\n- $1 \\leq n \\leq 100$\n- 输入的化学方程式都是符合题目中给出的定义的，且长度不超过 $1000$\n- 系数不会有前导零，也不会有为零的系数\n- 化学方程式的任何一边，其中任何一种元素的原子总个数都不超过 $10^9$\n\n| 测试点编号 | 满足条件|\n| :---: | :---: |\n| $1\\sim 2$ | 只包含大写字母和等号 |\n| $3\\sim 4$ | 加入小写字母和加号 |\n| $5\\sim 6$ | 加入数字 |\n| $7\\sim 8$ | 加入圆括号，圆括号不会出现嵌套 |\n| $9\\sim 10$ |  圆括号可以出现嵌套 |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "11\nH2+O2=H2O\n2H2+O2=2H2O\nH2+Cl2=2NaCl\nH2+Cl2=2HCl\nCH4+2O2=CO2+2H2O\nCaCl2+2AgNO3=Ca(NO3)2+2AgCl\n3Ba(OH)2+2H3PO4=6H2O+Ba3(PO4)2\n3Ba(OH)2+2H3PO4=Ba3(PO4)2+6H2O\n4Zn+10HNO3=4Zn(NO3)2+NH4NO3+3H2O\n4Au+8NaCN+2H2O+O2=4Na(Au(CN)2)+4NaOH\nCu+As=Cs+Au\n",
+          "output": "N\nY\nN\nY\nY\nY\nY\nY\nY\nY\nN\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201912-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201912-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 201912-4 · 区块链",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** ~~10.0 秒~~ 2.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n区块链涉及密码学、哈希算法、拜占庭问题、共识算法、故障模型、网络模型等诸多知识，也在金融等领域有广泛的应用。本题中，我们需要实现一个简单的区块链系统。\n\n在一个分布式网络中，有 $n$ 个节点通过 $m$ 条边相连，节点编号从 $1$ 至 $n$。每个节点初始化都有一个相同的“创世块”，链长都为 $1$。每个节点在整个过程中都需要维护一条主链，任何操作都只在主链上进行。在整个系统中产生的每个新块都有唯一的整数编号，创始块的编号为 $0$，其余块的编号都为正整数。当某个节点的链更新时，会将它的主链发送给它相邻的节点（邻居）；而当节点收到链时，决定是否更新自己的主链。下列情况可能会导致某个节点的链更新：\n\n- 某个节点接收到邻居发送过来的链，与当前自己的主链进行比较：\n\t- 如果接收到的链更长，则将其作为自己的主链；\n\t- 如果收到的链长度与自身主链相同，且**最后一块编号**更小，则将其作为自己的主链\n\t- 如果接收到的链更短，则直接忽略该链。\n- 某个节点产生一个新块，将新块放在主链的尾部。\n\n假设网络带宽足够大，每个节点状态更新后，会立刻将自己的主链同时发送给所有邻居。每个节点在每个时刻总是先接收链，再产生新块（注意这与实际的区块链工作方式不相同）。每个节点发送、接收、产生块不消耗时间，只有在网络中传输链会消耗时间。不过因为一些故障，这个网络可能会出现“分区”的情况，即出现多个子网络，不同子网络的节点无法互相收发消息。\n\n在计算机中常用逻辑时钟来定义“时刻”。逻辑时钟初始时间为 $0$，以单位 $1$ 递增。任意节点传输一条链到其邻居所花费的时间相同，都为 $t$。现在已知整个网络的结构以及每个节点产生新块的时间，需要查询特定时刻某个节点的主链。\n\n## 输入格式\n\n从标准输入读入数据。\n\n保证题中所有输入均为整数，并且所有整数绝对值不大于 $10^9$。\n\n第一行两个正整数分别为 $n, m$，分别表示网络的 $n$ 个节点和 $m$ 条边。\n\n接下来 $m$ 行，每行 $2$ 个正整数 $u_i, v_i\\ (1 \\leq i \\leq m)$，表示网络中节点 $u_i$ 和节点 $v_i$ 具有（双向）连接。保证网络中没有重复连接，但是可能会有 $u_i=v_i$ 的连接。\n\n接下来一行两个正整数 $t, k$，分别表示每次传输延时 $t$ 和操作（产生块或查询）的数量。\n\n接下来 $k$ 行，每行 $2$ 或 $3$ 个正整数：\n\n- 如果是三个数 $a_i, b_i, c_i$，表示节点 $a_i$ 在 $b_i$ 时刻产生了一个编号为 $c_i$ 的块。\n- 如果是两个数 $a_i, b_i$，表示查询节点 $a_i$ **处理完 $b_i$ 时刻及以前的所有操作后**的主链。保证对于同一时刻，任何查询在输入文件中都出现在当前时刻所有的新块被产生之后。\n- 保证所有操作的 $b_i \\leq b_{i+1}\\ (1 \\leq i < k)$，所有产生块操作的 $c_i$ 互不相同。\n\n## 输出格式\n\n输出到标准输出。\n\n依次输出若干行，分别对应每一次查询。\n\n每行第一个正整数 $L$ 表示主链的长度，接下来 $L$ 个数表示主链每个块的编号。从链头（一定为 $0$）到链尾依次输出。\n\n\n```input1\n5 10\n1 2\n1 3\n1 4\n1 5\n2 3\n2 4\n2 5\n3 4\n3 5\n4 5\n1 27\n1 1 1\n2 1 2\n3 1 3\n4 1 4\n5 1 5\n1 1\n2 1\n3 1\n4 1\n5 1\n1 2\n2 2\n3 2\n4 2\n5 2\n1 10 10\n2 11 9\n1 11\n2 11\n3 11\n4 11\n5 11\n1 12\n2 12\n3 12\n4 12\n5 12\n```\n\n\n```output1\n2 0 1\n2 0 2\n2 0 3\n2 0 4\n2 0 5\n2 0 1\n2 0 1\n2 0 1\n2 0 1\n2 0 1\n3 0 1 10\n4 0 1 10 9\n3 0 1 10\n3 0 1 10\n3 0 1 10\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n```\n\n## 样例 1 解释\n\n网络中的节点与连接关系形成一张完全图。在时刻 $1$ 时，所有节点都产生一个块，所以查询结果主链长度都为 $2$。主链更新后，将自己的主链发给所有邻居。\n\n因为传输时间为 $1$，所以在时刻 $2$ 时，所有节点都收到其他节点发来的主链并更新，更新后发送新的主链给邻居。此时查询所有节点，主链都为 $0 1$。\n\n节点 $1$ 在时刻 $10$ 产生了新的块 $10$，并发送给邻居。所有邻居在时刻 $11$ 时接收到节点 $1$ 发送的块 $10$。同时，节点 $2$ 在时刻 $11$ 产生了新块 $11$。所以，时刻 $11$ 时的节点 $2$ 主链长为 $4$，其余节点主链长为 $3$。所有发生更新的节点在时刻 $11$ 时向邻居发送自己的主链。\n\n所以在时刻 $12$ 时，所有节点的主链长为 $4$。\n\n\n```input2\n15 13\n1 2\n2 3\n3 4\n4 5\n1 6\n6 7\n7 8\n8 9\n1 10\n10 11\n11 12\n12 13\n14 15\n6 28\n1 1 1\n1 2 2\n1 6\n2 7\n13 7\n9 7\n5 7\n3 14\n8 14\n5 14\n11 14\n9 25\n5 25\n13 25\n9 29 3\n5 29 4\n13 29 5\n1 53\n2 59 6\n2 59\n1 1000\n3 1000\n8 1000\n9 1000\n10 1000\n13 1000\n14 1000\n15 1000\n```\n\n\n\n```output2\n3 0 1 2\n2 0 1\n1 0\n1 0\n1 0\n3 0 1 2\n1 0\n1 0\n3 0 1 2\n2 0 1\n2 0 1\n2 0 1\n4 0 1 2 3\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n1 0\n1 0\n```\n\n## 子任务\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n| 子任务编号 | 分值 | $n\\le$ | $m\\le$ | $t\\le$ | $k\\le$ | $L\\le$ |\n| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n| 1 | 20 | $10$ | $30$ | $10$ | $500$ | $30$ |\n| 2 | 20 | $50$ | $100$ | $100$ | $5000$ | $100$ |\n| 3 | 20 | $50$ | $100$ | $100$ | $10^4$ | $250$ |\n| 4 | 20 | $100$ | $1000$ |  $100$ | $3\\times 10^4$ | $350$ |\n| 5 | 20 | $500$ | $10^4$ | $1000$ | $3\\times 10^4$ | $500$ |\n\n在本评测链接中，保证所有数据的输出量不超过 10 MiB。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 10\n1 2\n1 3\n1 4\n1 5\n2 3\n2 4\n2 5\n3 4\n3 5\n4 5\n1 27\n1 1 1\n2 1 2\n3 1 3\n4 1 4\n5 1 5\n1 1\n2 1\n3 1\n4 1\n5 1\n1 2\n2 2\n3 2\n4 2\n5 2\n1 10 10\n2 11 9\n1 11\n2 11\n3 11\n4 11\n5 11\n1 12\n2 12\n3 12\n4 12\n5 12\n",
+          "output": "2 0 1\n2 0 2\n2 0 3\n2 0 4\n2 0 5\n2 0 1\n2 0 1\n2 0 1\n2 0 1\n2 0 1\n3 0 1 10\n4 0 1 10 9\n3 0 1 10\n3 0 1 10\n3 0 1 10\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n4 0 1 10 9\n"
+        },
+        {
+          "input": "15 13\n1 2\n2 3\n3 4\n4 5\n1 6\n6 7\n7 8\n8 9\n1 10\n10 11\n11 12\n12 13\n14 15\n6 28\n1 1 1\n1 2 2\n1 6\n2 7\n13 7\n9 7\n5 7\n3 14\n8 14\n5 14\n11 14\n9 25\n5 25\n13 25\n9 29 3\n5 29 4\n13 29 5\n1 53\n2 59 6\n2 59\n1 1000\n3 1000\n8 1000\n9 1000\n10 1000\n13 1000\n14 1000\n15 1000\n",
+          "output": "3 0 1 2\n2 0 1\n1 0\n1 0\n1 0\n3 0 1 2\n1 0\n1 0\n3 0 1 2\n2 0 1\n2 0 1\n2 0 1\n4 0 1 2 3\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n5 0 1 2 3 6\n1 0\n1 0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201912-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-201912-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 201912-5 · 魔数",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>由于原题 1 秒的时限过于卡常，本评测时限改为 2 秒。但是我们的 std 可以保证在 1 秒内通过官方和民间数据。</p>\n</blockquote>\n\n**时间限制：** ~~1.0 秒~~ 2.0 秒\n\n**空间限制：** 1024 MB\n\n## 题目背景\n\n“魔数”是指代码中出现但没有解释的数字常量。即使代码是你亲手写下的，很可能在几个月以后你也不记得这些魔数的意义了。而这道题中魔数的含义，就需要你自己探索了……\n\n在本题中，我们定义：\n\n- $U_0 = 314882150829468584$\n- $U_1 = 427197303358170108$\n- $U_2 = 1022292690726729920$\n- $U_3 = 1698479428772363217$\n- $U_4 = 2006101093849356424$\n- $f(x)=( x \\bmod 2009731336725594113 ) \\bmod 2019$\n\n## 题目描述\n\n有一个长度为 $n$ 的序列 $A$。初始时所有元素依次为从 $1$ 到 $n$ 的正整数，即 $A_i = i\\ (1 \\leq i \\leq n)$。\n\n有 $q$ 次查询，每次查询输入两个整数 $l,r\\ (1 \\leq l \\leq r \\leq n)$，你需要依次进行以下操作：\n\n- 设 $s = f(A_l) + f(A_{l + 1}) + \\cdots + f(A_r)$；\n- 输出 $s$；\n- 设 $t=s \\bmod 5$；\n- 令 $A_l, A_{l+1}, \\dots, A_r$ 的每个数都乘以 $U_t$。\n\n请你依次输出每一次查询的答案。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含两个正整数 $n, q$。\n\n接下来 $q$ 行，每行输入两个正整数 $l, r$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $q$ 行，每一行依次表示每一次查询的答案。\n\n```input1\n4 4\n1 3\n3 4\n3 3\n1 3\n```\n\n```output1\n6\n1105\n1735\n4744\n```\n\n```input2\n100 100\n45 74\n38 50\n7 45\n42 62\n83 100\n50 51\n8 11\n93 98\n64 70\n15 87\n30 87\n13 79\n14 81\n18 79\n70 88\n25 39\n13 57\n55 85\n80 92\n83 90\n54 75\n1 61\n17 42\n25 49\n39 77\n32 45\n83 87\n30 47\n59 84\n25 50\n1 82\n21 45\n72 96\n3 85\n16 64\n52 92\n28 29\n84 88\n26 93\n10 67\n27 76\n57 62\n43 69\n63 66\n5 59\n9 46\n49 53\n35 50\n3 19\n23 62\n38 73\n17 68\n34 83\n42 91\n13 92\n19 62\n17 70\n18 75\n95 99\n35 90\n81 91\n59 63\n5 90\n22 87\n51 88\n25 61\n56 91\n50 78\n11 60\n11 18\n27 45\n57 82\n16 54\n3 94\n33 56\n9 71\n68 88\n24 36\n7 64\n48 85\n58 76\n20 43\n9 90\n24 27\n71 97\n25 95\n73 97\n55 83\n22 43\n53 55\n68 88\n12 44\n25 87\n14 46\n34 56\n15 35\n7 80\n46 87\n23 71\n88 93\n```\n\n\n```output2\n1785\n5741\n10423\n24915\n1647\n2154\n1872\n8559\n12936\n60048\n52916\n79974\n61897\n50541\n16819\n15646\n48044\n30156\n14581\n6906\n17346\n45805\n25217\n29837\n44539\n12602\n5964\n16894\n23972\n30665\n64047\n28029\n26086\n89745\n49102\n40236\n2297\n6040\n64456\n57625\n48151\n8311\n27574\n4166\n52887\n37703\n4922\n17603\n17729\n35771\n35915\n52458\n54055\n44140\n70298\n39690\n49407\n48808\n4775\n55131\n9378\n2839\n75644\n58663\n40660\n29344\n38759\n31862\n51760\n7924\n22539\n22003\n31095\n86980\n25718\n61094\n18995\n13703\n56434\n35626\n18678\n22776\n82576\n3233\n24072\n76470\n23887\n28161\n26150\n2017\n19769\n31420\n63547\n31533\n24513\n20199\n62729\n39286\n43276\n6109\n```\n\n## 子任务\n\n| 测试点编号 | $n=$ | $q=$ |\n| :---: | :---: | :---: |\n| $1$ | $1$<!--> | $1$ |\n| $2$ | $10$ | $1$<!--> |\n| $3$ | $100$ | $10$|\n| $4$ | $1000$ | $100$ |\n| $5$ | $10^4$ | $1000$ |\n| $6$ | $10^5$ | $10^4$ |\n| $7$ | $1.2\\times 10^5$ | $1.2\\times 10^4$ |\n| $8$ | $1.4\\times 10^5$ | $1.4\\times 10^4$ |\n| $9$ | $1.6\\times 10^5$ | $1.6\\times 10^4$ |\n| $10$ |  $1.9\\times 10^5$ | $1.9\\times 10^4$ |\n| $11$ |  $2.3\\times 10^5$ | $2.3\\times 10^4$ |\n| $12$ |  $2.7\\times 10^5$ | $2.7\\times 10^4$ |\n| $13$ |  $3.2\\times 10^5$ | $3.2\\times 10^4$ |\n| $14$ |  $3.7\\times 10^5$ | $3.7\\times 10^4$ |\n| $15$ |  $4.4\\times 10^5$ | $4.4\\times 10^4$ |\n| $16$ |  $5.2\\times 10^5$ | $5.2\\times 10^4$ |\n| $17$ |  $6.1\\times 10^5$ | $6.1\\times 10^4$ |\n| $18$ |  $7.2\\times 10^5$ | $7.2\\times 10^4$ |\n| $19$ |  $8.5\\times 10^5$ | $8.5\\times 10^4$ |\n| $20$ |  $10^6$ | $10^5$ |\n\n所有最终测试数据的生成方式为：\n\n- 按照上表指定 $n, q$；\n- 对于每次查询，$l, r$ 均在合法范围内独立均匀随机确定。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 4\n1 3\n3 4\n3 3\n1 3\n",
+          "output": "6\n1105\n1735\n4744\n"
+        },
+        {
+          "input": "100 100\n45 74\n38 50\n7 45\n42 62\n83 100\n50 51\n8 11\n93 98\n64 70\n15 87\n30 87\n13 79\n14 81\n18 79\n70 88\n25 39\n13 57\n55 85\n80 92\n83 90\n54 75\n1 61\n17 42\n25 49\n39 77\n32 45\n83 87\n30 47\n59 84\n25 50\n1 82\n21 45\n72 96\n3 85\n16 64\n52 92\n28 29\n84 88\n26 93\n10 67\n27 76\n57 62\n43 69\n63 66\n5 59\n9 46\n49 53\n35 50\n3 19\n23 62\n38 73\n17 68\n34 83\n42 91\n13 92\n19 62\n17 70\n18 75\n95 99\n35 90\n81 91\n59 63\n5 90\n22 87\n51 88\n25 61\n56 91\n50 78\n11 60\n11 18\n27 45\n57 82\n16 54\n3 94\n33 56\n9 71\n68 88\n24 36\n7 64\n48 85\n58 76\n20 43\n9 90\n24 27\n71 97\n25 95\n73 97\n55 83\n22 43\n53 55\n68 88\n12 44\n25 87\n14 46\n34 56\n15 35\n7 80\n46 87\n23 71\n88 93\n",
+          "output": "1785\n5741\n10423\n24915\n1647\n2154\n1872\n8559\n12936\n60048\n52916\n79974\n61897\n50541\n16819\n15646\n48044\n30156\n14581\n6906\n17346\n45805\n25217\n29837\n44539\n12602\n5964\n16894\n23972\n30665\n64047\n28029\n26086\n89745\n49102\n40236\n2297\n6040\n64456\n57625\n48151\n8311\n27574\n4166\n52887\n37703\n4922\n17603\n17729\n35771\n35915\n52458\n54055\n44140\n70298\n39690\n49407\n48808\n4775\n55131\n9378\n2839\n75644\n58663\n40660\n29344\n38759\n31862\n51760\n7924\n22539\n22003\n31095\n86980\n25718\n61094\n18995\n13703\n56434\n35626\n18678\n22776\n82576\n3233\n24072\n76470\n23887\n28161\n26150\n2017\n19769\n31420\n63547\n31533\n24513\n20199\n62729\n39286\n43276\n6109\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "201912-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP201912E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202006-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 202006-1 · 线性分类器",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n\n## 题目描述\n\n考虑一个简单的二分类问题——将二维平面上的点分为 `A` 和 `B` 两类。\n\n训练数据包含 $n$ 个点，其中第 $i\\ (1 \\leq i \\leq n)$ 个点可以表示为一个三元组 $(x_i, y_i, type_i)$，即该点的横坐标、纵坐标和类别。\n\n在二维平面上，任意一条直线可以表示为 $\\theta_0 + \\theta_1 x + \\theta_2 y = 0$ 的形式，即由 $\\theta_0,\\theta_1,\\theta_2$ 三个参数确定该直线，且满足 $\\theta_1,\\theta_2$ 不同时为 $0$。\n\n基于这 $n$ 个已知类别的点，我们想要在平面上找到一条直线作为一个线性分类器。具体来说，这条线要把训练数据中的 `A`、`B` 两类点**完美分隔**开来，即一侧只有 `A` 类点、另一侧只有 `B` 类点。这样，对于任意一个的未知类别的点，我们就可以根据它是位于直线的哪一侧来预测它的类别了。\n\n在本题中我们仅需要处理 $m$ 个如下查询：给定一条直线，判断它是否能将训练数据中的 `A`、`B` 两类点完美分开。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入共 $n+m+1$ 行。\n\n第一行包含用空格分隔的两个正整数 $n$ 和 $m$，分别表示点和查询的个数。\n\n第二行到第 $n+1$ 行依次输入 $n$ 个点的信息。第 $i+1$ 行（$1 \\leq i \\leq n$）包含用空格分隔的三项 $x_i,y_i,type_i$，分别表示第 $i$ 个点的横、纵坐标和类别，其中坐标为整数、类别为一个大写英文字母 `A` 或 `B`。\n\n第 $n+2$ 行到第 $n+m+1$ 行依次输入 $m$ 个查询。第 $j+n+1$ 行（$1 \\leq j \\leq m$）包含用空格分隔的三个整数 $\\theta_0,\\theta_1,\\theta_2$，表示第 $j$ 个查询中给定直线的三个参数。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共 $m$ 行，每行输出一个字符串。\n\n第 $j$ 行（$1 \\leq j \\leq m$）输出的字符串对应第 $j$ 个查询的结果：如果给定直线可以完美分隔 `A`、`B` 两类点，则输出 `Yes`；否则输出 `No`。\n\n\n```input1\n9 3\n1 1 A\n1 0 A\n1 -1 A\n2 2 B\n2 3 B\n0 1 A\n3 1 B\n1 3 B\n2 0 A\n0 2 -3\n-3 0 2\n-3 1 1\n```\n\n```output1\nNo\nNo\nYes\n```\n\n## 样例 1 解释\n\n只有第 $3$ 个查询给出的直线能将 `A`、`B` 两类点完美分隔。\n\n![img](https://oj.shumeng.tech/p/571/file/1.png)\n\n## 子任务\n\n- 输入数据保证**不存在**恰好落在给定直线上的点；\n- $0 < n \\leq 10^{3},\\ 0 < m \\leq 20$，且 `A`、`B` 两类点的数量均不为 $0$；\n- 所有点的坐标和给定直线的三个参数均为整数，且绝对值 $\\leq 10^{4}$；\n- 任意两个点的坐标不完全相同。\n\n| 测试点编号 | $\\theta_0$ | $\\theta_1$ | $\\theta_2$ |\n| :---: | :---: | :---: | :---: |\n| $1\\sim 5$ | $\\ne 0$ | $=0$ | $\\ne 0$ |\n| $6\\sim 10$ | $\\ne 0$ | $\\ne 0$ | $=0$ |\n|$11\\sim 15$| $=0$ | $\\ne 0$ | $\\ne 0$ |\n|$16\\sim 20$| $\\ne 0$ | $\\ne 0$ | $\\ne 0$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "9 3\n1 1 A\n1 0 A\n1 -1 A\n2 2 B\n2 3 B\n0 1 A\n3 1 B\n1 3 B\n2 0 A\n0 2 -3\n-3 0 2\n-3 1 1\n",
+          "output": "No\nNo\nYes\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202006-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202006-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 202006-2 · 稀疏向量",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 2.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n对于一个 $n$ 维整数向量 $\\boldsymbol{v} \\in \\mathbb{Z}^n$，其在第 $index$ 个维度上的取值记作 $\\boldsymbol{v}_{index}$。这里我们约定 $index$ 的取值从 $1$ 开始，即 $\\boldsymbol{v} = ( \\boldsymbol{v}_1, \\boldsymbol{v}_2, \\cdots, \\boldsymbol{v}_n )$。 下面介绍一种向量的稀疏表示方法。\n\n如果 $\\boldsymbol{v}$ 仅在少量维度上的取值**不**为 $0$，则称其为**稀疏向量**。\n\n例如当 $n = 10$ 时，$\\boldsymbol{v} = ( 0, 0, 0, 5, 0, 0, -3, 0, 0, 1 )$ 就是一个稀疏向量。\n\n由于稀疏向量的非零值较少，我们可以通过仅存储非零值的方式来节省空间。具体来说，每个非零值都可以用一个 $(index, value)$ 对来表示，即该向量在第 $index$ 个维度上的取值 $\\boldsymbol{v}_{index} = value \\neq 0$。在上面的例子中，$\\boldsymbol{v}$ 就可以表示为 $[ (4, 5), (7, -3), (10, 1) ]$。\n\n接下来给出这种稀疏表示一般化的定义。\n\n- 对于任意一个 $n$ 维整数向量 $\\boldsymbol{v} \\in \\mathbb{Z}^n$，如果其在且仅在 $a$ 个维度上取值不为 $0$，则可以唯一表示为： \n\t$$\n\t [ (index_1, value_1), (index_2, value_2), \\cdots, (index_a, value_a) ] \n\t$$\n- 其中所有的 $index$ 均为整数且满足： \n\t$$\n\t 1 \\leq index_1 < index_2 < \\cdots < index_a \\leq n \n\t$$\n- $value_i$ 表示向量 $\\boldsymbol{v}$ 在对应维度 $index_i$ 上的非零值。\n\n给出两个 $n$ 维整数向量 $\\boldsymbol{u}, \\boldsymbol{v} \\in \\mathbb{Z}^n$ 的稀疏表示，试计算它们的内积。\n\n$$\n \\boldsymbol{u} \\cdot \\boldsymbol{v} = \\sum_{i=1}^{n}{\\boldsymbol{u}_i \\cdot \\boldsymbol{v}_i} \n$$\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含用空格分隔的三个正整数 $n$、$a$ 和 $b$，其中 $n$ 表示向量 $\\boldsymbol{u}$、$\\boldsymbol{v}$ 的维数，$a$ 和 $b$ 分别表示两个向量所含非零值的个数。\n\n第二行到第 $a+1$ 行输入向量 $\\boldsymbol{u}$ 的稀疏表示。第 $i+1$ 行（$1 \\leq i \\leq a$）包含用空格分隔的两个整数 $index_i$ 和 $value_i$，表示 $\\boldsymbol{u}_{index_i} = value_i \\neq 0$。\n\n第 $a+2$ 行到第 $a+b+1$ 行输入向量 $\\boldsymbol{v}$ 的稀疏表示。第 $j+a+1$ 行（$1 \\leq j \\leq b$）包含用空格分隔的两个整数 $index_j$ 和 $value_j$，表示 $\\boldsymbol{v}_{index_j} = value_j \\neq 0$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示向量 $\\boldsymbol{u}$ 和 $\\boldsymbol{v}$ 的内积 $\\boldsymbol{u} \\cdot \\boldsymbol{v}$。\n\n\n```input1\n10 3 4\n4 5\n7 -3\n10 1\n1 10\n4 20\n5 30\n7 40\n```\n\n\n```output1\n-20\n```\n\n## 样例 1 解释\n\n$\\boldsymbol{u} = ( 0, 0, 0, 5, 0, 0, -3, 0, 0, 1 )$\n\n$\\boldsymbol{v} = ( 10, 0, 0, 20, 30, 0, 40, 0, 0, 0 )$\n\n$\\boldsymbol{u} \\cdot \\boldsymbol{v} = 5 \\times 20 + (-3) \\times 40 = -20$\n\n## 子任务\n\n- 输入数据保证 $0 < a, b < n$；\n- 向量 $\\boldsymbol{u}$ 和 $\\boldsymbol{v}$ 在每一维度上取值的绝对值 $| \\boldsymbol{u}_i |, | \\boldsymbol{v}_i | \\leq 10^{2}\\ (1 \\leq i \\leq n)$。\n\n| 测试点编号 | $n\\le$ | $a,b\\le$ |\n| :---: | :---: | :---: |\n| $1\\sim 3$ | $10^5$ | $10^3$ |\n| $4\\sim 6$ | $5\\times 10^5$ | $10^5$ |\n| $7\\sim 10$ | $10^9$ | $5\\times 10^5$ |\n\n## 提示\n\n本题输入量较大，请采用效率较高的读入方式。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "10 3 4\n4 5\n7 -3\n10 1\n1 10\n4 20\n5 30\n7 40\n",
+          "output": "-20\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202006-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202006-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 202006-3 · Markdown 渲染器",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\nMarkdown 是一种轻量级的标记语言，它可以用较为简单的符号来标记文本中的成分的意义。通过套用适当的样式，即可生成一份美观的文档。Markdown 由于其轻量级的特性，深受喜爱，并在各种方面得到了广泛的运用。本题需要你解析并渲染简化的 Markdown 文档。\n\n## 题目描述\n\n本题中，你需要按照下述要求，在终端屏幕上渲染简单的 Markdown 文档。终端屏幕，可以被视为宽度为 $w$ 单位，长度为无限长单位的方格，每个方格中可以被填充至多一个字符。可选地，每个方格中的字符可以带有一定的样式。在这个终端屏幕中，可以按照下列方法，渲染 Markdown 文档中的各个元素。\n\n### 段落\n\n在 Markdown 文档中，换行符将文档分为若干行。仅包含零个或多个空格的行被称为“空白行”。空白行将整个文档分割成了若干段落。例如，下面的示例文档中包含有 5 个空白行，行号分别是 2、6、7、9、10，他们将该文档分成了 3 个段落。为了能够便于你阅读，“`˽`”符号表示空格。“`¬`”符号表示换行符。\n\n```plain\nCSP¬\n¬\nCSP˽is¬\na˽real˽realrealrealrealreal˽¬\n˽˽˽˽˽competition.¬\n¬\n˽˽˽¬\nCome˽˽˽and˽˽˽join˽˽˽us˽˽˽¬\n¬\n¬\n```\n\n在渲染一个段落前，应该去掉每行首尾的连续空格。如果一个段落包含有多行文本，那么将各个行用一个空格连接起来，形成一个不含换行符的连续的段落文本。渲染段落时，应当首先与之前的段落或项目列表空出一行的间距，从新的一行开始连续将段落中的文本从左至右渲染在屏幕上。如果段落中的字符超出了终端的宽度，那么则应当从终端的下一行开始继续渲染其余的文本。如果余下的文本恰好是以空格字符开头，那么应该将这些连续的空格字符删除。上述文本按照这样的规则，在一个宽度为 10 的终端中渲染，其结果为：\n\n```plain\n             1\n   +1---5----0+\n1  |CSP       |\n2  |          |\n3  |CSP is a r|\n4  |eal realre|\n5  |alrealreal|\n6  |real compe|\n7  |tition.   |\n8  |          |\n9  |Come   and|\n10 |join   us |\n   +----------+\n```\n\n### 项目列表\n\n“项目”由连续的若干行文本组成，其中第一行必须以星号和空格（`*˽`）开头，其余的行（如果有）为以两个空格（`˽˽`）开头的非空白行。“项目列表”由连续的一个或多个项目组成，其中各个项目之间没有空白行或开头不是两个空格的行。如果两个项目列表之间没有空白行或开头不是两个空格的行，那么它们应当被视为一个项目列表。例如，下列文本中，行 1 、行 3-5、行 6-7、行 9 和行 10 组成了 5 个项目，它们分别属于 3 个项目列表，因为它们被空行（行 3）、段落（行 8）分隔开来。\n\n```plain\n*˽CSP¬\n˽˽˽˽¬\n*˽˽˽CSP˽is¬\n˽˽*˽a˽real˽˽¬\n˽˽˽˽˽competition.¬\n*˽¬\n˽˽*˽Come!˽˽˽and˽˽˽join.¬\n*Tel:¬\n*˽12345¬\n*˽¬\n```\n\n在渲染一个项目列表时，应当首先与之前的段落或项目列表空出一行的间距，从新的一行开始连续渲染每个项目。在渲染一个项目前，先把这个项目的各个文本行首的两个空格字符或星号空格字符去掉。渲染时，从新的一行开始输出空格、点号、空格（`˽·˽`）符号，然后按照渲染一个段落的规则，渲染该项目中的各个文本行。但是，在终端上输出一个项目的随后的行时，应当插入三个空格（`˽˽˽`），以使这些行与第一行对齐。特别地，如果一个项目的首行除行首的星号空格字符外，没有其它的字符，那么应当直接从项目的余下的行开始渲染该项目（例如上述文本第 6 行）；如果仅有一行，那么认为这个项目渲染结束（例如上述文本第 10 行）。上述文本按照该规则，在一个宽度为 10 的终端中渲染，其结果为：\n\n```plain\n             1\n   +1---5----0+\n1  | · CSP    |\n2  |          |\n3  | · CSP is |\n4  |   * a rea|\n5  |   l compe|\n6  |   tition.|\n7  | · * Come!|\n8  |   and   j|\n9  |   oin.   |\n10 |          |\n11 |*Tel:     |\n12 |          |\n13 | · 12345  |\n14 | ·        |\n   +----------+\n\n```\n\n这里，原文本第 2 行是空白行，将前后两个项目分成了两个项目列表，因此在输出终端中，二者之间有空行分隔。原文本第 8 行，开头不是星号和空格，因此是一个单独的段落。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入第一行包含一个数字 $w$，是终端宽度。随后从第二行开始，是被渲染的文本。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一行，是一个数字，表示渲染所需终端行数。\n\n```input1\n10\nCSP\n\nCSP is\na real realrealrealrealreal \n     competition.\n\n   \nCome   and   join   us\n\n```\n\n```output1\n10\n```\n\n## 样例 1 解释\n\n该输入是本题第一个例子，渲染共需 10 行。\n\n\n```input2\n10\n* CSP\n    \n*   CSP is\n  * a real  \n     competition.\n* \n  * Come!   and   join.\n*Tel:\n* 12345\n* \n```\n\n```output2\n14\n```\n\n## 样例 2 解释\n\n该输入是本题第二个例子，渲染共需 14 行。\n\n## 子任务\n\n对于 $10\\%$ 的测试点，仅包含段落，且每个段落仅包含一行文本，且每行文本长度不超过 $w$；\n\n对于 $20\\%$ 的测试点，仅包含段落，且每个段落仅包含一行文本；\n\n对于 $40\\%$ 的测试点，仅包含段落；\n\n对于 $60\\%$ 的测试点，仅包含段落和至多一个项目列表，且输入数据大小在 2.5 MiB 以内；\n\n对于 $80\\%$ 的测试点，包含零个或多个段落和项目列表，且 $w \\leq 10^3$，输入数据大小在 5 MiB 以内；\n\n对于 $100\\%$ 的测试点，包含零个或多个段落和项目列表，$4 \\leq w \\leq 10^4$，输入数据中仅包括 ASCII 字符，输入数据大小在 20 MiB 以内。\n\n## 提示\n\n本题需要你判断读取输入是否到达末尾。在 C 语言中 `fgets` 函数可以读取一段文本，直到换行符或给定的长度为止；`feof` 可以检查是否读到了文件末尾。在 C++ 中，`std::istream::getline` 函数可以读取一段文本，直到换行符或给定的长度为止；`std::ios::eof` 函数可以检查上一次读取是否因读取到了文件末尾而发生错误。在 Java 中，`java.io.BufferedReader.readLine` 函数可以一次读取一行文本，并在到达文件末尾的情况下返回 `null`。在 Python 中，`io.TextIOBase.readline` 函数可以一次读取一行文本，并在到达文件末尾的情况下返回空字符串。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "10\nCSP\n\nCSP is\na real realrealrealrealreal \n     competition.\n\n   \nCome   and   join   us\n",
+          "output": "10\n"
+        },
+        {
+          "input": "10\n* CSP\n    \n*   CSP is\n  * a real  \n     competition.\n* \n  * Come!   and   join.\n*Tel:\n* 12345\n*\n",
+          "output": "14\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202006-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202006-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 202006-4 · 1246",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n\n## 题目描述\n\n$1,2,4,6$ 这四个数字有一个神奇的性质：如果将其分别取以 2 为底的幂，得到的分别是 $2,4,16,64$，仍是由这四个数字组成的。\n\n我们从数字串 `1` 开始，每秒钟它的每一位都会独立地变成 2 的幂。例如，在前几秒钟，数字串会依次变成：\n\n1. `2`\n2. `4`\n3. `16`\n4. `264`\n5. `46416`\n6. `166416264`\n7. `264641626446416`\n8. `46416641626446416166416264`\n9. `166416264641626446416166416264264641626446416`\n\n显然，这些数字串都仅包含 $1,2,4,6$ 这四个数字。\n\n输入整数 $n$ 和数字串 $S$，请你求出 $S$ 在第 $n$ 秒钟的数字串共出现了几次？由于答案可能很大，只需要你输出它对 $998244353$ 取模的结果。\n\n## 输入格式\n\n从标准输入读入数据。\n\n包含两行，第一行为一个数 $n$，第二行为一个串 $S$。\n\n## 输出格式\n\n输出到标准输出。\n\n仅有一行，含有一个整数，表示所求的答案。\n\n```input1\n9\n26\n```\n\n```output1\n5\n```\n\n## 样例 1 解释\n\n第 9 秒的数字串为 `166416264641626446416166416264264641626446416`，其中出现了 5 次 `26`。\n\n\n```input2\n2020\n16\n```\n\n\n```output2\n292008622\n```\n\n## 子任务\n\n对于所有的数据，保证 $0 \\leq n \\leq 10^9$，$1 \\leq |S| \\leq 10^5$，且 $S$ 只包含 `1`、`2`、`4`、`6` 这四种字符。\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n| 子任务编号 | 分值 | $n\\le$ | $\\|S\\|\\le$ |\n| :---: | :---: | :---: | :---: |\n| 1| 16 | $20$ | $1$ |\n| 2 | 16 | $20$ | $2$ |\n| 3 | 16 | $1000$ |  $1$ |\n| 4 | 16 | $1000$ | $2$ |\n| 5 | 16 | $10^9$ | $1$ |\n| 6 | 16 | $10^9$ | $2$ |\n| 7 | 4 | $10^9$ | $10^5$ |\n\n## 提示\n\n可能存在答案为 0 的情况，但是对所有测试点皆输出 0 不会得分。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "9\n26\n",
+          "output": "5\n"
+        },
+        {
+          "input": "2020\n16\n",
+          "output": "292008622\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202006-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202006-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 202006-5 · 乔乔和牛牛逛超市",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n乔乔和牛牛去逛超市了，超市里有 $n$ 种商品，他们决定买一些商品回家。 但是，第 $i$ 种商品一旦被选择，购买的个数就必须是 $L_i$ 和 $R_i$ 之间的整数（含端点）。\n\n某些商品之间有依赖关系，依赖关系有两种：\n\n1. 只有第 $x$ 种商品被购买了，第 $y$ 种商品才可以被购买。\n2. 只有第 $x$ 种商品被购买了，第 $y$ 种商品的购买个数才可以恰好是 $L_y$ 或 $R_y$。\n\n购买一个商品的带来的开心程度和这个商品购买的个数有关，若第 $i$ 个商品购买了 $x_i$ 个 $(x_i>0)$，则收益为 $a_i x_i^2+b_i x_i+c_i$，否则为 $0$。\n\n现在牛牛和乔乔想知道逛超市的最大总开心程度是多少，你能帮他们选购商品并确定购买商品数量吗？\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含两个整数 $n,m$，表示商品数量和依赖关系数量。\n\n接下来 $n$ 行，每行包含五个整数 $L_i,R_i,a_i,b_i,c_i$，描述一个商品。\n\n接下来 $m$ 行，每行包含三个整数 $z,x,y$，表示第 $x$ 种商品对第 $y$ 种商品存在第 $z$ 种关系。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示最大总开心程度。\n\n\n```input1\n2 2\n1 10 -2 3 -5\n1 10 2 3 5\n2 1 2\n1 2 1\n```\n\n```output1\n231\n```\n\n## 样例 1 解释\n\n第 $1$ 种商品购买 $1$ 个，第 $2$ 种商品购买 $10$ 个。\n\n## 子任务\n\n对于所有数据，保证：\n\n- $0\\leq n \\leq 10^4 , 0\\leq m \\leq 10^5$\n- $1\\leq L_i \\leq R_i \\leq 10^4 , -5\\leq a\\leq 5 , -10^4\\leq b_i,c_i \\leq 10^4, L_i+1 \\leq R_i-1$\n- $1\\leq x,y \\leq n,1\\leq z\\leq 2$\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n| 子任务编号 | 分值 | $n\\le$ | 特殊性质 |\n| :---: | :---: | :---: | :---: |\n| 1 | 20 | $10$ | $R_i\\le 5$ |\n| 2 | 20 | $10$ | 无 |\n| 3 | 20 | $10^4$ | $z=1$ |\n| 4 | 40 | $10^4$ | 无 |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "2 2\n1 10 -2 3 -5\n1 10 2 3 5\n2 1 2\n1 2 1\n",
+          "output": "231\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202006-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202006E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202104-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 202104-1 · 灰度直方图",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n一幅长宽分别为 $n$ 个像素和 $m$ 个像素的灰度图像可以表示为一个 $n \\times m$ 大小的矩阵 $A$。 其中每个元素 $A_{i,j}\\ (0 \\leq i <n,0 \\leq j < m)$ 是一个 $[0, L)$ 范围内的整数，表示对应位置像素的灰度值。 具体来说，一个 $8$ 比特的灰度图像中每个像素的灰度范围是 $[0, 128)$。\n\n一副灰度图像的灰度统计直方图（以下简称“直方图”）可以表示为一个长度为 $L$ 的数组 $h$，其中 $h_x\\ (0 \\leq x < L)$ 表示该图像中灰度值为 $x$ 的像素个数。显然，$h_{0}$ 到 $h_{L-1}$ 的总和应等于图像中的像素总数 $n \\cdot m$。\n\n已知一副图像的灰度矩阵 $A$，试计算其灰度直方图 $h_{0}, h_{1}, \\cdots, h_{L-1}$。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入共 $n + 1$ 行。\n\n输入的第一行包含三个用空格分隔的正整数 $n,m,L$，含义如前文所述。\n\n第二到第 $n + 1$ 行输入矩阵 $A$。 第 $i + 2\\ (0 \\leq i < n)$ 行包含用空格分隔的 $m$ 个整数，依次为 $A_{i,0}, A_{i,1}, \\cdots, A_{i,m-1}$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出仅一行，包含用空格分隔的 $L$ 个整数 $h_{0}, h_{1}, \\cdots, h_{L-1}$，表示输入图像的灰度直方图。\n\n\n```input1\n4 4 16\n0 1 2 3\n4 5 6 7\n8 9 10 11\n12 13 14 15\n```\n\n\n```output1\n1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1\n```\n\n```input2\n7 11 8\n0 7 0 0 0 7 0 0 7 7 0\n7 0 7 0 7 0 7 0 7 0 7\n7 0 0 0 7 0 0 0 7 0 7\n7 0 0 0 0 7 0 0 7 7 0\n7 0 0 0 0 0 7 0 7 0 0\n7 0 7 0 7 0 7 0 7 0 0\n0 7 0 0 0 7 0 0 7 0 0\n```\n\n```output2\n48 0 0 0 0 0 0 29\n```\n\n## 子任务\n\n全部的测试数据满足 $0 < n, m \\leq 500,\\ 4 \\leq L \\leq 256$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 4 16\n0 1 2 3\n4 5 6 7\n8 9 10 11\n12 13 14 15\n",
+          "output": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1\n"
+        },
+        {
+          "input": "7 11 8\n0 7 0 0 0 7 0 0 7 7 0\n7 0 7 0 7 0 7 0 7 0 7\n7 0 0 0 7 0 0 0 7 0 7\n7 0 0 0 0 7 0 0 7 7 0\n7 0 0 0 0 0 7 0 7 0 0\n7 0 7 0 7 0 7 0 7 0 0\n0 7 0 0 0 7 0 0 7 0 0\n",
+          "output": "48 0 0 0 0 0 0 29\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202104-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202104-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 202104-2 · 邻域均值",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\n顿顿在学习了数字图像处理后，想要对手上的一副灰度图像进行降噪处理。不过该图像仅在较暗区域有很多噪点，如果贸然对全图进行降噪，会在抹去噪点的同时也模糊了原有图像。因此顿顿打算先使用**邻域均值**来判断一个像素是否处于**较暗区域**，然后仅对处于**较暗区域**的像素进行降噪处理。\n\n## 题目描述\n\n待处理的灰度图像长宽皆为 $n$ 个像素，可以表示为一个 $n \\times n$ 大小的矩阵 $A$，其中每个元素是一个 $[0, L)$ 范围内的整数，表示对应位置像素的灰度值。 对于矩阵中任意一个元素 $A_{i,j}\\ (0 \\leq i, j < n)$，其**邻域**定义为附近若干元素的集和：$\\text{Neighbor}(i, j, r) = \\{ A_{x,y}|0 \\leq x, y < n\\ \\mathrm{and}\\ |x-i| \\leq r\\ \\mathrm{and}\\ |y-j| \\leq r \\}$ 这里使用了一个额外的参数 $r$ 来指明 $A_{i,j}$ 附近元素的具体范围。根据定义，易知 $\\text{Neighbor}(i, j, r)$ 最多有 $(2r+1)^2$ 个元素。\n\n如果元素 $A_{i,j}$ **邻域**中所有元素的**平均值**小于或等于一个给定的阈值 $t$，我们就认为该元素对应位置的像素处于**较暗区域**。 下图给出了两个例子，左侧图像的较暗区域在右侧图像中展示为黑色，其余区域展示为白色。\n\n![img](https://oj.shumeng.tech/p/544/file/1.png)\n\n现给定邻域参数 $r$ 和阈值 $t$，试统计输入灰度图像中有多少像素处于**较暗区域**。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入共 $n + 1$ 行。\n\n输入的第一行包含四个用空格分隔的正整数 $n,L,r,t$，含义如前文所述。\n\n第二到第 $n + 1$ 行输入矩阵 $A$。第 $i + 2\\ (0 \\leq i < n)$ 行包含用空格分隔的 $n$ 个整数，依次为 $A_{i,0}, A_{i,1}, \\cdots, A_{i,n-1}$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示输入灰度图像中处于较暗区域的像素总数。\n\n\n```input1\n4 16 1 6\n0 1 2 3\n4 5 6 7\n8 9 10 11\n12 13 14 15\n```\n\n\n```output1\n7\n```\n\n\n```input2\n11 8 2 2\n0 0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0 0\n0 7 0 0 0 7 0 0 7 7 0\n7 0 7 0 7 0 7 0 7 0 7\n7 0 0 0 7 0 0 0 7 0 7\n7 0 0 0 0 7 0 0 7 7 0\n7 0 0 0 0 0 7 0 7 0 0\n7 0 7 0 7 0 7 0 7 0 0\n0 7 0 0 0 7 0 0 7 0 0\n0 0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0 0\n```\n\n```output2\n83\n```\n\n## 子任务\n\n$70\\%$ 的测试数据满足 $n \\leq 100,\\ r \\leq 10$。\n\n全部的测试数据满足 $0 < n \\leq 600,\\ 0 < r \\leq 100,\\ 2 \\leq t < L \\leq 256$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 16 1 6\n0 1 2 3\n4 5 6 7\n8 9 10 11\n12 13 14 15\n",
+          "output": "7\n"
+        },
+        {
+          "input": "11 8 2 2\n0 0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0 0\n0 7 0 0 0 7 0 0 7 7 0\n7 0 7 0 7 0 7 0 7 0 7\n7 0 0 0 7 0 0 0 7 0 7\n7 0 0 0 0 7 0 0 7 7 0\n7 0 0 0 0 0 7 0 7 0 0\n7 0 7 0 7 0 7 0 7 0 0\n0 7 0 0 0 7 0 0 7 0 0\n0 0 0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0 0 0\n",
+          "output": "83\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202104-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202104-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 202104-3 · DHCP 服务器",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\n**动态主机配置协议**（Dynamic Host Configuration Protocol, DHCP）是一种自动为网络客户端分配 IP 地址的网络协议。当支持该协议的计算机刚刚接入网络时，它可以启动一个 DHCP 客户端程序。后者可以通过一定的网络报文交互，从 DHCP 服务器上获得 IP 地址等网络配置参数，从而能够在用户不干预的情况下，自动完成对计算机的网络设置，方便用户连接网络。DHCP 协议的工作过程如下：\n\n1. 当 DHCP 协议启动的时候，DHCP 客户端向网络中广播发送 Discover 报文，请求 IP 地址配置；\n2. 当 DHCP 服务器收到 Discover 报文时，DHCP 服务器根据报文中的参数选择一个尚未分配的 IP 地址，分配给该客户端。DHCP 服务器用 Offer 报文将这个信息传达给客户端；\n3. 客户端收集收到的 Offer 报文。由于网络中可能存在多于一个 DHCP 服务器，因此客户端可能收集到多个 Offer 报文。客户端从这些报文中选择一个，并向网络中广播 Request 报文，表示选择这个 DHCP 服务器发送的配置；\n4. DHCP 服务器收到 Request 报文后，首先判断该客户端是否选择本服务器分配的地址：如果不是，则在本服务器上解除对那个 IP 地址的占用；否则则再次确认分配的地址有效，并向客户端发送 Ack 报文，表示确认配置有效，Ack 报文中包括配置的有效时间。如果 DHCP 发现分配的地址无效，则返回 Nak 报文；\n5. 客户端收到 Ack 报文后，确认服务器分配的地址有效，即确认服务器分配的地址未被其它客户端占用，则完成网络配置，同时记录配置的有效时间，出于简化的目的，我们不考虑被占用的情况。若客户端收到 Nak 报文，则从步骤 1 重新开始；\n6. 客户端在到达配置的有效时间前，再次向 DHCP 服务器发送 Request 报文，表示希望延长 IP 地址的有效期。DHCP 服务器按照步骤 4 确定是否延长，客户端按照步骤 5 处理后续的配置；\n\n在本题目中，你需要理解 DHCP 协议的工作过程，并按照题目的要求实现一个简单的 DHCP 服务器。\n\n## 题目描述\n\n### 报文格式\n\n为了便于实现，我们简化地规定 DHCP 数据报文的格式如下：\n\n```plain\n<发送主机> <接收主机> <报文类型> <IP 地址> <过期时刻>\n```\n\nDHCP 数据报文的各个部分由空格分隔，其各个部分的定义如下：\n\n- 发送主机：是发送报文的主机名，**主机名**是由小写字母、数字组成的字符串，唯一地表示了一个主机；\n- 接收主机：当有特定的接收主机时，是接收报文的主机名；当没有特定的接收主机时，为一个星号（`*`）；\n- 报文类型：是三个大写字母，取值如下：\n\t- `DIS`：表示 Discover 报文；\n\t- `OFR`：表示 Offer 报文；\n\t- `REQ`：表示 Request 报文；\n\t- `ACK`：表示 Ack 报文；\n\t- `NAK`：表示 Nak 报文；\n- IP 地址，是一个非负整数：\n\t- 对于 Discover 报文，该部分在发送的时候为 0，在接收的时候忽略；\n\t- 对于其它报文，为正整数，表示一个 IP 地址；\n- 过期时刻，是一个非负整数：\n\t- 对于 Offer、Ack 报文，是一个正整数，表示服务器授予客户端的 IP 地址的过期时刻；\n\t- 对于 Discover、Request 报文，若为正整数，表示客户端期望服务器授予的过期时刻；\n\t- 对于其它报文，该部分在发送的时候为 0，在接收的时候忽略。\n\n例如下列都是合法的 DHCP 数据报文：\n\n```plain\na * DIS 0 0\nd a ACK 50 1000\n```\n\n### 服务器配置\n\n为了 DHCP 服务器能够正确分配 IP 地址，DHCP 需要接受如下配置：\n\n- 地址池大小 $N$：表示能够分配给客户端的 IP 地址的数目，且能分配的 IP 地址是 $1, 2, \\dots, N$；\n- 默认过期时间 $T_{def}$：表示分配给客户端的 IP 地址的默认的过期时间长度；\n- 过期时间的上限和下限 $T_{max},T_{min}$：表示分配给客户端的 IP 地址的最长过期时间长度和最短过期时间长度，客户端不能请求比这个更长或更短的过期时间；\n- 本机名称 $H$：表示运行 DHCP 服务器的主机名。\n\n### 分配策略\n\n当客户端请求 IP 地址时，首先检查此前是否给该客户端分配过 IP 地址，且该 IP 地址在此后没有被分配给其它客户端。如果是这样的情况，则直接将 IP 地址分配给它，否则， 总是分配给它最小的尚未占用过的那个 IP 地址。如果这样的地址不存在，则分配给它最小的此时未被占用的那个 IP 地址。如果这样的地址也不存在，说明地址池已经分配完毕，因此拒绝分配地址。\n\n### 实现细节\n\n在 DHCP 启动时，首先初始化 IP 地址池，将所有地址设置状态为未分配，占用者为空，并清零过期时刻。 其中地址的状态有未分配、待分配、占用、过期四种。 处于未分配状态的 IP 地址没有占用者，而其余三种状态的 IP 地址均有一名占用者。 处于待分配和占用状态的 IP 地址拥有一个大于零的过期时刻。在到达该过期时刻时，若该地址的状态是待分配，则该地址的状态会自动变为未分配，且占用者清空，过期时刻清零；否则该地址的状态会由占用自动变为过期，且过期时刻清零。处于未分配和过期状态的 IP 地址过期时刻为零，即没有过期时刻。\n\n对于收到的报文，设其收到的时刻为 $t$。处理细节如下：\n\n1. 判断接收主机是否为本机，或者为 `*`，若不是，则判断类型是否为 Request，若不是，则不处理；\n2. 若类型不是 Discover 或 Request 之一，则不处理；\n3. 若接收主机为 `*`，但类型不是 Discover，或接收主机是本机，但类型是 Discover，则不处理。\n\n对于 Discover 报文，按照下述方法处理：\n\n1. 检查是否有占用者为发送主机的 IP 地址：\n- 若有，则选取该 IP 地址；\n- 若没有，则选取最小的状态为未分配的 IP 地址；\n- 若没有，则选取最小的状态为过期的 IP 地址；\n- 若没有，则不处理该报文，处理结束；\n2. 将该 IP 地址状态设置为待分配，占用者设置为发送主机；\n3. 若报文中过期时刻为 0 ，则设置过期时刻为 $t + T_{def}$；否则根据报文中的过期时刻和收到报文的时刻计算过期时间，判断是否超过上下限：若没有超过，则设置过期时刻为报文中的过期时刻；否则则根据超限情况设置为允许的最早或最晚的过期时刻；\n4. 向发送主机发送 Offer 报文，其中，IP 地址为选定的 IP 地址，过期时刻为所设定的过期时刻。\n\n对于 Request 报文，按照下述方法处理：\n\n1. 检查接收主机是否为本机：\n- 若不是，则找到占用者为发送主机的所有 IP 地址，对于其中状态为待分配的，将其状态设置为未分配，并清空其占用者，清零其过期时刻，处理结束；\n2. 检查报文中的 IP 地址是否在地址池内，且其占用者为发送主机，若不是，则向发送主机发送 Nak 报文，处理结束；\n3. 无论该 IP 地址的状态为何，将该 IP 地址的状态设置为占用；\n4. 与 Discover 报文相同的方法，设置 IP 地址的过期时刻；\n5. 向发送主机发送 Ack 报文。\n\n上述处理过程中，地址池中地址的状态的变化可以概括为如下图所示的状态转移图。为了简洁，该图中没有涵盖需要回复 Nak 报文的情况。\n\n![](https://oj.shumeng.tech/p/545/file/1.svg)\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含用空格分隔的四个正整数和一个字符串，分别是：$N,T_{def},T_{max},T_{min},H$，保证 $T_{min} \\leq T_{def} \\leq T_{max}$。\n\n输入的第二行是一个正整数 $n$，表示收到了 $n$ 个报文。\n\n输入接下来有 $n$ 行，第 $(i+2)$ 行有空格分隔的正整数 $t_i$ 和约定格式的报文 $P_i$。表示收到的第 $i$ 个报文是在 $t_i$ 时刻收到的，报文内容是 $P_i$。保证 $t_i < t_{i+1}$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出有若干行，每行是一个约定格式的报文。依次输出 DHCP 服务器发送的报文。\n\n```input1\n4 5 10 5 dhcp\n16\n1 a * DIS 0 0\n2 a dhcp REQ 1 0\n3 b a DIS 0 0\n4 b * DIS 3 0\n5 b * REQ 2 12\n6 b dhcp REQ 2 12\n7 c * DIS 0 11\n8 c dhcp REQ 3 11\n9 d * DIS 0 0\n10 d dhcp REQ 4 20\n11 a dhcp REQ 1 20\n12 c dhcp REQ 3 20\n13 e * DIS 0 0\n14 e dhcp REQ 2 0\n15 b dhcp REQ 2 25\n16 b * DIS 0 0\n```\n\n```output1\ndhcp a OFR 1 6\ndhcp a ACK 1 7\ndhcp b OFR 2 9\ndhcp b ACK 2 12\ndhcp c OFR 3 12\ndhcp c ACK 3 13\ndhcp d OFR 4 14\ndhcp d ACK 4 20\ndhcp a ACK 1 20\ndhcp c ACK 3 20\ndhcp e OFR 2 18\ndhcp e ACK 2 19\ndhcp b NAK 2 0\n```\n\n## 样例 1 解释\n\n输入第一行，分别设置了 DHCP 的相关参数，并收到了 16 个报文。\n\n第 1 个报文和第 2 个报文是客户端 `a` 正常请求地址，服务器为其分配了地址 1，相应地设置了过期时刻是 7（即当前时刻 2 加上默认过期时间 5）。\n\n第 3 个报文不符合 Discover 报文的要求，不做任何处理。\n\n第 4 个报文 `b` 发送的 Discover 报文虽然有 IP 地址 3，但是按照处理规则，这个字段被忽略，因此服务器返回 Offer 报文，过期时刻是 9。\n\n第 5 个报文中，Request 报文不符合接收主机是 DHCP 服务器本机的要求，因此不做任何处理。\n\n第 6 个报文是 `b` 发送的 Request 报文，其中设置了过期时刻是 12，没有超过最长过期时间，因此返回的 Ack 报文中过期时刻也是 12。\n\n第 7 个报文中，过期时刻 11 小于最短过期时间，因此返回的过期时刻是 12。虽然此时为 `a` 分配的地址 1 过期，但是由于还有状态为未分配的地址 3，因此为 `c` 分配地址 3。第 8 个报文同理，为 `c` 分配的地址过期时刻是 13。\n\n第 9、10 两个报文中，为 `d` 分配了地址 4，过期时刻是 20。\n\n第 11 个报文中，`a` 请求重新获取此前为其分配的地址 1，虽然为其分配的地址过期，但是由于尚未分配给其它客户端，因此 DHCP 服务器可以直接为其重新分配该地址，并重新设置过期时刻为 20。\n\n第 12 个报文中，`c` 请求延长其地址的过期时刻为 20。DHCP 正常向其回复 Ack 报文。\n\n第 13、14 个报文中，`e` 试图请求地址。此时地址池中已经没有处于“未分配”状态的地址了，但是有此前分配给 `b` 的地址 2 的状态是“过期”，因此把该地址重新分配给 `e`。\n\n第 15 个报文中，`b` 试图重新获取此前为其分配的地址 2，但是此时该地址已经被分配给 `e`，因此返回 Nak 报文。\n\n第 16 个报文中，`b` 试图重新请求分配一个 IP 地址，但是此时地址池中已经没有可用的地址了，因此忽略该请求。\n\n```input2\n4 70 100 50 dhcp\n6\n5 a * OFR 2 100\n10 b * DIS 0 70\n15 b dhcp2 REQ 4 60\n20 c * DIS 0 70\n70 d * DIS 0 120\n75 d dhcp REQ 1 125\n```\n\n```output2\ndhcp b OFR 1 70\ndhcp c OFR 1 70\ndhcp d OFR 1 120\ndhcp d ACK 1 125\n```\n\n## 样例 2 解释\n\n在本样例中，DHCP 服务器一共收到了 6 个报文，处理情况如下：\n\n第 1 个报文不是 DHCP 服务器需要处理的报文，因此不回复任何报文。\n\n第 2 个报文中，`b` 请求分配 IP 地址，因此 DHCP 服务器将地址 1 分配给 `b`，此时，地址 1 进入待分配状态，DHCP 服务器向 `b` 发送 Offer 报文。\n\n第 3 个报文中，`b` 发送的 REQ 报文是发给非本服务器的，因此需要将地址池中所有拥有者是 `b` 的待分配状态的地址修改为未分配。\n\n第 4 个报文中，`c` 请求分配 IP 地址。由于地址 1 此时是未分配状态，因此将该地址分配给它，向它发送 Offer 报文，地址 1 进入待分配状态。\n\n第 5、6 个报文中，`d` 请求分配 IP 地址。注意到在收到第 5 个报文时，已经是时刻 70，地址 1 的过期时刻已到，它的状态已经被修改为了未分配，因此 DHCP 服务器仍然将地址 1 分配给 `d`。\n\n## 子任务\n\n对于 $20\\%$ 的数据，有 $N \\leq 200$，且 $n \\leq N$，且输入仅含 Discover 报文，且 $t < T_{min}$；\n\n对于 $50\\%$ 的数据，有 $N \\leq 200$，且 $n \\leq N$，且 $t < T_{min}$，且报文的接收主机或为本机，或为 `*`；\n\n对于 $70\\%$ 的数据，有 $N \\leq 1000$，且 $n \\leq N$，且报文的接收主机或为本机，或为 `*`；\n\n对于 $100\\%$ 的数据，有 $N \\leq 10000$，且 $n \\leq 10000$，主机名的长度不超过 $20$，且 $t, T_{min}, T_{default}, T_{max} \\leq 10^9$，输入的报文格式符合题目要求，且数字不超过 $10^9$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "4 5 10 5 dhcp\n16\n1 a * DIS 0 0\n2 a dhcp REQ 1 0\n3 b a DIS 0 0\n4 b * DIS 3 0\n5 b * REQ 2 12\n6 b dhcp REQ 2 12\n7 c * DIS 0 11\n8 c dhcp REQ 3 11\n9 d * DIS 0 0\n10 d dhcp REQ 4 20\n11 a dhcp REQ 1 20\n12 c dhcp REQ 3 20\n13 e * DIS 0 0\n14 e dhcp REQ 2 0\n15 b dhcp REQ 2 25\n16 b * DIS 0 0\n",
+          "output": "dhcp a OFR 1 6\ndhcp a ACK 1 7\ndhcp b OFR 2 9\ndhcp b ACK 2 12\ndhcp c OFR 3 12\ndhcp c ACK 3 13\ndhcp d OFR 4 14\ndhcp d ACK 4 20\ndhcp a ACK 1 20\ndhcp c ACK 3 20\ndhcp e OFR 2 18\ndhcp e ACK 2 19\ndhcp b NAK 2 0\n"
+        },
+        {
+          "input": "4 70 100 50 dhcp\n6\n5 a * OFR 2 100\n10 b * DIS 0 70\n15 b dhcp2 REQ 4 60\n20 c * DIS 0 70\n70 d * DIS 0 120\n75 d dhcp REQ 1 125\n",
+          "output": "dhcp b OFR 1 70\ndhcp c OFR 1 70\ndhcp d OFR 1 120\ndhcp d ACK 1 125\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202104-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202104-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 202104-4 · 校门外的树",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "**时间限制：** 1.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\nX 校最近打算美化一下校园环境。前段时间因为修地铁，X 校大门外种的行道树全部都被移走了。现在 X 校打算重新再种一些树，为校园增添一抹绿意。\n\nX 校大门外的道路是东西走向的，我们可以将其看成一条数轴。在这条数轴上有 $n$ 个障碍物，例如电线杆之类的。虽然障碍物会影响树的生长，但是障碍物不一定能被随便移走，所以 X 校规定在障碍物的位置上**不能**种树。$n$ 个障碍物的坐标都是整数；如果规定向东为正方向，则 $n$ 个障碍物的坐标按照从西到东的顺序分别为 $a_1, a_2, \\cdots, a_n$。X 校打算在 $[a_1, a_n]$ 之间种一些树，使得这些树看起来比较美观。\n\nX 校希望，在一定范围内，树应该是等间隔的。更具体地说，如果把 $[a_1, a_n)$ 划分成一些区间 $[a_{p_1}, a_{p_2}),\\cdots,[a_{p_{m-1}},a_{p_m})$（$1=p_1<p_2<\\cdots<p_m=n$），那么每个区间 $[a_{p_i},a_{p_{i+1}})$ 内需要至少种一棵树，且该区间内种的树的坐标连同区间端点 $a_{p_i}, a_{p_{i+1}}$ 应该构成一个等差数列。不同区间的公差，也就是树的间隔可以不相同。\n\n例如，如果障碍物位于 $0, 2, 6$ 这三处，那么我们可以选择在 $[0, 2)$ 和 $[2, 6)$ 分别种树，也可以选择在 $[0, 6)$ 等间隔种树。如果是分别在 $[0, 2)$ 和 $[2, 6)$ 种树，由于每个区间内至少要种一棵树，坐标 $1$ 上必须种树；而 $[2, 6)$ 上的树可以按照 $1$ 的间隔种下，也可以按照 $2$ 的间隔种下。下图表示了这两种美观的种树方案，其中橙色的圆表示障碍物，绿色的圆表示需要在这个位置种树，箭头上的数字表示种下这棵树时对应的间隔为多少。\n\n![img](https://oj.shumeng.tech/p/546/file/1.png) \n\n![img](https://oj.shumeng.tech/p/546/file/2.png)\n\n而如果选择在 $[0, 6)$ 区间等间隔种树，我们只能以 $3$ 的间隔种树，因为无论是选择间隔 $1$ 或者间隔 $2$，都需要在坐标 $2$ 上种树，而这个位置已经有障碍物了。下图分别表示了间隔为 $3, 2, 1$ 时的种树情况，红色箭头表示不能在这里种树。\n\n![img](https://oj.shumeng.tech/p/546/file/3.png) \n\n![img](https://oj.shumeng.tech/p/546/file/4.png) \n\n![img](https://oj.shumeng.tech/p/546/file/5.png)\n\n一般地，给定一个区间 $[a_l, a_r)$，对于树的坐标的集合 $T\\subset(a_l, a_r)$（$T\\subset\\mathbb{Z}$），归纳定义 $T$ 在 $[a_l, a_r)$ 上是**美观的**：\n\n1. 如果 $T\\ne\\varnothing$，$T\\cap {a_l, a_{l+1}, \\cdots, a_r}=\\varnothing$，并且存在一个公差 $d\\geq 1$，使得 $T\\cup{a_l, a_r}$ 中的元素按照从小到大的顺序排序后，可以构成一个公差为 $d$ 的等差数列（显然，这个等差数列的首项为 $a_l$，末项为 $a_r$），则 $T$ 在 $[a_l, a_r)$ 上是美观的；\n2. 如果 $T\\cap {a_l, a_{l+1}, \\cdots, a_r}=\\varnothing$，并且存在一个下标 $m$（$l<m<r$），使得 $T\\cap(a_l, a_m)$ 在 $[a_l, a_m)$ 上是美观的，且 $T\\cap(a_m, a_r)$ 在 $[a_m, a_r)$ 上是美观的，则 $T$ 在 $[a_l, a_r)$ 上是美观的。\n\n根据这一定义，空集在任意区间上都不是美观的；另外，如果存在下标 $i$ 使得 $a_i \\in T$，那么 $T$ 一定不是美观的。\n\n我们称两种种树的方案是**本质不同的**，当且仅当两种方案中，种树的坐标集合不同。请帮助 X 校对 $[a_1, a_n)$ 求出所有本质不同的美观的种树方案。当然，由于方案可能很多，你只需要输出总方案数对 $10^9+7$ 取模的结果。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含一个正整数 $n$，表示障碍物的数量。\n\n输入的第二行包括 $n$ 个非负整数 $a_1, \\cdots, a_n$，表示每个障碍物的坐标。\n\n保证对 $i=1, 2, \\cdots, n-1$，$a_i < a_{i+1}$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个非负整数，表示本质不同的美观的种树方案的数量对 $10^9+7$ 取模的结果。\n\n```input1\n3\n0 2 6\n```\n\n```output1\n3\n```\n\n## 样例 1 解释\n\n这组样例即为题面描述中提到的那组。\n\n```input2\n11\n0 10 20 30 40 50 60 70 80 90 100\n```\n\n```output2\n256507\n```\n\n## 样例3\n\n见题目文件区的 [3.in](https://oj.shumeng.tech/p/546/file/3.in) 和 [3.ans](https://oj.shumeng.tech/p/546/file/3.ans)。\n\n## 子任务\n\n对于 $100\\%$ 的数据，保证 $2\\leq n \\leq 1000, 0\\leq a_i \\leq 10^5$，且至少存在一种美观的种树方案。\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n| 子任务编号 | 分值 | $n\\le$ | $a_i\\le$ |\n| :---: | :---: | :---: | :---: |\n| 1 | 10 | $2$ | $10^5$ |\n| 2 | 20 | $10$ | $10^5$ |\n| 3 | 30 | $100$ | $1000$ |\n| 4 | 40 | $1000$ | $10^5$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "3\n0 2 6\n",
+          "output": "3\n"
+        },
+        {
+          "input": "11\n0 10 20 30 40 50 60 70 80 90 100\n",
+          "output": "256507\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202104-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202104-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 202104-5 · 疫苗运输",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n由于官方数据较弱，1 秒时限不够合理，本评测时限改为 2 秒。但是我们的 std 之一可以保证在 1 秒内同时通过官方数据和民间数据。\n\n此外，新添加的 sub7-22 数据较为刁钻，如果你的实现能够通过除该点以外的全部测试点，则说明你实现了本题的一般解法（可以视为大致掌握了本题）。欢迎大家挑战并实现能够通过 sub7-22 数据的做法。\n\n</p>\n</blockquote>\n\n**时间限制：** ~~1.0 秒~~ 2.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\nX 市最近生产了一批疫苗，需要运往各地使用。疫苗的运输是一个困难的问题：既要实现尽快时间送达，又要保证全程冷链，否则疫苗会损坏。\n\nX 市的物流系统并不发达，只有 $n$ 个**物流站点**（以下简称“站点”）和 $m$ 条**物流线路**（以下简称“线路”），且该物流系统具有以下几个特点：\n\n1. 每条线路都是环线。即，从某个站点出发，经过一系列不重复的站点，最终回到出发站点。\n2. 每条线路上有且仅有一辆**运输车**，以固定的时刻表（相邻站间的时间间隔）在环线上不断运行。在 $0$ 时刻时，运输车在出发站点。\n3. 运输车上配备了容量足够大的制冷系统，疫苗可以在车上长时间存放。但是**换乘**（从一条线路切换到另一条线路）必须在同一个站点同一个时刻发生——因为各个站点没有独立的制冷系统，疫苗不能在站点内下车等待。\n\n现在 X 市想要从 $1$ 号站点开始，经过若干条线路的运输和换乘，将疫苗运输到各个其他站点。 与其他站点不同，$1$ 号站点配有冷库。也就是说，从 $0$ 时刻开始，可以在 $1$ 号站点等待某条线路运输车的到来，再开始疫苗运输。 问对于 $2$ 号 $\\sim n$ 号站点，分别最早可以在什么**时刻**将疫苗送到该站点。\n\n注意：每个问题是独立的，即只需要求出 $1$ 号站点到各个站点的最早送达时刻。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行两个整数 $n,m$。\n\n接下来 $m$ 行，每行表示一条物流线路。 对于第 $i\\ (1 \\leq i \\leq m)$ 条线路，首先有一个整数 $l_i\\ (2 \\leq l_i \\leq n)$ 表示该线路经过的站点个数。 接下来 $2 l_i$ 个整数，第 $2j-1$ 和第 $2j$ 个整数分别表示该线路的第 $j\\ (1 \\leq j \\leq l_i)$ 个站点的编号 $a_{i,j}\\ (1 \\leq a_{i,j} \\leq n)$，以及该线路的第 $j$ 个站点到下一个站点所需的时间 $t_{i,j}\\ (1 \\leq t_{i,j} \\leq T)$（对于第 $l_i$ 个站点即为它到第 1 个站点的时间）。 其中，每条线路的第 $1$ 个站点为其出发站点。输入中同一行相邻的整数，均用一个空格隔开。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $n - 1$ 行，第 $i$ 行表示将疫苗送达第 $i+1$ 个站点的最早时间： 如果能在有限时间内送达，输出最早的送达时刻；否则输出 `inf`。\n\n```input1\n5 2\n3 1 100 2 100 3 100\n3 3 100 4 100 5 100\n```\n\n```output1\n100\n200\ninf\ninf\n```\n\n```input2\n5 3\n3 1 100 2 100 3 100\n3 3 100 4 100 5 100\n2 3 125 5 125\n```\n\n```output2\n100\n200\n1600\n625\n```\n\n## 样例 2 解释\n\n在此样例中，有 5 个站点、3 条线路。第一条线路经过站点 1、2、3，第二条线路经过站点 3、4、5，第三条线路经过站点 3 和 5。\n\n以下为从 1 号站点到各个其他站点的最早送达路线：\n\n- 2 号站点：通过第一条线路运输，在 100 时刻到达 2 号站点\n- 3 号站点：通过第一条线路运输，在 200 时刻到达 3 号站点\n- 4 号站点：通过第一条线路运输，在 500 时刻到达 3 号站点，然后换乘第三条线路，在 1500 时刻再次到达 3 号站点，最后换乘第二条线路，在 1600 时刻到达 4 号站点\n- 5 号站点：通过第一条线路运输，在 500 时刻到达 3 号站点，然后换乘第三条线路，在 625 时刻到达 5 号站点\n\n```input3\n10 5\n6 8 18 1 8 3 52 4 3 7 18 2 47\n6 8 96 2 45 10 44 6 95 4 97 3 96\n4 10 63 8 97 7 75 1 12\n7 3 7 5 75 1 19 2 37 4 25 10 43 9 32\n2 6 35 5 74\n```\n\n```output3\n99\n26\n78\n245\n7753\n81\n146\n206\n163\n```\n\n## 子任务\n\n对于所有数据，保证 $n,m\\le 500,T\\le 10^6$。\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n| 子任务编号 | 分值 | $n\\le$ | $m\\le$ | $T\\le$ |\n| :---: | :---: | :---: | :---: | :---: |\n| 1 | 10 | $5$ | $1$ | $10$ |\n| 2 | 20 | $5$ | $2$ | $10$ |\n| 3 | 20 | $5$ | $5$ | $10$ |\n| 4 | 20 | $10$ | $10$ | $100$ |\n| 5 | 10 | $30$ | $30$ | $1000$ |\n| 6 | 15 | $100$ | $100$ | $10^5$ |\n| 7 | 5 | $500$ | $500$ | $10^6$ |\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 2\n3 1 100 2 100 3 100\n3 3 100 4 100 5 100\n",
+          "output": "100\n200\ninf\ninf\n"
+        },
+        {
+          "input": "5 3\n3 1 100 2 100 3 100\n3 3 100 4 100 5 100\n2 3 125 5 125\n",
+          "output": "100\n200\n1600\n625\n"
+        },
+        {
+          "input": "10 5\n6 8 18 1 8 3 52 4 3 7 18 2 47\n6 8 96 2 45 10 44 6 95 4 97 3 96\n4 10 63 8 97 7 75 1 12\n7 3 7 5 75 1 19 2 37 4 25 10 43 9 32\n2 6 35 5 74\n",
+          "output": "99\n26\n78\n245\n7753\n81\n146\n206\n163\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202104-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202104E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202206-1",
+      "stage_id": "csp-historic",
+      "title": "CSP 202206-1 · 归一化处理",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 1,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n题目来自<a href=\"https://sim.csp.thusaac.com/contest/26/problem/0\">第 26 次 CSP 认证 T1</a>，评测使用自造高质量复刻数据。我们承认原始题面与大样例版权均归<a href=\"https://www.ccf.org.cn/\">中国计算机学会（CCF）</a>所有，因此题面与评测服务均免费对外开放。如果您认为我们侵犯了您的权益，可<a href=\"https://oj.shumeng.tech/wiki/about#contact\">联系我们</a>。\n</p>\n</blockquote>\n\n**时间限制：** 0.5 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\n在机器学习中，对数据进行归一化处理是一种常用的技术。将数据从各种各样分布调整为平均值为 $0$、方差为 $1$ 的标准分布，在很多情况下都可以有效地加速模型的训练。\n\n## 题目描述\n\n这里假定需要处理的数据为 $n$ 个整数 $a_1,a_2,...,a_n$。\n\n这组数据的平均值：\n\n$$\n\\bar a = \\dfrac{a_1+a_2+\\cdots+a_n}{n}\n$$\n\n方差：\n\n$$\nD(a)=\\dfrac{1}{n}\\sum\\limits_{i=1}^n(a_i-\\bar a)^2\n$$\n\n使用如下函数处理所有数据，得到的 $n$ 个浮点数 $f(a_1),f(a_2),\\cdots,f(a_n)$ 即满足平均值为 $0$ 且方差为 $1$：\n\n$$\nf(a_i)=\\dfrac{a_i-\\bar a}{\\sqrt{D(a)}}\n$$\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行包含一个整数 $n$，表示待处理的整数个数。\n\n第二行包含空格分隔的 $n$ 个整数，依次表示 $a_1,a_2,\\cdots,a_n$。\n\n## 输出格式\n\n输出到标准输出。\n\n输出共 $n$ 行，每行一个浮点数，依次表示按上述方法归一化处理后的数据 $f(a_1),f(a_2),\\cdots,f(a_n)$。\n\n```input1\n7\n-4 293 0 -22 12 654 1000\n```\n\n```output1\n-0.7485510379073613\n0.04504284674812264\n-0.7378629047806881\n-0.7966476369773906\n-0.7057985054006686\n1.0096468614303775\n1.9341703768876082\n```\n\n## 样例 1 解释\n\n平均值：$\\bar a‌\\approx 276.14285715285717$。\n\n方差：$D(a)\\approx 140060.69387755104$。\n\n标准差：$\\sqrt{D(a)}\\approx 374.24683549437134$。\n\n## 子任务\n\n全部的测试数据保证 $n,|a_i|\\le 1000$，其中 $|a_i|$ 表示 $a_i$ 的绝对值。\n\n且输入的 $n$ 个整数 $a_1,a_2,\\cdots,a_n$ 满足：方差 $D(a)\\ge 1$。\n\n## 评分方式\n\n如果你输出的每个浮点数与参考结果相比，均满足绝对误差不大于 $10^{-4}$，则该测试点满分，否则不得分。\n\n## 提示\n\n- `C/C++`：建议使用 `double` 类型存储浮点数，并使用 `printf(\"%f\", x);` 进行输出。\n- `Java`：建议使用 `double` 类型存储浮点数，可以使用 `System.out.print(x);` 进行输出。\n- `Python`：直接使用 `print(x)` 进行输出即可。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "7\n-4 293 0 -22 12 654 1000\n",
+          "output": "-0.7485510379073613\n0.04504284674812264\n-0.7378629047806881\n-0.7966476369773906\n-0.7057985054006686\n1.0096468614303775\n1.9341703768876082\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206A/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202206-1",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206A/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202206-2",
+      "stage_id": "csp-historic",
+      "title": "CSP 202206-2 · 寻宝！大冒险！",
+      "topic": "CSP 历年真题",
+      "difficulty": 1,
+      "stars": 2,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n题目来自<a href=\"https://sim.csp.thusaac.com/contest/26/problem/1\">第 26 次 CSP 认证 T2</a>，评测使用自造高质量复刻数据。我们承认原始题面与大样例版权均归<a href=\"https://www.ccf.org.cn/\">中国计算机学会（CCF）</a>所有，因此题面与评测服务均免费对外开放。如果您认为我们侵犯了您的权益，可<a href=\"https://oj.shumeng.tech/wiki/about#contact\">联系我们</a>。\n</p>\n</blockquote>\n\n**时间限制：** 0.5 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\n暑假要到了。可惜由于种种原因，小 P 原本的出游计划取消。失望的小 P 只能留在西西艾弗岛上度过一个略显单调的假期……直到……\n\n某天，小 P 获得了一张神秘的藏宝图。\n\n## 题目描述\n\n西西艾弗岛上种有 $n$ 棵树，这些树的具体位置记录在一张绿化图上。简单地说，西西艾弗岛绿化图可以视作一个大小为 $(L+1)×(L+1)$ 的 $01$ 矩阵 $A$，地图左下角（坐标 $(0,0)$）和右上角（坐标 $(L,L)$）分别对应 $A_{0,0}$ 和 $A_{L,L}$。其中 $A_{i,j}=1$ 表示坐标 $(i,j)$ 处种有一棵树，$A_{i,j}=0$ 则表示坐标 $(i,j)$ 处没有树。换言之，矩阵 $A$ 中有且仅有的 $n$ 个 $1$ 展示了西西艾弗岛上 $n$ 棵树的具体位置。\n\n传说，大冒险家顿顿的宝藏就埋藏在某棵树下。并且，顿顿还从西西艾弗岛的绿化图上剪下了一小块，制作成藏宝图指示其位置。具体来说，藏宝图可以看作一个大小为 $(S+1)×(S+1)$ 的 $01$ 矩阵 $B$（$S$ 远小于 $L$），对应着 $A$ 中的某一部分。理论上，绿化图 $A$ 中存在着一处坐标 $(x,y)~(0\\le x,y\\le L-S)$ 与藏宝图 $B$ 左下角 $(0,0)$ 相对应，即满足：对 $B$ 上任意一处坐标 \n$(i,j)~(0\\le i,j\\le S)$，都有 $A_{x+i,y+j}=B_{i,j}$。当上述条件满足时，我们就认为藏宝图 $B$ 对应着绿化图 $A$ 中左下角为 $(x,y)$、右上角为 $(x+S,y+S)$ 的区域。\n\n实际上，考虑到藏宝图仅描绘了很小的一个范围，满足上述条件的坐标 $(x,y)$ 很可能存在多个。请结合西西艾弗岛绿化图中 $n$ 棵树的位置，以及小 P 手中的藏宝图，判断绿化图中有多少处坐标满足条件。\n\n特别地，藏宝图左下角位置一定是一棵树，即 $A_{x,y}=B_{0,0}=1$，表示了宝藏埋藏的位置。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含空格分隔的三个正整数 $n,L,S$，分别表示西西艾弗岛上树的棵数、绿化图和藏宝图的大小。\n\n由于绿化图尺寸过大，输入数据中仅包含 $n$ 棵树的坐标而非完整的地图；即接下来 $n$ 行每行包含空格分隔的两个整数 $x$ 和 $y$，表示一棵树的坐标，满足 $0≤x,y≤L$ 且同一坐标不会重复出现。\n\n最后 $(S+1)$ 行输入小 P 手中完整的藏宝图，其中第 $i$ 行 $(0\\le i\\le S)$ 包含空格分隔的 $(S+1)$ 个 $0$ 和 $1$，表示 $B_{S-i,0},\\cdots,B_{S-i,S}$。**需要注意**，最先输入的是 $B_{S,0},\\cdots,B_{S,S}$ 一行，$B_{0,0},\\cdots,B_{0,S}$ 一行最后输入。\n\n## 输出格式\n\n输出到标准输出。\n\n输出一个整数，表示绿化图中有多少处坐标可以与藏宝图左下角对应，即可能埋藏着顿顿的宝藏。\n\n```input1\n5 100 2\n0 0\n1 1\n2 2\n3 3\n4 4\n0 0 1\n0 1 0\n1 0 0\n```\n\n```output1\n3\n```\n\n## 样例 1 解释\n\n绿化图上 $(0,0),(1,1),(2,2)$ 三处均可能埋有宝藏。\n\n```input2\n5 4 2\n0 0\n1 1\n2 2\n3 3\n4 4\n0 0 0\n0 1 0\n1 0 0\n```\n\n```output2\n0\n```\n\n## 样例 2 解释\n\n如果将藏宝图左下角与绿化图 $(3,3)$ 处对应，则藏宝图右上角会超出绿化图边界，对应不成功。\n\n## 子任务\n\n$40\\%$ 的测试数据满足：$L\\le 50$；\n\n$70\\%$ 的测试数据满足：$L\\le 2000$；\n\n全部的测试数据满足：$n\\le 1000,L\\le 10^9,S\\le 50$。\n\n## 提示\n\n实际测试数据中不包括答案为 $0$ 的用例。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "5 100 2\n0 0\n1 1\n2 2\n3 3\n4 4\n0 0 1\n0 1 0\n1 0 0\n",
+          "output": "3\n"
+        },
+        {
+          "input": "5 4 2\n0 0\n1 1\n2 2\n3 3\n4 4\n0 0 0\n0 1 0\n1 0 0\n",
+          "output": "0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206B/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202206-2",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206B/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202206-3",
+      "stage_id": "csp-historic",
+      "title": "CSP 202206-3 · 角色授权",
+      "topic": "CSP 历年真题",
+      "difficulty": 2,
+      "stars": 3,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n题目来自<a href=\"https://sim.csp.thusaac.com/contest/26/problem/2\">第 26 次 CSP 认证 T3</a>，评测使用自造高质量复刻数据。我们承认原始题面与大样例版权均归<a href=\"https://www.ccf.org.cn/\">中国计算机学会（CCF）</a>所有，因此题面与评测服务均免费对外开放。如果您认为我们侵犯了您的权益，可<a href=\"https://oj.shumeng.tech/wiki/about#contact\">联系我们</a>。\n</p>\n</blockquote>\n\n**时间限制：** 5.0 秒\n\n**空间限制：** 512 MB\n\n## 题目背景\n\n为了响应国家发展新基建的倡议，西西艾弗岛上兴建了西西艾弗数据中心，并以此为基础运营了西西艾弗云。作为数据中心的运营和维护方，西西艾弗云公司十分重视西西艾弗云的网络安全管理工作。众所周知，安全性和便捷性难以兼得，同时，一个混乱的权限模型可能会导致人员被授予不必要的权限，从而造成安全风险。因此在西西艾弗云公司的网络安全部工作的小 C 专门设计了一种科学的权限模型。\n\n这种安全模型将验证流程分为两个步骤。第一步是验证用户的身份（鉴别），第二步是验证用户的权限（授权）。在第一步，首先验证一个用户是否是该用户所声称的那个身份。例如，通过验证用户提供的口令（Password）是否正确，或者通过验证用户提供的智能卡是否合法有效。接下来，在授权的步骤中，权限策略会被检索以便判断来访的用户是否能够操作系统中的某个资源。\n\n为了能够灵活地表达用户和授权之间的关系，西西艾弗云公司设计了一种简洁而灵活的授权模型：基于角色的授权模型。它的思路是：首先设定若干角色，每个角色中指明了一个清单，表明允许访问的资源的种类、资源的名称和对资源的操作；然后将被前一步骤已经鉴别过的用户和一个或多个角色相关联。某个用户能够执行的操作，即为与其关联的全部角色中允许的操作的并集。\n\n小 C 将实现授权模型的工作交给了你，希望你能够把它们实现出来。\n\n## 题目描述\n\n**用户**表示授权模型中的一个已识别的主体，该识别过程由此前的鉴别过程完成。一个用户具有下列要素：\n\n- 名称：是一个字符串，用于唯一标识一个用户；\n- 用户组：是一个数组，包含若干个字符串，表示该用户所属的用户组。\n\n一个待授权的行为，包括下列要素：\n\n- 主体：是一个用户，包括试图进行该行为的用户的名称和该用户所属的用户组；\n- 操作：是一个字符串，一般是一个动词，例如 `Read`、`Open`、`Close` 等；\n- 资源：表示该行为的操作对象，由资源种类和资源名称描述。资源种类例如 `Door`、`File` 等；在一个特定的资源种类中，资源名称唯一确定了一个资源。\n\n需要注意的是，一个待授权的行为的主体信息，即用户名称和所属用户组，是由前一步骤的鉴别过程完成的。因此，每次授权过程中，每个待授权的行为都会包含主体用户和其关联的用户组的信息。由于鉴权过程中的其它因素，同一个名称的用户在先后两次待授权的行为中所属的用户组可能有区别，不能存储或记忆此前每个待授权的行为中，用户与用户组的关联情况，而是要按照每次待授权的行为中给出的信息独立判断。\n\n**角色**是这种授权模型的基本单位，它指明了一个用户可以执行的操作，角色的清单中描述了角色所允许的操作。一个角色包含下列要素：\n\n- 名称，是一个字符串，用于唯一标识一个角色；\n- 操作清单，是一个数组，包含一个或多个操作，表示该角色允许执行的操作集合；\n- 资源种类清单，是一个数组，包含一个或多个资源种类，表示该角色允许操作的资源的种类集合；\n- 资源名称清单，是一个数组，包含若干个资源名称，表示该角色允许操作的资源的名称集合。\n\n判断一个角色能否对某个资源执行某个操作的过程是：\n\n1. 检查该角色的操作清单，如果该角色的操作清单中不包含该操作，且该角色的操作清单中也不包含字符串 `*`，那么不能执行该操作；\n2. 检查该角色的资源种类清单，如果该角色的资源种类清单中不包含该资源的种类，且该角色的资源种类清单中也不包含字符串 `*`，那么不能执行该操作；\n3. 检查该角色的资源名称清单，如果该角色的资源名称清单中不包含该资源的名称，且该角色的资源名称清单不是空数组，那么不能执行该操作；\n4. 允许执行该操作。\n\n例如，假设有某个角色 `Doorman`，其允许执行的操作有 `Open` 和 `Close`，其允许操作的资源类型有 `Door`，其允许操作的资源名称有 `FrontDoor` 和 `BackDoor`。如果某用户与这个角色关联，那么该用户可以对名为 `FrontDoor` 的 `Door` 执行 `Open` 操作，但是不能对 `BackDoor` 的 `Door` 执行 `Delete` 操作。同时，一个角色能允许进行的操作可以用通配符来表示。例如，另有一个角色 `Admin`，其允许执行的操作有 `*`，允许操作的资源类型是 `*`，其允许操作的资源名称列表为空，那么与该角色关联的所有用户可以执行任何操作。值得注意的是，一个角色的操作清单，只能用允许列表的方式列举该角色允许进行的操作，而不能禁止角色进行某个操作。\n\n**角色关联**指明了一个用户和一个或多个角色之间的关系。一个角色关联包含下列要素：\n\n- 角色名称，是一个字符串，用于指明一个角色；\n- 授权对象清单，是一个数组，包含一个或多个用户名称或者用户组名称，表示该角色关联的用户和用户组的集合。\n\n判断一个用户能否执行某个操作的过程是：\n\n1. 检查所有的角色关联的授权对象清单，如果清单中包含该用户的名称，或者该清单中包含该用户所属的某一个用户组的名称，那么选取该角色关联所关联的角色；\n2. 对于所有被选取的角色，判断这些角色是否能对该资源执行该操作，如果所有角色都不能执行该操作，那么不能执行该操作；\n3. 允许执行该操作。\n\n由此可见，一个角色关联可以将一个角色与多个用户或用户组关联起来。例如，如果有一个角色关联，其关联的角色名称为 `Doorman`，其关联的用户和用户组清单为：用户 `foo1`、用户 `foo2`、用户组 `bar`。那么这些用户会与 `Doorman` 角色关联：\n\n- 名为 `foo1` 的用户，属于用户组 `bar`；\n- 名为 `foo2` 的用户，属于用户组 `barz`；\n- 名为 `foo3` 的用户，属于用户组 `bar` 和 `barz`。\n\n但是，属于用户组 `barz` 的名为 `foo4` 的用户不能与 `Doorman` 的角色关联。\n\n从上述判断规则可以知道，一个用户可能与多个角色相关联，在这种情况下，该用户允许进行的操作是这些角色被允许进行的操作集合的**并集**。\n\n## 输入格式\n\n从标准输入读入数据。\n\n输入的第一行包含三个正整数 $n,m,q$，分别表示角色数量、角色关联数量和待检查的操作数量。\n\n输入接下来的 $n$ 行中，每行表示一个角色，包括空格分隔的若干元素，依次为：\n\n- 一个字符串，表示该角色的名称；\n- 一个正整数 $nv$，表示操作清单中包含的操作数量；\n- $nv$ 个字符串，依次表示操作清单中的操作；\n- 一个正整数 $no$，表示资源种类清单中包含的资源种类的数量；\n- $no$ 个字符串，依次表示资源种类清单中的资源种类；\n- 一个非负整数 $nn$，表示资源名称清单中包含的资源名称的数量；\n- $nn$ 个字符串，依次表示资源名称清单中的资源名称。\n\n输入接下来的 $m$ 行中，每行表示一个角色关联，包括空格分隔的若干元素，依次为：\n\n- 一个字符串，表示该角色关联的角色名称；\n一个正整数 $ns$，表示授权对象清单中包含的授权对象的数量；\n- $2ns$ 个字符串，每两个表示授权对象清单中的授权对象，前一个字符串为 `u` 或 `g`，分别表示这个授权对象是一个用户名称或者用户组名称，后一个字符串为用户名称或者用户组名称。\n\n输入接下来的 $q$ 行中，每行表示一个待授权的行为，包括空格分隔的若干元素，依次为：\n\n- 一个字符串，表示执行该操作的用户名称；\n- 一个正整数 $ng$，表示该用户所属的用户组的数量；\n- $ng$ 个字符串，依次表示该用户所属的用户组的名称；\n- 一个字符串，表示待查操作的名称；\n- 一个字符串，表示被操作的资源种类；\n- 一个字符串，表示被操作的资源名称。\n\n## 输出格式\n\n输出到标准输出。\n\n输出 $q$ 行，每行表示一个操作是否可以被执行，`0` 表示不能执行，`1` 表示可以执行。\n\n```input1\n1 2 3\nop 1 open 1 door 0\nop 1 g sre\nop 1 u xiaop\nxiaoc 2 sre ops open door room302\nxiaop 1 ops open door room501\nxiaoc 2 sre ops remove door room302\n```\n\n```output1\n1\n1\n0\n```\n\n## 样例 1 解释\n\n在本例中，定义了一个名为 `op` 的角色，授予了对任意 `door` 类型的对象的 `open` 操作的权限，同时定义了两个指向 `op` 的角色关联。 注意，可以针对一个角色定义多于一个角色关联。本例给出了三个待授权的行为。其中，第一个行为，授权的主体用户是 `xiaoc`，该用户所属的用户组 `sre` 被关联 `op` 角色，因此可以执行开门动作。第二个行为中，授权的主体用户是 `xiaop`，该用户被直接关联了 `op` 角色，因此也可以执行开门动作。第三个行为中，授权的主体用户仍是 `xiaoc`，关联的角色仍为 `op`。但是，由于 `op` 角色并未被授予 `remove` 操作的权限，因此该动作被拒绝。\n\n## 子任务\n\n对于 $20\\%$ 的数据，有 $n=m=1$，且给出的角色类似于题目正文中用于举例的 `Admin`，允许执行任何操作，且 $nv=no=ns=ng=1,~nn=0$。\n\n对于 $40\\%$ 的数据，有 $1≤n,m≤50$，且 $nv=no=ns=1,~ng≤40,~nn=0$。\n\n对于 $70\\%$ 的数据，有 $1≤n,m≤50$，且 $nv,no,ns,ng≤40,~nn≤400$。\n\n对于 $100\\%$ 的数据，有：\n\n- $1\\le n,m\\le 500$；\n- $1\\le q\\le 5000$；\n- $1\\le nv,no,ns,ng\\le 400$；\n- $0\\le nn\\le 400$；\n- 全部字符串为 `*`，或仅包含大写字母、小写字母、数字（`A-Za-z0-9`），且字符数目不超过 $10$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "1 2 3\nop 1 open 1 door 0\nop 1 g sre\nop 1 u xiaop\nxiaoc 2 sre ops open door room302\nxiaop 1 ops open door room501\nxiaoc 2 sre ops remove door room302\n",
+          "output": "1\n1\n0\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206C/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202206-3",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206C/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202206-4",
+      "stage_id": "csp-historic",
+      "title": "CSP 202206-4 · 光线追踪",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 4,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n题目来自<a href=\"https://sim.csp.thusaac.com/contest/26/problem/3\">第 26 次 CSP 认证 T4</a>，评测使用自造高质量复刻数据。我们承认原始题面与大样例版权均归<a href=\"https://www.ccf.org.cn/\">中国计算机学会（CCF）</a>所有，因此题面与评测服务均免费对外开放。如果您认为我们侵犯了您的权益，可<a href=\"https://oj.shumeng.tech/wiki/about#contact\">联系我们</a>。\n</p>\n</blockquote>\n\n**时间限制：** 2.0 秒\n\n**空间限制：** 512 MB\n\n## 题目描述\n\n光线追踪是计算机图形学领域的一个重要算法，其原理是追踪一束从光源发出的光，经过不同的反射面，最终到达摄像机处的过程。\n\n在这道问题中，你需要实现一段程序来处理一个简易的光线追踪模型。\n\n在平面中有一些反射面，为方便起见，我们设这些反射面都是线段，与坐标轴成 $45$ 度角摆放，且两个端点的坐标均为**整数**。为进一步简化问题，我们假设所有的反射表面都是**镜面反射**。任何一束光线照射到反射面上（为避免讨论，假设反射面**不含端点**）时，都会改变方向为相应的镜面反射方向。注意，反射面的两侧都可以反射光线。\n\n平面中还有一些激光光源，每个光源位于一个坐标为**整数**的点上，会向某个**水平或竖直**的方向发射一定强度的激光。\n\n所有的反射面都不是完美的，每个反射面有一个折损系数 $a$，当强度为 $I$ 的光线照射上去时，反射光线的强度会变成 $aI$。为了便于处理，你可以认为所有反射面的材质均不算太好也不算太糟，因此所有的 $a$ 均在 $0.2\\sim 0.8$ 的范围内。\n\n在一些超高速摄影问题中，有时甚至连光速都要考虑在内。在这个问题中，我们不妨假设激光在 $1$ 单位时间内恰好移动 $1$ 单位距离。然而，超高速摄影带来的往往是采样精度的损失，因此对于一束激光，最终采样到的光线强度都是**向下取整**后的数值。特别地，当一束激光的强度小于 $1$ 时，认为其已经完全耗散。\n\n问题的最开始，平面上没有反射面也没有光源。接下来你需要处理若干个操作，每个操作形如：\n\n1. $1~x_1~y_1~x_2~y_2~a$：在平面上插入一个分别以 $(x_1,y_1)$ 和 $(x_2,y_2)$ 为端点，反射系数为 $a$ 的反射面，保证反射面与坐标轴成 $45$ 度角摆放，且不与先前存在、且还没有被删除的反射面在非端点处相交；另外受到渲染效率的影响，问题中的所有反射面的总长度（可以理解为所有 $|x_1-x_2|$ 之和）不会太大；\n2. $2~k$：删除第 $k$ 个操作插入的反射面，保证第 $k$ 个操作发生在当前操作之前，且为一个插入操作，且这个反射面还没有被删除；\n3. $3~x~y~d~I~t$：在 $(x,y)$ 位置放置一个光源，发射光线方向为 $d$，强度为 $I$，求其所经 $t$ 时刻后光线到达的坐标以及采样得到的光线强度。其中 $d$ 的含义为：$d=0$ 表示沿 $x$ 坐标增加的方向，$d=1$ 表示沿 $y$ 坐标增加的方向，$d=2$ 表示沿 $x$ 坐标减小的方向，$d=3$ 表示沿 $y$ 坐标减小的方向。另外，保证光源不位于当前存在的某个反射面（不含端点）上。注意：如果 $t$ 时刻后光线刚好到达某个反射面，则其强度取反射后的强度。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行，一个正整数 $m$ 表示操作的总数量。\n\n接下来 $m$ 行，每行描述一个操作，格式如题目描述。\n\n其中，除了所有的 $a$ 和 $I$ 以外的输入均为绝对值不超过 $10^9$ 的整数，其中 $k$ 和 $t$ 为正整数；$a$ 和 $I$ 为小数点不超过 $6$ 位的正实数，其中 $a$ 在 $0.2\\sim 0.8$ 之间，$I\\le 10^9$。\n\n## 输出格式\n\n输出到标准输出。\n\n对于每个查询操作输出一行 $3$ 个整数，形如 $x~y~I$，表示激光最终到达位置为 $(x,y)$，采样得到的光线强度为 $I$。特别地，如果采样得到的光线强度为 $0$（即光线已耗散），你也就无需关心最终到达的坐标，而只需要输出 `0 0 0` 即可。\n\n题目数据保证，你可以在计算时直接使用 $64$ 位浮点数的运算和取整操作，而无需担心可能的精度误差问题。\n\n```input1\n7\n1 0 4 2 2 0.4\n1 2 2 0 0 0.45\n3 -1 3 0 6 5\n3 1 5 3 2.4 5\n3 0 2 0 3 4\n2 1\n3 1 5 3 2.4 5\n```\n\n```output1\n0 1 1\n0 0 0\n4 2 3\n0 1 1\n```\n\n## 子任务\n\n| 测试点编号 | $m\\le$ | 特殊性质 |\n| :---: | :---: | :---: |\n| $1\\sim 3$ | $1000$ | 所有光线的 $t\\le 1000$，所有输入坐标的绝对值 $\\le 1000$ |\n| $4\\sim 7$ | $1000$ |  无 |\n| $8\\sim 10$  | $10^5$  | 所有光线的 $t\\le 10$ |\n| $11\\sim 13$ | $10^5$ | 所有 $1$ 操作在所有 $3$ 操作之前，且无 $2$ 操作 |\n| $14\\sim 16$ | $10^5$ | 所有光线的 $I=1$ |\n| $17\\sim 20$ | $10^5$ | 无 |\n\n对于 $100\\%$ 的数据，保证 $m\\le 10^5$，所有反射面面 $|x_1-x_2|$ 之和不超过 $3\\times 10^5$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "7\n1 0 4 2 2 0.4\n1 2 2 0 0 0.45\n3 -1 3 0 6 5\n3 1 5 3 2.4 5\n3 0 2 0 3 4\n2 1\n3 1 5 3 2.4 5\n",
+          "output": "0 1 1\n0 0 0\n4 2 3\n0 1 1\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206D/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202206-4",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206D/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
+    },
+    {
+      "source_key": "csp-202206-5",
+      "stage_id": "csp-historic",
+      "title": "CSP 202206-5 · PS 无限版",
+      "topic": "CSP 历年真题",
+      "difficulty": 3,
+      "stars": 5,
+      "position": 0,
+      "statement": "<blockquote class=\"note\">\n<p>\n题目来自<a href=\"https://sim.csp.thusaac.com/contest/26/problem/4\">第 26 次 CSP 认证 T5</a>，评测使用自造高质量复刻数据。我们承认原始题面与大样例版权均归<a href=\"https://www.ccf.org.cn/\">中国计算机学会（CCF）</a>所有，因此题面与评测服务均免费对外开放。如果您认为我们侵犯了您的权益，可<a href=\"https://oj.shumeng.tech/wiki/about#contact\">联系我们</a>。\n</p>\n</blockquote>\n\n**时间限制：** ~~10.0 秒~~ 5.0 秒\n\n**空间限制：** 2048 MB\n\n## 题目背景\n\n众所周知，PS 是一款图片编辑软件，编辑图片的本质是操作各像素。\n\n但是，传统的图片编辑只能对有限个像素进行操作，而这对于一名数学系学生是不可忍受的——竟然不能把有限的、离散的问题推广到无穷的、连续的问题，这真是不可忍受。\n\n正如在线性代数的理论我们为了将有限维线性空间推广到无穷维线性空间所做的那样，现在我们可以假定一张图片是一个无穷大的二维平面（方便起见，我们假定它是一个平面直角坐标系），其上的每个像素可以用 $(a,b)$ 表示（注意，$a,b$ 是实数）。类似于线性代数无穷维线性空间关于基的讨论，我们实际上不关心所有的像素，而只关注于其中的有限个像素，通过对每一组有限大小的像素集的刻画来描述图片整体的编辑情况。\n\n当然，尽管在原理上成功的把 PS 升级成了 PSI(PS Infinite)，但就结论而言，我们应当讨论传统 PS 中的各种操作在 PSI 上的推广和实现。出于简单起见，我们只考虑平移、旋转、放缩、对称和投影这些基本的编辑操作。\n\n## 题目描述\n\n给定正整数 $n$ 与平面上的一些点 $(x_i,y_i)_{i=1}^n\\subset  \\Re^2$，支持以下操作:\n\n1. $1~l~r~a~b$：将编号在 $[l,r]$ 中的点平移 $\\vec v=(a,b)$。\n    - 即沿 $\\vec v$ 方向平移 $|\\vec v|$ 的距离。\n2. $2~l~r~a~b~\\theta$：将编号在 $[l,r]$ 中的点以 $(a,b)$ 为中心**逆**时针旋转 $\\theta$。\n    - 保证 $\\theta \\in (-\\pi ,\\pi)$，以弧度制给出。\n3. $3~l~r~a~b~\\lambda$：将编号在 $[l,r]$ 中的点以 $(a,b)$ 为中心放缩 $|\\lambda|$ 倍。\n    - 即在指向 $(a,b)$ 的方向所在直线上移动，距离缩小 $(|\\lambda|<1)$ 或变大 $(|\\lambda|>1)$。\n    - 例如 $\\lambda = 0$ 即变为 $(a,b)$，$\\lambda<0$ 则其相对于 $(a,b)$ 的方向会相反。\n4. $4~l~r~\\theta~y_0$：将编号在 $[l,r]$ 中的点以 $(\\tan\\theta)x+y_0$ 为对称轴做对称变换。\n    - 保证 $\\theta \\in(-\\dfrac{\\pi}{2},\\dfrac{\\pi}{2})$，以弧度制给出。\n    - 例如，$\\theta = 0,y_0=0$ 即沿 $x$ 轴对称。\n5. $5~l~r~\\theta~y_0$：将编号在 $[l,r]$ 中的点投影到 $(\\tan\\theta)x+y_0$。\n    - 保证 $\\theta \\in(-\\dfrac{\\pi}{2},\\dfrac{\\pi}{2})$，以弧度制给出。\n    - 例如，$\\theta = 0,y_0=0$ 即投影到 $x$ 轴上。\n6. $6~l~r$：求编号在 $[l,r]$ 中的点的重心。\n    - 点集 $\\{(a_i,b_i)\\}_{i=1}^m$ 的重心定义为 $(\\sum\\limits_{i=1}^m \\dfrac{a_i}{m},\\sum\\limits_{i=1}^m\\dfrac{b_i}{m})$。\n7. $7~l~r~a~b$：求编号在 $[l,r]$ 中的点到 $(a,b)$ 的距离的平方的和（注意，不是距离的和的平方）。\n    - 点集 $\\{(a_i,b_i)\\}_{i=1}^m$ 到 $(a,b)$ 的距离的平方的和即 $\\sum\\limits_{i=1}^m (a_i-a)^2+(b_i-b)^2$。\n\n## 输入格式\n\n从标准输入读入数据。\n\n第一行一个整数 $n,q$ 表示点数和操作数。\n\n接下来 $n$ 行，每行两个实数表示 $(x_i,y_i)$。\n\n接下来 $q$ 行，每行若干个实数表示一次操作，保证格式同题面。\n\n## 输出格式\n\n输出到标准输出。\n\n若干行，每行依次对 $6$ 和 $7$ 操作输出两个或一个实数，表示所求的重心坐标或距离平方和。\n\n```input1\n10 20\n26.389153 -31.339463\n-98.664509 -58.061567\n16.023894 14.489272\n-67.840842 -74.793309\n19.790708 -87.062719\n31.541964 88.441505\n-75.918013 24.526470\n57.288832 -39.033977\n38.274184 -67.446883\n-90.906424 -73.528612\n3 4 4 32.938694 -6.774595 1.000221\n1 2 6 69.965610 -39.563795\n4 3 10 -1.399075 38.282976\n4 6 7 -1.016301 61.080461\n7 9 10 76.549276 22.856189\n7 3 7 -96.501727 5.585970\n6 8 9\n4 2 8 1.215917 -90.918350\n7 4 8 55.948842 38.373278\n1 5 9 -83.845362 -6.619437\n5 6 9 -1.202044 -90.146760\n7 1 4 -81.574047 -56.555229\n3 1 5 75.690820 60.620104 0.980271\n4 5 9 1.512746 89.531420\n5 2 5 0.071305 79.784122\n6 2 4\n1 3 6 90.288492 72.829660\n6 4 4\n7 1 10 -51.991614 -6.732535\n5 5 6 0.087950 71.164056\n```\n\n```output1\n21029.678359\n120220.146461\n-14.172376 -63.985055\n95006.134951\n52111.910474\n2.849235 79.987632\n35.040886 148.667661\n302347.683678\n```\n\n## 样例 2\n\n见题目文件区的 [2.in](https://oj.shumeng.tech/p/30/file/2.in) 和 [2.ans](https://oj.shumeng.tech/p/30/file/2.ans)。\n\n\n## 样例 2 解释\n\n该样例中仅有 $1,3,6$ 操作，且 $n,q\\le 2000$。\n\n## 样例 3\n\n见题目文件区的 [3.in](https://oj.shumeng.tech/p/30/file/3.in) 和 [3.ans](https://oj.shumeng.tech/p/30/file/3.ans)。\n\n## 样例 3 解释\n\n该样例中仅有 $1,3,6,7$ 操作，且 $n,q\\le 2000$。\n\n## 样例 4\n\n见题目文件区的 [4.in](https://oj.shumeng.tech/p/30/file/4.in) 和 [4.ans](https://oj.shumeng.tech/p/30/file/4.ans)。\n\n## 样例 4 解释\n\n该样例中仅有 $1,2,3,6,7$ 操作，且 $n,q\\le 2000$。\n\n## 样例 5\n\n见题目文件区的 [5.in](https://oj.shumeng.tech/p/30/file/5.in) 和 [5.ans](https://oj.shumeng.tech/p/30/file/5.ans)。\n\n## 样例 5 解释\n\n该样例中 $n,q\\le 2000$，包含全部操作。\n\n## 样例 6\n\n见题目文件区的 [6.in](https://oj.shumeng.tech/p/30/file/6.in) 和 [6.ans](https://oj.shumeng.tech/p/30/file/6.ans)。\n\n## 样例 6 解释\n\n该样例中 $n\\le 5\\times 10^5,q\\le 2\\times 10^4$，包含全部操作。\n\n\n## 子任务\n\n对于所有数据，保证任意时刻任意一点的横纵坐标的绝对值均不超过 $10^6$。\n\n**本题采用捆绑测试，你只有通过一个子任务中的所有测试点才能得到该子任务的分数。**\n\n|子任务编号|$n\\le$|$q\\le$|可能出现的操作编号|分值|\n|:---:|:---:|:---:|:---:|:---:|\n|$1$|$2000$|$2000$|$1,3,6,7$|$10$|\n|$2$|$2000$|$2000$|$1,2,3,6,7$|$10$|\n|$3$|$2000$|$2000$|$1,2,3,4,5,6,7$|$10$|\n|$4$|$5\\times 10^5$|$2\\times 10^4$|$1,3,6$|$20$|\n|$5$|$5\\times 10^5$|$2\\times 10^4$|$1,3,6,7$|$20$|\n|$6$|$5\\times 10^5$|$2\\times 10^4$|$1,2,3,6,7$|$20$|\n|$7$|$5\\times 10^5$|$2\\times 10^4$|$1,2,3,4,5,6,7$|$10$|\n\n## 提示\n\n为了避免精度误差，评测时选手的输出与标准程序的输出相对或绝对误差不超过 $10^{-3}$ 即算通过。\n\n其中，实数 $a,b$ 的绝对误差即 $|a-b|$，相对误差即 $\\dfrac{|a-b|}{\\max(|a|,|b|)}$。\n\n## 评测说明\n本站当前仅运行题面公开样例，不代表完整隐藏数据评测。",
+      "samples": [
+        {
+          "input": "10 20\n26.389153 -31.339463\n-98.664509 -58.061567\n16.023894 14.489272\n-67.840842 -74.793309\n19.790708 -87.062719\n31.541964 88.441505\n-75.918013 24.526470\n57.288832 -39.033977\n38.274184 -67.446883\n-90.906424 -73.528612\n3 4 4 32.938694 -6.774595 1.000221\n1 2 6 69.965610 -39.563795\n4 3 10 -1.399075 38.282976\n4 6 7 -1.016301 61.080461\n7 9 10 76.549276 22.856189\n7 3 7 -96.501727 5.585970\n6 8 9\n4 2 8 1.215917 -90.918350\n7 4 8 55.948842 38.373278\n1 5 9 -83.845362 -6.619437\n5 6 9 -1.202044 -90.146760\n7 1 4 -81.574047 -56.555229\n3 1 5 75.690820 60.620104 0.980271\n4 5 9 1.512746 89.531420\n5 2 5 0.071305 79.784122\n6 2 4\n1 3 6 90.288492 72.829660\n6 4 4\n7 1 10 -51.991614 -6.732535\n5 5 6 0.087950 71.164056\n",
+          "output": "21029.678359\n120220.146461\n-14.172376 -63.985055\n95006.134951\n52111.910474\n2.849235 79.987632\n35.040886 148.667661\n302347.683678\n"
+        }
+      ],
+      "reference_code": "",
+      "reference_language": "cpp11",
+      "starter_codes": {},
+      "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206E/",
+      "remote_problem_id": "",
+      "remote_platform": "luogu",
+      "judge_mode": "samples",
+      "source_info": {
+        "kind": "public_problem_statement",
+        "exam_code": "202206-5",
+        "source_url": "https://pcs2.roj.ac.cn/problems/shumeng/CSP202206E/",
+        "attribution": "题面与公开样例来源见原题链接；本站仅运行公开样例。",
+        "sample_judging": "仅验证公开样例，不代表隐藏测试。",
+        "source_catalog": "https://pcs2.roj.ac.cn/problem-sets/university-ccf-csp"
+      }
     }
   ],
   "collections": [
@@ -28021,10 +30198,290 @@
     {
       "id": "csp-historic",
       "title": "CSP 历年上机真题",
-      "description": "已整理 58 道可核验题目，覆盖 2023-05、2023-12、2024-03、2024-06、2024-09、2024-12、2025-03、2025-06、2025-09、2025-12、2026-03、2026-05。按考试批次和题号排序，本站仅运行公开样例。",
+      "description": "按考试批次与题号浏览已核验的 CSP 历年真题。目前收录 2013-12 至 2026-05 的部分场次；未列出的场次仍在整理。本站仅运行公开样例。",
       "position": 8,
       "active": true,
       "items": [
+        {
+          "question_key": "csp-201312-1",
+          "display_title": "201312-1 出现次数最多的数"
+        },
+        {
+          "question_key": "luogu-p1055",
+          "display_title": "201312-2 ISBN 号码"
+        },
+        {
+          "question_key": "csp-201312-3",
+          "display_title": "201312-3 最大的矩形"
+        },
+        {
+          "question_key": "csp-201312-4",
+          "display_title": "201312-4 有趣的数"
+        },
+        {
+          "question_key": "csp-201312-5",
+          "display_title": "201312-5 I’m stuck!"
+        },
+        {
+          "question_key": "csp-201403-1",
+          "display_title": "201403-1 相反数"
+        },
+        {
+          "question_key": "csp-201403-2",
+          "display_title": "201403-2 窗口"
+        },
+        {
+          "question_key": "csp-201403-3",
+          "display_title": "201403-3 命令行选项"
+        },
+        {
+          "question_key": "csp-201403-4",
+          "display_title": "201403-4 无线网络"
+        },
+        {
+          "question_key": "csp-201403-5",
+          "display_title": "201403-5 任务调度"
+        },
+        {
+          "question_key": "csp-201409-1",
+          "display_title": "201409-1 相邻数对"
+        },
+        {
+          "question_key": "csp-201409-2",
+          "display_title": "201409-2 画图"
+        },
+        {
+          "question_key": "csp-201409-3",
+          "display_title": "201409-3 字符串匹配"
+        },
+        {
+          "question_key": "csp-201409-4",
+          "display_title": "201409-4 最优配餐"
+        },
+        {
+          "question_key": "csp-201409-5",
+          "display_title": "201409-5 拼图"
+        },
+        {
+          "question_key": "csp-201412-1",
+          "display_title": "201412-1 门禁系统"
+        },
+        {
+          "question_key": "luogu-t170138",
+          "display_title": "201412-2 Z 字形扫描"
+        },
+        {
+          "question_key": "csp-201412-3",
+          "display_title": "201412-3 集合竞价"
+        },
+        {
+          "question_key": "csp-201412-4",
+          "display_title": "201412-4 最优灌溉"
+        },
+        {
+          "question_key": "csp-201412-5",
+          "display_title": "201412-5 货物调度"
+        },
+        {
+          "question_key": "csp-201503-1",
+          "display_title": "201503-1 图像旋转"
+        },
+        {
+          "question_key": "csp-201503-2",
+          "display_title": "201503-2 数字排序"
+        },
+        {
+          "question_key": "csp-201503-3",
+          "display_title": "201503-3 节日"
+        },
+        {
+          "question_key": "csp-201503-4",
+          "display_title": "201503-4 网络延时"
+        },
+        {
+          "question_key": "luogu-p1576",
+          "display_title": "201503-5 最小花费"
+        },
+        {
+          "question_key": "csp-201509-1",
+          "display_title": "201509-1 数列分段"
+        },
+        {
+          "question_key": "csp-201509-2",
+          "display_title": "201509-2 日期计算"
+        },
+        {
+          "question_key": "csp-201509-3",
+          "display_title": "201509-3 模板生成系统"
+        },
+        {
+          "question_key": "csp-201509-4",
+          "display_title": "201509-4 高速公路"
+        },
+        {
+          "question_key": "csp-201509-5",
+          "display_title": "201509-5 最佳文章"
+        },
+        {
+          "question_key": "csp-201512-1",
+          "display_title": "201512-1 数位之和"
+        },
+        {
+          "question_key": "csp-201512-2",
+          "display_title": "201512-2 消除类游戏"
+        },
+        {
+          "question_key": "csp-201512-3",
+          "display_title": "201512-3 画图"
+        },
+        {
+          "question_key": "csp-201512-4",
+          "display_title": "201512-4 送货"
+        },
+        {
+          "question_key": "csp-201512-5",
+          "display_title": "201512-5 矩阵"
+        },
+        {
+          "question_key": "csp-201604-1",
+          "display_title": "201604-1 折点计数"
+        },
+        {
+          "question_key": "csp-201604-2",
+          "display_title": "201604-2 俄罗斯方块"
+        },
+        {
+          "question_key": "csp-201604-3",
+          "display_title": "201604-3 路径解析"
+        },
+        {
+          "question_key": "csp-201604-4",
+          "display_title": "201604-4 游戏"
+        },
+        {
+          "question_key": "csp-201604-5",
+          "display_title": "201604-5 网络连接"
+        },
+        {
+          "question_key": "csp-201703-1",
+          "display_title": "201703-1 分蛋糕"
+        },
+        {
+          "question_key": "csp-201703-2",
+          "display_title": "201703-2 学生排队"
+        },
+        {
+          "question_key": "csp-201703-3",
+          "display_title": "201703-3 Markdown"
+        },
+        {
+          "question_key": "csp-201703-4",
+          "display_title": "201703-4 地铁修建"
+        },
+        {
+          "question_key": "csp-201703-5",
+          "display_title": "201703-5 引水入城"
+        },
+        {
+          "question_key": "csp-201809-1",
+          "display_title": "201809-1 卖菜"
+        },
+        {
+          "question_key": "csp-201809-2",
+          "display_title": "201809-2 买菜"
+        },
+        {
+          "question_key": "csp-201809-3",
+          "display_title": "201809-3 元素选择器"
+        },
+        {
+          "question_key": "csp-201809-4",
+          "display_title": "201809-4 再卖菜"
+        },
+        {
+          "question_key": "csp-201809-5",
+          "display_title": "201809-5 线性递推式"
+        },
+        {
+          "question_key": "csp-201912-1",
+          "display_title": "201912-1 报数"
+        },
+        {
+          "question_key": "csp-201912-2",
+          "display_title": "201912-2 回收站选址"
+        },
+        {
+          "question_key": "csp-201912-3",
+          "display_title": "201912-3 化学方程式"
+        },
+        {
+          "question_key": "csp-201912-4",
+          "display_title": "201912-4 区块链"
+        },
+        {
+          "question_key": "csp-201912-5",
+          "display_title": "201912-5 魔数"
+        },
+        {
+          "question_key": "csp-202006-1",
+          "display_title": "202006-1 线性分类器"
+        },
+        {
+          "question_key": "csp-202006-2",
+          "display_title": "202006-2 稀疏向量"
+        },
+        {
+          "question_key": "csp-202006-3",
+          "display_title": "202006-3 Markdown 渲染器"
+        },
+        {
+          "question_key": "csp-202006-4",
+          "display_title": "202006-4 1246"
+        },
+        {
+          "question_key": "csp-202006-5",
+          "display_title": "202006-5 乔乔和牛牛逛超市"
+        },
+        {
+          "question_key": "csp-202104-1",
+          "display_title": "202104-1 灰度直方图"
+        },
+        {
+          "question_key": "csp-202104-2",
+          "display_title": "202104-2 邻域均值"
+        },
+        {
+          "question_key": "csp-202104-3",
+          "display_title": "202104-3 DHCP 服务器"
+        },
+        {
+          "question_key": "csp-202104-4",
+          "display_title": "202104-4 校门外的树"
+        },
+        {
+          "question_key": "csp-202104-5",
+          "display_title": "202104-5 疫苗运输"
+        },
+        {
+          "question_key": "csp-202206-1",
+          "display_title": "202206-1 归一化处理"
+        },
+        {
+          "question_key": "csp-202206-2",
+          "display_title": "202206-2 寻宝！大冒险！"
+        },
+        {
+          "question_key": "csp-202206-3",
+          "display_title": "202206-3 角色授权"
+        },
+        {
+          "question_key": "csp-202206-4",
+          "display_title": "202206-4 光线追踪"
+        },
+        {
+          "question_key": "csp-202206-5",
+          "display_title": "202206-5 PS 无限版"
+        },
         {
           "question_key": "csp-202305-1",
           "display_title": "202305-1 重复局面"
