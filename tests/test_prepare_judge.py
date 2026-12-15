@@ -20,11 +20,11 @@ with open({str(log)!r},'a') as log: log.write(json.dumps(sys.argv[1:])+'\\n')
 if sys.argv[1]=='build': marker.touch()
 if sys.argv[1:3]==['image','inspect']:
     if not marker.exists(): sys.exit(1)
-    print('cpp11,c,python3')
+    print('cpp11,cpp20,c,python3')
 ''')
     docker.chmod(0o755)
     result = subprocess.run(['sh', str(root / 'scripts/prepare_judge.sh')], cwd=tmp_path,
-                            env={**os.environ, 'SCU_CONFIG': str(config), 'PATH': str(tmp_path)+os.pathsep+os.environ['PATH']},
+                            env={**os.environ, 'SCU_CONFIG': str(config), 'SCU_PYTHON': sys.executable, 'PATH': str(tmp_path)+os.pathsep+os.environ['PATH']},
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     calls = [json.loads(line) for line in log.read_text().splitlines()]

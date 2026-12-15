@@ -52,7 +52,7 @@ test("reveals Luogu source IDs to participants only after the contest ends", () 
 test("keeps contest end-state out of the editor guidance row and provides public sample execution", async () => {
   const source = await readFile(new URL('../app/static/contest.js', import.meta.url), 'utf8');
   const render = source.slice(source.indexOf('function renderEditor('), source.indexOf('function renderRemoteSetup('));
-  assert.match(render, /"本地运行样例",\s*async \(\) =>/);
+  assert.match(render, /"运行测试用例",\s*async \(\) =>/);
   assert.match(render, /\/problems\/\$\{problem\.id\}\/run/);
   assert.match(render, /row\.append\(saved, run, submit\)/);
   assert.doesNotMatch(render, /contest-submit-guidance/);

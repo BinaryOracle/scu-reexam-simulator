@@ -7,7 +7,7 @@ from app.services import coding_judge as judge
 @pytest.fixture
 def evaluator(monkeypatch):
     cfg = {'image': 'scu-judge:1', 'memory_mb': 256, 'timeout_seconds': 5,
-           'compile_timeout_seconds': 30, 'cleanup_timeout_seconds': 5,
+           'compile_memory_mb': 512, 'compile_timeout_seconds': 30, 'cleanup_timeout_seconds': 5,
            'output_limit_bytes': 65536, 'artifact_limit_bytes': 16777216}
     monkeypatch.setattr(judge, 'load_config', lambda: {'judge': cfg})
     monkeypatch.setattr(judge, 'availability', lambda: {'available': True, 'languages': list(judge.LANGUAGES), 'notice': ''})
@@ -34,6 +34,8 @@ def test_compiler_failure_never_runs_user_program(evaluator, monkeypatch):
     assert 'syntax error' in result['detail']
     assert len(calls) == 1
     assert calls[0][2][0] == 'g++'
+    assert calls[0][0]['memory_mb'] == 512
+    assert evaluator['memory_mb'] == 256
 
 
 @pytest.mark.parametrize('reason', ['Time Limit Exceeded', 'Output Limit Exceeded', 'System Error'])
@@ -80,13 +82,14 @@ def test_judge_readiness_identifies_deployment_failure(monkeypatch, scenario, ex
         if command[1] == 'info':
             return SimpleNamespace(returncode=1 if scenario == 'unreachable' else 0, stdout='27.0', stderr='')
         assert command[-1] == 'custom-judge:2'
-        labels = 'null' if scenario == 'old_image' else '{"scu.coding.languages":"cpp11,c,python3"}'
+        labels = ('{"scu.coding.languages":"cpp11,c,python3"}' if scenario == 'old_image'
+                  else '{"scu.coding.languages":"cpp11,cpp20,c,python3"}')
         return SimpleNamespace(returncode=1 if scenario == 'missing_image' else 0, stdout=labels, stderr='')
 
     monkeypatch.setattr(judge.subprocess, 'run', run)
     result = judge.availability()
     assert result['reason'] == expected
     assert result['available'] is (scenario == 'ready')
-    assert result['languages'] == (['cpp11', 'c', 'python3'] if scenario == 'ready' else [])
+    assert result['languages'] == (['cpp11', 'cpp20', 'c', 'python3'] if scenario == 'ready' else [])
     if scenario in ('missing_cli', 'unreachable', 'timeout'):
         assert len(commands) <= 1

@@ -23,7 +23,7 @@ def test_execution_check_covers_supported_languages_and_target_sum(monkeypatch):
         return {'status': 'Accepted', 'detail': ''}
     monkeypatch.setattr(check_judge.coding_test_adapters, 'evaluate', target)
     assert check_judge.main(['--run']) == 0
-    assert calls == ['cpp11', 'c', 'python3']
+    assert calls == ['cpp11', 'cpp20', 'c', 'python3']
 
 
 def test_failed_execution_makes_deployment_check_fail(monkeypatch, capsys):
