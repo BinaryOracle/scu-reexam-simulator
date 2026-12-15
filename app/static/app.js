@@ -1,7 +1,7 @@
 import {adminAllowedViews, FRONTEND_VIEW_ORDER, revokedAdminPermissions} from './admin-access.js?v=20261206-admin-audit-v1';
 import {refreshOperationLogs,clearOperationLogs} from './admin-operation-logs.js?v=20261206-admin-audit-delete-v1';
 import {setupAdministratorManagement,refreshAdministrators,clearAdministrators} from './administrator-management.js?v=20261206-admin-access-v1';
-import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261206-header-points-v1";
+import { refreshLive, clearLive, allowLiveNavigation, liveActive } from "./live.js?v=20261215-sync-v1";
 import { api, state, requireAuthenticatedUser } from "./api.js?v=20261122-session-guard-v1";
 import { renderHeaderPoints, refreshHeaderPoints } from "./header-points.js?v=20261206-v1";
 import { $, notify, run, confirmAction } from "./ui.js?v=20261114-ui-v17";
@@ -30,11 +30,11 @@ import { refreshTraining, clearTraining, selectTrainingSection } from "./trainin
 import { refreshTrainingAdmin, clearTrainingAdmin } from "./training-admin.js?v=20261206-training-admin-heading-v2";
 
 import { clearTransfers } from "./credit-transfers.js?v=20261205-floating-replay-v1";
-import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261208-no-answer-review";
-import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261206-resource-index-v2";
+import { refreshHome, refreshAnnouncementsAdmin, setupHome, showPendingAnnouncementReminder } from "./home.js?v=20261215-dock";
+import { refreshHomeLayoutAdmin } from "./home-layout.js?v=20261215-dock";
 import { isAppRouteHash, readAppRoute, writeAppRoute, writeAppViewRoute } from "./view-route.mjs?v=20261115-navigation-v3";
 
-import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261209-question-session-v1";
+import { refreshCoding, clearCoding, configureCodingBridge } from "./coding.js?v=20261209-question-session-v1.20261215-list";
 import { refreshCodingAdmin, clearCodingAdmin } from "./coding-admin.js?v=20261209-question-session-v1";
 import { refreshTrends } from "./trends.js?v=20261206-admin-access-v1";
 
@@ -230,6 +230,7 @@ async function enterWorkspace() {
   configureAccess();
   const fallback = state.adminMode ? "users" : "home";
   const route = readAppRoute(location.hash, Object.keys(views), fallback);
+  window.stopWorkspaceRestore?.();
   document.documentElement.classList.remove("session-restoring");
   if (route !== "live") document.documentElement.classList.remove("live-restoring");
   try {
@@ -246,7 +247,7 @@ async function enterWorkspace() {
     }
     notify(`工作台已恢复，但首屏内容加载失败：${error.message}。可点击当前栏目重试。`, "error");
   }
-  if (!state.adminMode) void showPendingAnnouncementReminder();
+  if (!state.adminMode && currentView !== "home") void showPendingAnnouncementReminder();
 }
 function configureShell() {
   document.body.classList.toggle("admin-mode", state.adminMode);

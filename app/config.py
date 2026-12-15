@@ -1,3 +1,5 @@
+from copy import deepcopy
+from functools import lru_cache
 import os
 import re
 import tomllib
@@ -57,6 +59,14 @@ def load_config():
     path = Path(os.environ.get('SCU_CONFIG', ROOT / 'config.toml'))
     if not path.exists():
         path = ROOT / 'config.example.toml'
+    stat = path.stat()
+    # Callers customize nested sections. Never share their mutations between requests.
+    return deepcopy(_read_config(path, stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size))
+
+
+@lru_cache(maxsize=4)
+def _read_config(path, device, inode, modified, changed, size):
+    """Parse and validate once per file revision, including atomic replacements."""
     with path.open('rb') as f:
         config = tomllib.load(f)
     trends = config.setdefault('trends', {})
@@ -116,6 +126,9 @@ def load_config():
     course_media['directory'] = str(media_directory if media_directory.is_absolute() else ROOT / media_directory)
     judge = config['judge']
     judge.setdefault('cleanup_timeout_seconds', 5)
+    judge.setdefault('compile_memory_mb', 512)
+    if type(judge['compile_memory_mb']) is not int or not 256 <= judge['compile_memory_mb'] <= 8192:
+        raise ValueError('judge.compile_memory_mb 必须在 256 到 8192 之间')
     for key, default, maximum in [('compile_timeout_seconds', 30, 120),
                                    ('output_limit_bytes', 65536, 1048576),
                                    ('artifact_limit_bytes', 16777216, 67108864)]:

@@ -5,8 +5,8 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../app/static/home.js", import.meta.url), "utf8");
 const reminderSource = source
-  .slice(source.indexOf("export async function showPendingAnnouncementReminder()"), source.indexOf("export function setupHome()"))
-  .replace("export async function showPendingAnnouncementReminder()", "async function showPendingAnnouncementReminder()");
+  .slice(source.indexOf("export async function showPendingAnnouncementReminder("), source.indexOf("export function setupHome()"))
+  .replace("export async function", "async function");
 
 function reminderContext({ items, adminMode = false, dialogOpen = false }) {
   const context = {

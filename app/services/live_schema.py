@@ -19,6 +19,11 @@ def initialize_live(db):
         '''CREATE UNIQUE INDEX IF NOT EXISTS live_single_sharer ON live_presence(lesson_id) WHERE can_share=1''',
         '''CREATE TABLE IF NOT EXISTS live_likes(lesson_id INTEGER NOT NULL REFERENCES live_lessons(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,created REAL NOT NULL,PRIMARY KEY(lesson_id,user_id))''',
     ]
+    # Poll each lesson independently, even after other rooms accumulate long histories.
+    statements += [
+        'CREATE INDEX IF NOT EXISTS live_messages_lesson_id ON live_messages(lesson_id, id)',
+        'CREATE INDEX IF NOT EXISTS live_recordings_lesson_id ON live_recordings(lesson_id, id)',
+    ]
     for statement in statements:
         db.execute(statement)
 

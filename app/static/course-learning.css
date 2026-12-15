@@ -635,3 +635,41 @@ body.course-reader-focus-active{overflow:hidden!important}
 #liveContent .course-reading-edit:hover{background:#f6eeec}
 #liveContent .course-reading-edit:focus-visible{outline:2px solid var(--course-accent);outline-offset:2px}
 #liveContent .course-study-status>.button,#liveContent .course-reading-edit-actions>.button{min-height:36px;padding:8px 14px;font-size:13px;white-space:nowrap}
+
+/* Keep the catalogue tools compact, with a consistent reading edge on small screens. */
+#liveContent .course-catalog .course-empty {
+  padding:clamp(28px,5vw,64px) 22px;
+  text-align:center;
+  border-radius:14px;
+  background:linear-gradient(180deg,#f7faf8,#fff);
+}
+#liveContent .course-catalog .course-empty p{margin:0 auto 20px;max-width:36em;line-height:1.8}
+#liveContent .course-catalog .course-empty h2{font-size:19px;letter-spacing:.02em}
+#liveContent .course-catalog .course-pagination:empty{display:none}
+@media(max-width:800px){
+  #liveContent .course-catalog{padding:12px 2px 32px}
+  #liveContent .course-catalog .course-library-hero{padding:4px 0 18px}
+  #liveContent .course-catalog .course-catalog-controls{flex-flow:row nowrap;align-items:center;gap:10px}
+  #liveContent .course-catalog .course-status-filter{width:auto;flex:0 1 132px;min-width:0;padding-right:24px}
+  #liveContent .course-catalog .course-search{flex:1 1 130px;min-width:0}
+  #liveContent .course-catalog :is(.course-search,.course-status-filter){min-height:44px;font-size:14px;border-radius:9px}
+  #liveContent .course-catalog .course-catalog-toolbar{min-height:0}
+  #liveContent .course-catalog .course-catalog-content{gap:16px}
+  #liveContent .course-catalog .course-tabs{margin-bottom:16px}
+  #liveContent .course-catalog .course-empty p{max-width:19em}
+}
+@media(min-width:370px) and (max-width:800px){
+  #liveContent .course-management-workbench.course-catalog .course-library-hero{flex-direction:row;align-items:center;gap:12px}
+  #liveContent .course-management-workbench.course-catalog .course-library-hero>.button{flex:none;padding-inline:13px}
+  #liveContent .course-management-workbench.course-catalog .course-heading-copy p{font-size:12px}
+}
+@media(max-width:600px){
+  #liveContent .course-management-workbench .course-card-actions{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:9px;
+  }
+  #liveContent .course-management-workbench .course-card-actions :is(.button,.text-button){
+    width:100%;min-width:0;min-height:42px;justify-content:center;text-align:center;border-radius:8px;
+  }
+  #liveContent .course-management-workbench .course-card-actions>:only-child,
+  #liveContent .course-management-workbench .course-card-actions>:first-child:nth-last-child(3){grid-column:1/-1}
+}

@@ -171,6 +171,7 @@ export function mountHomeResourceIndex(root, blocks, sections, { includeHidden =
     if (disposed) return;
     disposed = true;
     observer.disconnect();
+    smallScreen?.removeEventListener?.('change', placeDirectory);
     positioning.dispose();
     if (frame !== null) win.cancelAnimationFrame(frame);
     win.removeEventListener('scroll', scheduleUpdate);
@@ -181,8 +182,27 @@ export function mountHomeResourceIndex(root, blocks, sections, { includeHidden =
     toggle.removeEventListener('click', onToggle);
     host.remove();
   }
-  root.append(host);
-  const positioning = bindDirectoryPosition(host, panel, toggle, header, scope);
+  const dock = !includeHidden && doc.querySelector?.('.topbar-summary');
+  const smallScreen = dock && win.matchMedia('(max-width: 620px)');
+  let positioning;
+  function placeDirectory() {
+    positioning?.dispose();
+    setOpen(false);
+    host.removeAttribute('style');
+    panel.removeAttribute('style');
+    const inline = smallScreen?.matches;
+    toggle.title = inline ? '查看资源目录' : '点击展开资源目录，拖动可移动位置';
+    header.title = inline ? '' : '拖动标题栏移动位置';
+    if (inline) {
+      dock.prepend(host);
+      positioning = { place() {}, dispose() {} };
+    } else {
+      root.append(host);
+      positioning = bindDirectoryPosition(host, panel, toggle, header, scope);
+    }
+  }
+  placeDirectory();
+  smallScreen?.addEventListener?.('change', placeDirectory);
   for (let ancestor = root.parentElement; ancestor; ancestor = ancestor.parentElement)
     observer.observe(ancestor, { attributes: true, attributeFilter: ['hidden'] });
   observer.observe(root, { childList: true, attributes: true, attributeFilter: ['hidden'] });

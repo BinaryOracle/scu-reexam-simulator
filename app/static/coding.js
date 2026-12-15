@@ -69,7 +69,7 @@ export async function refreshCoding() {
   const id = codingQuestionId(location.hash);
   document.body.classList.toggle("coding-immersive", Boolean(id));
   try {
-    const [data, question] = await Promise.all([api("/coding/home"), id ? api(`/coding/questions/${id}`) : Promise.resolve(null)]);
+    const [data, question] = await Promise.all([api(id ? "/coding/home" : "/coding/home?include_judge=false"), id ? api(`/coding/questions/${id}`) : Promise.resolve(null)]);
     if (!active(request, userId)) return;
     home = data;
     if (question) { selectedQuestion = question; renderWorkspace(question, request, userId); }
@@ -190,8 +190,13 @@ async function loadQuestions(request, userId) {
       items.forEach((item, index) => target.append(questionRow(item, (page - 1) * result.page_size + index + 1)));
       renderPagination($("codingPagination"), page, result.total, result.page_size, value => { page = value; void loadQuestions(request, userId); });
     };
-    page = Math.min(page, Math.max(1, result.pages));
-    if (page !== result.page) return void loadQuestions(request, userId);
+    if (!Number.isInteger(result.pages) || result.pages < 0) throw new Error("题单分页信息无效，请重新加载。");
+    const lastPage = Math.max(1, result.pages);
+    if (page > lastPage) {
+      page = lastPage;
+      return loadQuestions(request, userId);
+    }
+    if (result.page !== page) throw new Error("题单页码不一致，请重新加载。");
     render();
   } catch (error) {
     if (active(request, userId) && turn === listRevision && target.isConnected) target.replaceChildren(emptyState("题单加载失败", error.message), button("重试", refreshList));

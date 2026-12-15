@@ -92,3 +92,18 @@
   .home-resource-index { right: 16px; }
   .home-resource-index-toggle { padding: 9px 13px; }
 }
+
+@media (max-width: 620px) {
+  .topbar-summary .home-resource-index { position: relative; inset: auto; }
+  .topbar-summary .home-resource-index-toggle {
+    padding: 6px 10px; min-height: 34px; gap: 5px; border-radius: 9px;
+    box-shadow: none; font-size: 12px; cursor: pointer; touch-action: manipulation;
+  }
+  .topbar-summary .home-resource-index-heading { cursor: default; touch-action: auto; }
+  .topbar-summary .home-resource-index-icon { font-size: 17px; }
+  .topbar-summary .home-resource-index-panel {
+    top: calc(100% + 10px); bottom: auto; right: -64px;
+    width: min(260px, calc(100vw - 42px)); white-space: normal;
+  }
+  body:has(.topbar-summary .home-resource-index) .topbar :is(.breadcrumb,.breadcrumb-separator) { display:none; }
+}

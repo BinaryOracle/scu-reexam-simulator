@@ -1787,6 +1787,24 @@ body.has-interview-timer .notification {
   margin-right: 3px;
   vertical-align: middle;
 }
+.nav-item.busy-label .nav-icon { position: relative; visibility: hidden; }
+.nav-item.busy-label:before { display: none; }
+.nav-item.busy-label .nav-icon:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  visibility: visible;
+  animation: spin .9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item.busy-label .nav-icon:after { animation: none; }
+}
 /* 上机与考务 */
 .management-tools {
   display: grid;

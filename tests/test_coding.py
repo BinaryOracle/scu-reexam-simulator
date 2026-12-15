@@ -886,3 +886,18 @@ def test_leetcode_authoring_rejects_stdin_style_cases(client):
         'samples': [{'input': '2 7\n9', 'output': '0 1'}]})
     assert result.status_code == 422, result.text
     assert '用例 1' in result.json()['detail']
+
+
+def test_dashboard_without_judge_skips_probe_and_preserves_shared_stage_progress(client, monkeypatch):
+    from app.services import coding_judge
+    alice = login(client, 'alice')
+    monkeypatch.setattr(coding_judge, 'availability', lambda: {'available': True})
+    full = client.get('/api/coding/home', headers=alice).json()
+    assert full.pop('judge')['available']
+    def unexpected_probe():
+        raise AssertionError('browsing a question list must not start Docker')
+    monkeypatch.setattr(coding_judge, 'availability', unexpected_probe)
+    listing = client.get('/api/coding/home?include_judge=false', headers=alice).json()
+    assert listing.pop('judge') is None
+    assert listing == full
+    assert sum(stage['total'] for stage in listing['stages']) > listing['progress']['total']

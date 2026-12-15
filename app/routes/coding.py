@@ -170,9 +170,9 @@ class PlatformImport(Payload):
 
 
 @router.get('/api/coding/home')
-def home(user=Depends(current_user)):
+def home(user=Depends(current_user), *, include_judge: bool = True):
     with connect() as db:
-        return practice.home(db, user)
+        return practice.home(db, user, include_judge=include_judge)
 
 
 @router.get('/api/coding/questions')

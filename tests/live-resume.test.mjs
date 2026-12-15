@@ -28,7 +28,7 @@ async function fixture({storage=new Map([['live-room-lesson','7']]),status='live
   const user={id:3,username:'alice'};
   const state={token:'current-session',user:null,adminMode:true};
   const location={hash:'#view=live/lesson/7'};
-  const context=vm.createContext({AbortController,Date,JSON,URLSearchParams,state,location,
+  const context=vm.createContext({window:{addEventListener(){}},AbortController,Date,JSON,URLSearchParams,state,location,
     sessionStorage:{getItem:key=>key==='token'?state.token:storage.get(key)||null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
     setTimeout:job=>{const id=timers.size+1;timers.set(id,job);return id;},clearTimeout:id=>timers.delete(id),
     document:{getElementById:node,querySelectorAll:()=>[],documentElement:node('html'),body:node('body')},
@@ -49,7 +49,7 @@ async function fixture({storage=new Map([['live-room-lesson','7']]),status='live
     notify:(...args)=>notices.push(args),confirmAction:async()=>true,modal(){},materialList(){}});
   const course=modules({configureCourseLearning(){},renderCoursePage:async()=>{},clearCourseLearning(){}});
   const model=new vm.SourceTextModule(modelSource,{context});await model.link(()=>{});await model.evaluate();
-  const dependencies={api:apiModule,ui,course,model,room:modules({Classroom}),empty:modules({emptyState:()=>new Element('div')}),
+  const dependencies={api:apiModule,ui,course,model,room:modules({Classroom}),empty:modules({emptyState:()=>new Element('div'),previewWindow(){}}),
     devices:modules({mediaLease(){}}),replay:modules({mountReplayPlayback(){}}),route:modules({writeAppRoute:path=>{location.hash=`#view=${path}`;}})};
   const live=new vm.SourceTextModule(liveSource,{context});
   await live.link(path=>path.includes('replay-player')?dependencies.replay:path.includes('api.js')?dependencies.api:path.includes('live-ui.js')?dependencies.ui:path.includes('live-model')?dependencies.model:

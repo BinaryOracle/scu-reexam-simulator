@@ -54,6 +54,8 @@ systemctl daemon-reload
 systemctl enable --now scu-certbot-renew.timer
 ```
 
+HTTPS 模板使用 Nginx 1.25.1 及以上版本的 HTTP/2 指令，需启用 HTTP/2 模块。页面和脚本、样式表使用 gzip 压缩；仅带版本参数的静态资源设置一天缓存。修改脚本或样式时应同步更新入口及其父模块的版本参数。已有直播部署请保留站点中的 `/livekit/` 代理及证书路径，合并配置后先执行 `nginx -t`，再平滑重载。
+
 定时器每六小时检查续期，成功续期后重载 Nginx；webroot 验证无需停服。证书位于 `/etc/letsencrypt-scu/live/scu-ip/`。验收必须在证书校验开启时运行：
 
 ```sh

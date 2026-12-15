@@ -310,7 +310,7 @@ async function renderCatalog(turn,initialScope){
   let libraryFilter;
   if(initialScope==='mine'){
     libraryFilter=el('select','','course-status-filter');libraryFilter.setAttribute('aria-label','课程显示范围');
-    for(const [value,label]of [['active','我的课程'],['removed','已移除课程']]){const option=el('option',label);option.value=value;libraryFilter.append(option);}
+    for(const [value,label]of [['active','学习中'],['removed','已移除课程']]){const option=el('option',label);option.value=value;libraryFilter.append(option);}
     controls.prepend(libraryFilter);
   }
   toolbar.append(count,controls);
@@ -347,7 +347,11 @@ async function renderCatalog(turn,initialScope){
     try{
       const result=await api(`/courses?scope=${initialScope}${libraryFilter?.value==='removed'?'&removed=true':''}`);
       if(turn!==generation||sequence!==loadSequence)return;
-      data=result.items||[];pageIndex=0;paint();
+      data=result.items||[];pageIndex=0;
+      search.hidden=!data.length&&!search.value;
+      count.hidden=!data.length;
+      toolbar.hidden=!data.length&&!libraryFilter&&!statusFilter;
+      paint();
     }catch(error){
       if(turn!==generation||sequence!==loadSequence)return;
       data=[];count.textContent='';grid.replaceChildren(el('p',`课程加载失败：${error.message}`,'course-error-text'),button('重新加载',load,'button secondary'));

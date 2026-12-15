@@ -94,35 +94,38 @@ def daily(db, user):
             'checkin_points_per_week': checkin_points_per_week}
 
 
-def home(db, user):
+def home(db, user, *, include_judge=True):
     from app.services import coding_judge
-    stages = []
-    for stage in catalog.stages(db):
-        if not stage['active']:
-            continue
-        counts = db.execute("""SELECT COUNT(*) AS total,COALESCE(SUM(EXISTS(SELECT 1 FROM coding_submissions a
-            WHERE a.question_id=q.id AND a.user_id=? AND a.question_content_version=q.content_version
-            AND a.status='Accepted')),0) AS solved
-            FROM coding_questions q JOIN coding_stages primary_stage ON primary_stage.id=q.stage_id
-            WHERE (q.stage_id=? OR EXISTS (SELECT 1 FROM coding_stage_questions membership
-                WHERE membership.stage_id=? AND membership.question_id=q.id))
-            AND primary_stage.active=1 AND q.active=1 AND q.deleted=0
-            AND (q.visibility='public' OR q.owner_user_id=?)""", (user['id'], stage['id'], stage['id'], user['id'])).fetchone()
-        stages.append(stage | dict(counts))
+    # Count a shared question once per stage and only once in overall progress.
+    rows = db.execute("""WITH visible AS (
+            SELECT q.id, q.stage_id, EXISTS(
+                SELECT 1 FROM coding_submissions a WHERE a.user_id=:uid
+                AND a.question_id=q.id AND a.question_content_version=q.content_version
+                AND a.status='Accepted') AS solved
+            FROM coding_questions q JOIN coding_stages s ON s.id=q.stage_id
+            WHERE s.active=1 AND q.active=1 AND q.deleted=0
+            AND (q.visibility='public' OR q.owner_user_id=:uid)
+        ), memberships AS (
+            SELECT stage_id, id, solved FROM visible
+            UNION ALL
+            SELECT m.stage_id, v.id, v.solved FROM visible v
+            JOIN coding_stage_questions m ON m.question_id=v.id AND m.stage_id<>v.stage_id
+        )
+        SELECT stage_id, COUNT(*) AS total, SUM(solved) AS solved FROM memberships GROUP BY stage_id
+        UNION ALL
+        SELECT NULL, COUNT(*), COALESCE(SUM(solved),0) FROM visible""", {'uid': user['id']})
+    counts = {row['stage_id']: {'total': row['total'], 'solved': row['solved']} for row in rows}
+    stages = [stage | counts.get(stage['id'], {'total': 0, 'solved': 0})
+              for stage in catalog.stages(db) if stage['active']]
     daily_info = daily(db, user)
     can_coding = user.get('can_coding', user.get('can_practice', user['is_admin']))
     if not can_coding:
         daily_info = {**daily_info, 'question_id': None, 'question_title': ''}
-    progress = db.execute("""SELECT COUNT(*) AS total,COALESCE(SUM(EXISTS(SELECT 1 FROM coding_submissions a
-        WHERE a.question_id=q.id AND a.user_id=? AND a.question_content_version=q.content_version
-        AND a.status='Accepted')),0) AS solved
-        FROM coding_questions q JOIN coding_stages s ON s.id=q.stage_id
-        WHERE s.active=1 AND q.active=1 AND q.deleted=0 AND (q.visibility='public' OR q.owner_user_id=?)""",
-        (user['id'], user['id'])).fetchone()
-    return {'stages': stages, 'progress': dict(progress),
+    progress = counts[None]
+    return {'stages': stages, 'progress': progress,
             'daily': daily_info, 'can_coding': can_coding,
             'can_practice': user.get('can_practice', user['is_admin']),
-            'contribution': contribution(db, user), 'judge': coding_judge.availability()}
+            'contribution': contribution(db, user), 'judge': coding_judge.availability() if include_judge else None}
 
 
 def assign_daily(db, user):

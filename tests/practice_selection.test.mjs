@@ -42,7 +42,8 @@ function fixture(name) {
   const context = vm.createContext({
     URLSearchParams,
     state: { user: { id: 1 }, token: 'test' },
-    api: async (path, options) => { calls.push({ path, options }); return { items: [], pages: 1 }; },
+    api: async (path, options) => { calls.push({ path, options }); if (path === '/training/sessions') return { id: 1, cards: [], status: 'completed', completed: true };
+      return { items: [], page: 1, page_size: 20, total: 0, pages: 0 }; },
     $: id => id === name ? root : nodes().find(node => node.id === id),
     el,
     button: (text, action, classes) => Object.assign(el('button', text, classes), { action }),

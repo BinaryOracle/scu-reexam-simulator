@@ -22,9 +22,9 @@ def test_reference_collection_shares_progress_without_duplicate_global_counts(cl
     before = client.get('/api/coding/home', headers=alice).json()['progress']
     with connect() as db:
         for position, item in enumerate((private, public)):
-            db.execute('INSERT INTO coding_stage_questions VALUES (?,?,?)', (collection['id'], item['id'], position))
+            db.execute('INSERT INTO coding_stage_questions(stage_id,question_id,position) VALUES (?,?,?)', (collection['id'], item['id'], position))
         # A primary question may also be explicitly referenced in its own collection.
-        db.execute('INSERT INTO coding_stage_questions VALUES (?,?,?)', (primary['id'], public['id'], 0))
+        db.execute('INSERT INTO coding_stage_questions(stage_id,question_id,position) VALUES (?,?,?)', (primary['id'], public['id'], 0))
     listed = client.get('/api/coding/questions', headers=alice, params={'stage_id': collection['id']}).json()
     assert listed['total'] == 1
     assert listed['items'][0]['id'] == public['id']

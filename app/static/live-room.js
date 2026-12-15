@@ -46,7 +46,7 @@ export class Classroom {
     this.banner=el('div','','live-room-banner');this.banner.hidden=true;this.banner.setAttribute('role','status');
     const footer=el('footer','','live-room-footer');const devices=el('div','','live-control-group');this.mic=control('mic','开启麦克风',()=>this.toggleMic());this.cam=control('camera','开启摄像头',()=>this.toggleCamera());const settings=control('settings','设备',()=>this.deviceSettings());devices.append(this.mic,this.cam,settings);
     const interaction=el('div','','live-control-group');this.share=control('screen','共享屏幕',()=>this.toggleShare());this.raise=control('hand','举手',()=>this.raiseHand());interaction.append(this.share);if(!this.isHost)interaction.append(this.raise);
-    const panels=el('div','','live-control-group');this.comment=control('chat','评论',()=>this.panelOpen&&this.tab==='chat'?this.togglePanel(false):this.openPanel('chat'));this.memberControl=control('people','成员',()=>this.openPanel('members'));this.fileControl=control('files','资料',async()=>{this.openPanel('files');await this.refreshMaterials();});this.like=control('like','点赞',async()=>{const result=await api(`/live/lessons/${this.lesson.id}/like`,{method:'POST'});this.like.lastChild.textContent=`点赞 ${result.likes}`;this.like.classList.remove('live-liked');requestAnimationFrame(()=>this.like.classList.add('live-liked'));});panels.append(this.comment,this.memberControl,this.fileControl,this.like);
+    const panels=el('div','','live-control-group');this.comment=control('chat','评论',()=>this.panelOpen&&this.tab==='chat'?this.togglePanel(false):this.openPanel('chat'));this.memberControl=control('people','成员',()=>this.openPanel('members'));this.fileControl=control('files','资料',()=>this.openPanel('files'));this.like=control('like','点赞',async()=>{const result=await api(`/live/lessons/${this.lesson.id}/like`,{method:'POST'});this.like.lastChild.textContent=`点赞 ${result.likes}`;this.like.classList.remove('live-liked');requestAnimationFrame(()=>this.like.classList.add('live-liked'));});panels.append(this.comment,this.memberControl,this.fileControl,this.like);
     const ending=el('div','','live-control-group live-end-controls');if(this.isHost){this.record=control('record','开始录制',()=>this.recording());ending.append(this.record);}ending.append(control('exit','离开',()=>this.leave(),'live-leave'));if(this.isHost)ending.append(button('结束课堂',()=>this.end(),'button live-end-button'));
     footer.append(devices,interaction,panels,ending);this.shell.append(header,this.banner,this.body,footer);if(this.activityPanel)this.shell.append(this.activityPanel);this.openPanel('chat');if(window.matchMedia('(max-width:800px)').matches)this.togglePanel(false);
     tabs.addEventListener('keydown',event=>{const keys=Object.keys(this.tabs);const current=keys.findIndex(key=>this.tabs[key]===event.target);if(current<0)return;let next;if(event.key==='ArrowRight')next=(current+1)%keys.length;else if(event.key==='ArrowLeft')next=(current+keys.length-1)%keys.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=keys.length-1;else return;event.preventDefault();this.openPanel(keys[next]);this.tabs[keys[next]].focus();});
@@ -111,14 +111,22 @@ export class Classroom {
     this.room.on(event.MediaDevicesError,()=>this.showBanner('无法使用设备，请检查浏览器授权和系统设备设置。'));
     this.room.on(event.AudioPlaybackStatusChanged,()=>{if(!this.room.canPlaybackAudio){this.showBanner('浏览器暂停了课堂声音。');const resume=button('点击开启声音',async()=>{await this.room.startAudio();this.hideBanner();},'button secondary live-small');this.banner.append(resume);}});
     await this.room.connect(this.credentials.url,this.credentials.token);if(this.closed){await this.room.disconnect();return;}
-    this.connection.textContent='连接正常';this.connection.dataset.state='connected';this.renderMedia();this.syncControls();await this.pollOnce();this.schedulePoll();
-    await this.refreshMaterials();
+    this.connection.textContent='连接正常';this.connection.dataset.state='connected';this.renderMedia();this.syncControls();
+    await this.syncClassroom();
+    this.schedulePoll();
   }
   showBanner(message){this.banner.replaceChildren(el('span',message));this.banner.hidden=false;}
   hideBanner(){this.banner.hidden=true;this.banner.replaceChildren();}
-  openPanel(key){this.tab=key;this.togglePanel(true);for(const name of Object.keys(this.panes)){this.panes[name].hidden=name!==key;this.tabs[name].setAttribute('aria-selected',String(name===key));this.tabs[name].tabIndex=name===key?0:-1;}if(key==='chat'){this.chatList.scrollTop=this.chatList.scrollHeight;this.tabs.chat.textContent='评论';}}
+  openPanel(key){this.tab=key;this.togglePanel(true);for(const name of Object.keys(this.panes)){this.panes[name].hidden=name!==key;this.tabs[name].setAttribute('aria-selected',String(name===key));this.tabs[name].tabIndex=name===key?0:-1;}if(key==='files')void this.refreshMaterials().catch(error=>{if(!this.closed)notify(error.message,'error');});if(key==='chat'){this.chatList.scrollTop=this.chatList.scrollHeight;this.tabs.chat.textContent='评论';}}
   togglePanel(open){this.panelOpen=open;this.sidebar.hidden=!open;this.body.classList.toggle('panel-hidden',!open);this.comment?.setAttribute('aria-pressed',String(open&&this.tab==='chat'));}
-  async refreshMaterials(){const detail=await api(`/live/lessons/${this.lesson.id}`);if(this.closed)return;materialList(this.fileList,detail,{canManage:this.isHost,refresh:()=>this.refreshMaterials()});}
+  async refreshMaterials(){
+    if(this.loadingMaterials||this.closed)return;
+    this.loadingMaterials=true;
+    try{
+      const detail=await api(`/live/lessons/${this.lesson.id}`);
+      if(!this.closed)materialList(this.fileList,detail,{canManage:this.isHost,refresh:()=>this.refreshMaterials()});
+    }finally{this.loadingMaterials=false;}
+  }
   syncControls(){if(!this.room)return;const local=this.room.localParticipant;const mic=Boolean(local.isMicrophoneEnabled),cam=Boolean(local.isCameraEnabled),sharing=Boolean(local.isScreenShareEnabled);
     this.mic.disabled=!this.permissions.can_speak;this.cam.disabled=!this.permissions.can_speak;this.share.disabled=Boolean(this.shareBusy)||this.connection.dataset.state!=='connected';this.mic.lastChild.textContent=mic?'关闭麦克风':'开启麦克风';this.cam.lastChild.textContent=cam?'关闭摄像头':'开启摄像头';this.share.lastChild.textContent=this.shareBusy?'正在处理共享…':sharing?'停止共享':(this.isHost||this.permissions.can_share)?'共享屏幕':this.requestShare?'取消共享申请':'申请共享';
     for(const [node,value]of [[this.mic,mic],[this.cam,cam],[this.share,sharing]]){node.setAttribute('aria-pressed',String(value));node.setAttribute('aria-label',node.lastChild.textContent);node.classList.toggle('is-on',value);}
@@ -147,7 +155,7 @@ export class Classroom {
       await this.pollOnce();
       if(navigator.userActivation&&!navigator.userActivation.isActive){notify('共享已就绪，请再次点击“共享屏幕”选择窗口。');return;}
     }
-    if(!this.permissions.can_share){this.requestShare=!this.requestShare;try{await this.presence();}catch(error){this.requestShare=!this.requestShare;throw error;}this.syncControls();notify(this.requestShare?'已向主持人申请共享屏幕':'已取消共享申请');return;}
+    if(!this.permissions.can_share){this.requestShare=!this.requestShare;try{await this.presence({request_share:this.requestShare});}catch(error){this.requestShare=!this.requestShare;throw error;}this.syncControls();notify(this.requestShare?'已向主持人申请共享屏幕':'已取消共享申请');return;}
     if(this.closed)return;
     const profile=this.credentials.screen_share||{width:1280,height:720,frame_rate:15,max_bitrate:1500000};
     try{
@@ -162,19 +170,62 @@ export class Classroom {
     }
     }finally{this.shareBusy=false;this.syncControls();}
   }
-  async raiseHand(){this.hand=!this.hand;try{await this.presence();}catch(error){this.hand=!this.hand;throw error;}this.syncControls();}
-  async presence(){await api(`/live/lessons/${this.lesson.id}/presence`,{method:'POST',body:JSON.stringify({hand:this.hand,request_share:this.requestShare})});this.lastHeartbeat=Date.now();}
-  schedulePoll(){if(this.closed)return;this.pollTimer=setTimeout(async()=>{try{await this.pollOnce();}catch(error){if(!this.closed){if([401,403,404].includes(error.status)){notify('课堂访问已失效，已停止音视频连接。','error');await this.finishExit();}else this.showBanner(`互动暂未同步：${error.message}。正在重试。`);}}finally{this.schedulePoll();}},2500);}
+  async raiseHand(){this.hand=!this.hand;try{await this.presence({hand:this.hand});}catch(error){this.hand=!this.hand;throw error;}this.syncControls();}
+  async syncRequest(path,options={}){
+    const controller=new AbortController();
+    (this.syncRequests??=new Set()).add(controller);
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    try{
+      return await api(`/live/lessons/${this.lesson.id}/${path}`,{...options,signal:controller.signal});
+    }catch(error){
+      if(error.name==='AbortError'&&!this.closed)throw new Error('连接超时');
+      throw error;
+    }finally{
+      clearTimeout(timeout);
+      this.syncRequests.delete(controller);
+    }
+  }
+  async presence(changes={}){
+    await this.syncRequest('presence?compact=true',{method:'POST',body:JSON.stringify(changes)});
+    this.lastHeartbeat=Date.now();
+  }
+  async syncClassroom(){
+    try{
+      await this.pollOnce();
+      this.syncFailures=0;
+      if(!this.closed&&this.syncNotice&&this.banner.firstChild===this.syncNotice)this.hideBanner();
+      this.syncNotice=null;
+    }catch(error){
+      if(this.closed)return;
+      if([401,403,404].includes(error.status)){
+        notify('课堂访问已失效，已停止音视频连接。','error');
+        await this.finishExit();
+        return;
+      }
+      this.syncFailures=(this.syncFailures||0)+1;
+      if(this.banner.hidden||this.banner.firstChild===this.syncNotice){
+        this.showBanner(`互动暂未同步：${error.message}。正在重试。`);
+        this.syncNotice=this.banner.firstChild;
+      }
+    }
+  }
+  schedulePoll(){
+    if(this.closed)return;
+    const delay=Math.min(10000,2500*2**Math.min(this.syncFailures||0,2));
+    this.pollTimer=setTimeout(async()=>{
+      try{await this.syncClassroom();}finally{this.schedulePoll();}
+    },delay+Math.random()*350);
+  }
   pollOnce(){if(!this.polling)this.polling=this.pollState().finally(()=>{this.polling=null;});return this.polling;}
   async pollState(){
-    const result=await api(`/live/lessons/${this.lesson.id}/state?after=${this.after}`);if(this.closed)return;
+    const result=await this.syncRequest(`state?after=${this.after}`);if(this.closed)return;
     if(result.status==='ended'){notify('本次课堂已结束，资料与回放将保存在课次中。');await this.finishExit();return;}
     if(!this.reconnectNeeded&&this.connection.dataset.state==='connected'&&Date.now()-this.lastHeartbeat>10000){try{await this.presence();}catch(error){if(error.status!==409)throw error;this.reconnectNeeded=true;}}
     if(this.closed)return;
     if(this.reconnectNeeded){
       this.showBanner('正在恢复课堂连接…');const credentials=await api(`/live/lessons/${this.lesson.id}/join`,{method:'POST'});if(this.closed){await api(`/live/lessons/${this.lesson.id}/leave`,{method:'POST'});return;}
       await this.room.disconnect();if(this.closed)return;await this.room.connect(credentials.url,credentials.token);if(this.closed){await this.room.disconnect();return;}
-      this.permissions=credentials;await this.presence();this.reconnectNeeded=false;this.connection.textContent='连接正常';this.connection.dataset.state='connected';this.hideBanner();this.syncControls();this.renderMedia();return;
+      this.credentials=credentials;this.permissions=credentials;await this.presence();if(this.closed)return;this.reconnectNeeded=false;this.connection.textContent='连接正常';this.connection.dataset.state='connected';this.hideBanner();this.syncControls();this.renderMedia();return;
     }if(this.closed)return;
     const self=result.members.find(member=>member.user_id===state.user.id);if(self){const oldSpeak=this.permissions.can_speak,oldShare=this.permissions.can_share;this.permissions=self;this.hand=Boolean(self.hand);this.requestShare=Boolean(self.request_share);
       if(!self.can_speak&&oldSpeak){await this.room.localParticipant.setMicrophoneEnabled(false);await this.room.localParticipant.setCameraEnabled(false);}
@@ -191,6 +242,7 @@ export class Classroom {
     this.lastState=result;this.syncControls();void this.checkShareHealth();
   }
   appendMessages(items){
+    if(!items.length)return;
     const follow=this.chatList.scrollHeight-this.chatList.scrollTop-this.chatList.clientHeight<90;let added=0;
     for(const item of items){this.after=Math.max(this.after,item.id);if(this.messages.has(item.id))continue;this.messages.add(item.id);added++;
       const row=el('article','',`live-message ${item.user_id===state.user.id?'own':''}`);const meta=el('div','','live-message-meta');meta.append(el('strong',item.username),el('time',new Date(item.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));row.append(meta,el('p',item.content));this.chatList.append(row);
@@ -380,6 +432,7 @@ export class Classroom {
   async finishExit(){if(this.closed)return;this.dispose({leave:true});await this.onExit();}
   dispose({leave=true}={}){
     if(this.closed)return;this.closed=true;clearTimeout(this.pollTimer);clearInterval(this.clockTimer);cancelAnimationFrame(this.mediaFrame);window.removeEventListener('beforeunload',this.beforeUnload);window.removeEventListener('pagehide',this.pageHide);
+    for(const request of this.syncRequests||[])request.abort();
     if(this.activityPipWindow){const pipWindow=this.activityPipWindow;this.restoreActivityPictureInPicture(pipWindow);pipWindow.close();}
     if(this.activityHeading){this.activityHeading.removeEventListener('pointerdown',this.activityPointerDown);this.activityHeading.removeEventListener('pointermove',this.activityPointerMove);this.activityHeading.removeEventListener('pointerup',this.activityPointerUp);this.activityHeading.removeEventListener('pointercancel',this.activityPointerUp);this.activityResizeObserver?.disconnect();}
     this.fullscreenControl?.dispose();

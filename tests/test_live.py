@@ -153,6 +153,20 @@ def test_join_token_room_grants_presence_chat_and_end(client, monkeypatch):
     assert calls[-1][1] == 'delete_room'
 
 
+def test_compact_heartbeat_keeps_moderated_state_and_returns_no_history(client, monkeypatch):
+    _, alice, _, lid, _ = active_lesson(client, monkeypatch)
+    url = f'/api/live/lessons/{lid}'
+    client.post(url + '/messages', headers=alice, json={'content': '课堂讨论'}).raise_for_status()
+    for changes in ({'hand': True}, {'request_share': True}, {}, {'hand': False}):
+        response = client.post(url + '/presence?compact=true', headers=alice, json=changes)
+        assert response.status_code == 204 and response.content == b''
+    snapshot = client.get(url + '/state', headers=alice).json()
+    assert snapshot['members'][0]['request_share'] and not snapshot['members'][0]['hand']
+    assert [m['content'] for m in snapshot['messages']] == ['课堂讨论']
+    client.post(url + '/leave', headers=alice).raise_for_status()
+    assert client.post(url + '/presence?compact=true', headers=alice, json={}).status_code == 409
+
+
 def test_join_restores_a_live_room_after_media_idle_cleanup(client, monkeypatch):
     from app.services import live_media as media
 

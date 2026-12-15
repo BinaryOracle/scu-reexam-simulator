@@ -29,6 +29,8 @@ RESOURCES = {
     '/api/admin/training/collections/{cid}': '训练考点集合',
     '/api/admin/training/contribution-rewards': '训练题目贡献奖励规则',
     '/api/admin/training/rewards': '训练奖励记录',
+    '/api/admin/coding/stages/{stage_id}/questions': '阶段关联题目',
+    '/api/admin/coding/stages/{stage_id}/questions/{qid}': '阶段题目关联',
     '/api/admin/coding/stages': '算法带刷阶段', '/api/admin/coding/stages/{stage_id}': '算法带刷阶段',
     '/api/admin/coding/questions': '带刷算法题', '/api/admin/coding/questions/{qid}': '带刷算法题',
     '/api/admin/coding/settings': '算法带刷配置',

@@ -1,9 +1,9 @@
 /** Renders the authenticated preparation home and published announcement reader. */
 import { api, state } from "./api.js?v=20261122-session-guard-v1";
 import { $, el, button, notify, confirmAction } from "./ui.js?v=20261114-ui-v17";
-import { renderHomeBlocks } from "./home-layout.js?v=20261206-resource-index-v2";
+import { renderHomeBlocks } from "./home-layout.js?v=20261215-dock";
 import { homeLayoutErrorMessage } from "./home-feedback.mjs?v=20261115-home-feedback-v1";
-import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261206-resource-index-v2";
+import { mountHomeResourceIndex } from "./home-resource-index.js?v=20261215-dock";
 
 let notices = [];
 let announcementIndex = 0;
@@ -145,6 +145,11 @@ function renderNotices(root) {
       controls.append(position);
     }
     announcementTimer = setInterval(() => {
+      if (root.hidden || !band.isConnected) {
+        clearInterval(announcementTimer);
+        announcementTimer = null;
+        return;
+      }
       announcementIndex = (announcementIndex + 1) % notices.length;
       showNotice(true);
     }, 5000);
@@ -153,7 +158,9 @@ function renderNotices(root) {
   label.title = "查看全部公告";
   band.append(label, viewport);
   if (controls.childNodes.length) band.append(controls);
-  root.append(band);
+  const previous = root.querySelector(".home-announcement-band");
+  if (previous) previous.replaceWith(band);
+  else root.append(band);
 }
 
 function navigate(view, section) {
@@ -209,26 +216,26 @@ export async function refreshHome() {
   announcementIndex = 0;
   announcementsUnavailable = false;
   renderHome();
+  let items;
   try {
-    notices = await api("/announcements");
-    announcementIndex = 0;
-    announcementsUnavailable = false;
+    items = await api("/announcements");
   } catch {
-    notices = [];
-    announcementsUnavailable = true;
+    items = null;
   }
-  if (requestRevision !== announcementRequestRevision || token !== state.token) return;
-  renderHome();
-  showPendingAnnouncementReminder();
+  if (requestRevision !== announcementRequestRevision || token !== state.token || $("home").hidden) return;
+  notices = items || [];
+  announcementsUnavailable = !items;
+  renderNotices($("home"));
+  if (items) void showPendingAnnouncementReminder(items);
 }
 
-/** Show the first enabled announcement the current account has not dismissed. */
-export async function showPendingAnnouncementReminder() {
+/** Reuse the home response; direct links to other pages still check for reminders. */
+export async function showPendingAnnouncementReminder(loadedItems) {
   const requestRevision = ++reminderCheckRevision;
   const token = state.token;
   if (!token || state.adminMode || $("announcementDialog").open) return;
   try {
-    const items = await api("/announcements");
+    const items = loadedItems ?? await api("/announcements");
     if (requestRevision !== reminderCheckRevision || token !== state.token || $("announcementDialog").open) return;
     notices = items;
     const pending = items.find(item => item.reminder_pending);

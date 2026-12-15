@@ -9,7 +9,7 @@ async function harness(request){
   const frameJobs=[];
   const notifications=[];
   const browser={isSecureContext:true};
-  const context=createContext({Date,JSON,Boolean,setTimeout,clearTimeout,requestAnimationFrame:job=>(frameJobs.push(job),frameJobs.length),
+  const context=createContext({AbortController,Date,JSON,Boolean,setTimeout,clearTimeout,requestAnimationFrame:job=>(frameJobs.push(job),frameJobs.length),
     navigator:{mediaDevices:{getDisplayMedia(){}},userActivation:{isActive:true}},window:browser});
   const exports=(values)=>new SyntheticModule(Object.keys(values),function(){for(const [key,value]of Object.entries(values))this.setExport(key,value);},{context});
   const api=exports({api:request,state:{user:{id:1}}});
@@ -269,4 +269,29 @@ test('leaving while selecting recording quality prevents a late start',async()=>
   room.recordingStatus='idle';room.chooseRecordingQuality=()=>new Promise(resolve=>resolveChoice=resolve);
   const pending=room.recording();room.closed=true;resolveChoice('1080p');await pending;
   assert.equal(calls,0);
+});
+
+test('a transient first sync failure keeps media connected and clears only its own notice',async()=>{
+  let attempts=0;
+  const room=await harness(async(path,options)=>{
+    assert.ok(options.signal);
+    if(!attempts++)throw new Error('网络不稳定');
+    if(path.includes('/presence')){
+      assert.ok(path.endsWith('?compact=true'));
+      assert.deepEqual(JSON.parse(options.body),{});
+    }
+    return state();
+  });
+  room.banner={hidden:true};
+  room.showBanner=text=>{room.banner={hidden:false,firstChild:{text}};};
+  room.hideBanner=()=>{room.banner.hidden=true;};
+  await room.syncClassroom();
+  assert.equal(room.closed,false);assert.match(room.banner.firstChild.text,/正在重试/);
+  await room.syncClassroom();
+  assert.equal(room.banner.hidden,true);assert.equal(room.syncRequests.size,0);
+  attempts=0;
+  await room.syncClassroom();
+  room.showBanner('请点击开启声音');
+  await room.syncClassroom();
+  assert.equal(room.banner.hidden,false);
 });

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field, ConfigDict, StrictBool, StrictInt
 from livekit import api
 from app.db import connect
@@ -302,7 +302,7 @@ def state_view(db, lid, user, after=0):
     latest_recording = db.execute('SELECT status,error FROM live_recordings WHERE lesson_id=? ORDER BY id DESC LIMIT 1', (lid,)).fetchone()
     members = [{**dict(item), **{key: bool(item[key]) for key in ('hand', 'request_share', 'can_speak', 'can_share', 'muted')},
                 'is_host': item['user_id'] == parent['host_id']} for item in db.execute('''SELECT p.user_id,u.username,p.hand,p.request_share,p.can_speak,p.can_share,COALESCE((SELECT muted FROM live_moderation mod WHERE mod.lesson_id=p.lesson_id AND mod.user_id=p.user_id),0) AS muted
-                FROM live_presence p JOIN users u ON u.id=p.user_id WHERE lesson_id=? AND seen>=? ORDER BY p.seen''',
+                FROM live_presence p JOIN users u ON u.id=p.user_id WHERE lesson_id=? AND seen>=? ORDER BY p.user_id''',
                 (lid, time.time() - media.settings()['presence_seconds']))]
     own = next((item for item in members if item['user_id'] == user['id']), {})
     is_host = parent['host_id'] == user['id'] or store.manage(parent, user)
@@ -320,14 +320,18 @@ def state(lid: int, after: int = Query(default=0, ge=0), user=Depends(current_us
 
 
 @router.post('/lessons/{lid}/presence')
-def presence(lid: int, payload: PresenceInput, user=Depends(current_user)):
+def presence(lid: int, payload: PresenceInput, user=Depends(current_user), *, compact: bool = False):
     with connect() as db:
         row, _ = store.lesson(db, lid, user)
         store.require_live(row)
         store.require_present(db, lid, user['id'])
-        db.execute('UPDATE live_presence SET seen=? WHERE lesson_id=? AND user_id=?', (time.time(), lid, user['id']))
-        for key, value in payload.model_dump(exclude_none=True).items():
-            db.execute(f'UPDATE live_presence SET {key}=? WHERE lesson_id=? AND user_id=?', (value, lid, user['id']))
+        updated = db.execute('''UPDATE live_presence SET seen=?, hand=COALESCE(?, hand),
+            request_share=COALESCE(?, request_share) WHERE lesson_id=? AND user_id=?''',
+            (time.time(), payload.hand, payload.request_share, lid, user['id']))
+        if not updated.rowcount:
+            raise HTTPException(409, '课堂连接已中断，请重新进入课堂')
+        if compact:
+            return Response(status_code=204)
         return state_view(db, lid, user)
 
 

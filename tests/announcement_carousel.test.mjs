@@ -16,6 +16,8 @@ class Node {
     };
     this.offsetWidth = 100;
   }
+  get isConnected() { return true; }
+  querySelector(selector) { return this.childNodes.find(node => node.className === selector.slice(1)) || null; }
   append(...nodes) { this.childNodes.push(...nodes); }
   setAttribute(name, value) { this.attributes[name] = value; }
 }

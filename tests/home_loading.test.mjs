@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../app/static/home.js", import.meta.url), "utf8");
 const refreshSource = source
-  .slice(source.indexOf("export async function refreshHome()"), source.indexOf("export async function showPendingAnnouncementReminder()"))
+  .slice(source.indexOf("export async function refreshHome()"), source.indexOf("export async function showPendingAnnouncementReminder("))
   .replace("export async function refreshHome()", "async function refreshHome()");
 
 test("home paints its primary actions before the optional announcement request resolves", async () => {
@@ -16,7 +16,10 @@ test("home paints its primary actions before the optional announcement request r
     announcementIndex: 0,
     announcementsUnavailable: false,
     announcementRequestRevision: 0,
-    showPendingAnnouncementReminder: () => { context.reminderCalls += 1; },
+    $: () => ({ hidden: false }),
+    renderNotices: () => { context.bandUpdates += 1; },
+    bandUpdates: 0,
+    showPendingAnnouncementReminder: items => { assert.equal(items, context.notices); context.reminderCalls += 1; },
     reminderCalls: 0,
     state: { token: "session-1" },
     api: () => announcements,
@@ -27,7 +30,8 @@ test("home paints its primary actions before the optional announcement request r
   assert.equal(context.renderCount, 1);
   resolveAnnouncements([{ title: "公告" }]);
   await context.refreshHomePromise;
-  assert.equal(context.renderCount, 2);
+  assert.equal(context.renderCount, 1);
+  assert.equal(context.bandUpdates, 1);
   assert.deepEqual(context.notices, [{ title: "公告" }]);
   assert.equal(context.reminderCalls, 1);
 });
