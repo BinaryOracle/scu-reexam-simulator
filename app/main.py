@@ -161,7 +161,7 @@ class InterviewTitle(BaseModel):
 class SubjectChoice(BaseModel):
     subject: str = Field(pattern='^(data_structures|operating_systems|computer_networks)$')
 class Submission(BaseModel):
-    language: str = Field(default='cpp11', pattern='^(cpp11|cpp14|c|python3|java|go)$')
+    language: str = Field(default='cpp11', pattern='^(cpp11|cpp14|cpp20|c|python3|java|go)$')
     source: str = Field(min_length=1, max_length=30000)
 class ContestLocalRun(Submission):
     cases: list[PublicSample] | None = Field(default=None, min_length=1, max_length=50)
@@ -673,8 +673,8 @@ def submit(pid: int, payload: Submission, user=Depends(exam_user)):
         if not p: raise HTTPException(404, '题目不存在')
         contest_access.require_access(db, p['contest_id'], user)
         if not p['starts'] <= time.time() <= p['ends']: raise HTTPException(403, '不在比赛时间内')
-        if p['remote_platform'] == 'local' and payload.language != 'python3':
-            raise HTTPException(422, '本站比赛评测仅支持 Python 3')
+        if p['remote_platform'] == 'local' and payload.language not in ('cpp11', 'cpp20', 'c', 'python3'):
+            raise HTTPException(422, '本站比赛评测支持 C++11、C++20、C 和 Python 3')
         if p['remote_platform'] == 'leetcode' and payload.language not in ('cpp11', 'c', 'python3'):
             raise HTTPException(422, 'LeetCode 中国区评测支持 C++、C 和 Python 3')
         if not payload.source.strip():
@@ -686,9 +686,22 @@ def submit(pid: int, payload: Submission, user=Depends(exam_user)):
             (user['id'],pid,payload.language,payload.source,initial,time.time(),p['remote_platform'],p['remote_problem_id'])).lastrowid
     if remote: return {'id': sid, 'status': initial, 'judge_mode': 'luogu', 'remote_platform': p['remote_platform'],
                        'remote_problem_id': p['remote_problem_id'], 'source_info': json.loads(p['source_info'])}
-    status = judge.judge(payload.language, payload.source, p['tests'])
-    with connect() as db: db.execute('UPDATE submissions SET status=? WHERE id=?', (status, sid))
-    return {'id': sid, 'status': status}
+    from app.services import coding_judge
+    try:
+        result = coding_judge.evaluate(payload.language, payload.source, json.loads(p['tests']))
+    except coding_judge.JudgeUnavailable as error:
+        result = {'status': 'Judge Error', 'detail': str(error)}
+    except ValueError as error:
+        result = {'status': 'Judge Error', 'detail': str(error)}
+    # Hidden-case runtime output may contain the private input; expose only totals.
+    if result['status'] not in ('Compile Error', 'Judge Error'):
+        result['detail'] = f"评测结果：{result['status']}"
+        if 'passed_cases' in result and 'total_cases' in result:
+            result['detail'] += f"；通过测试数：{result['passed_cases']} / {result['total_cases']}"
+    with connect() as db:
+        db.execute('UPDATE submissions SET status=?,detail=? WHERE id=?',
+                   (result['status'], result.get('detail', ''), sid))
+    return {'id': sid, **{key: result[key] for key in ('status', 'detail', 'passed_cases', 'total_cases') if key in result}}
 
 @app.post('/api/problems/{pid}/run')
 def run_contest_samples(pid: int, payload: ContestLocalRun, user=Depends(exam_user)):

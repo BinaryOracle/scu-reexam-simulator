@@ -39,11 +39,11 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-if docker image inspect --format '{{index .Config.Labels "scu.coding.languages"}}' "$image" 2>/dev/null | grep -Fx 'cpp11,c,python3' >/dev/null; then
-  printf 'Ready: %s (C++11, C, Python 3)\n' "$image"
+if docker image inspect --format '{{index .Config.Labels "scu.coding.languages"}}' "$image" 2>/dev/null | grep -Fx 'cpp11,cpp20,c,python3' >/dev/null; then
+  printf 'Ready: %s (C++11, C++20, C, Python 3)\n' "$image"
   exit 0
 fi
 
 docker build -t "$image" "$project_root/judge"
-docker image inspect --format '{{index .Config.Labels "scu.coding.languages"}}' "$image" | grep -Fx 'cpp11,c,python3' >/dev/null
-printf 'Ready: %s (C++11, C, Python 3)\n' "$image"
+docker image inspect --format '{{index .Config.Labels "scu.coding.languages"}}' "$image" | grep -Fx 'cpp11,cpp20,c,python3' >/dev/null
+printf 'Ready: %s (C++11, C++20, C, Python 3)\n' "$image"

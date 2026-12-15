@@ -99,7 +99,7 @@ const timerNodes = new Map();
 let contestSubmissionPage = 1;
 const managementMode = () => state.adminMode && hasAdminPermission(state.user,'contests');
 const contestPath = (path) => `${managementMode() ? "/admin" : ""}${path}`;
-const LANGUAGES = [["cpp11", "C++11"], ["c", "C"], ["python3", "Python 3"], ["java", "Java"], ["go", "Go"]];
+const LANGUAGES = [["cpp11", "C++11"], ["cpp20", "C++20"], ["c", "C"], ["python3", "Python 3"], ["java", "Java"], ["go", "Go"]];
 const languageName = language => LANGUAGES.find(([value]) => value === language)?.[1] || language;
 const codeDrafts = createCodeDrafts(() => window.localStorage);
 const draftKey = (id, language) => `scu:${state.user.id}:code:${id}:${language}`;
@@ -1042,10 +1042,10 @@ function renderEditor(problem, resultPanels, cases) {
   const language = el("select", "", "language-select");
   language.setAttribute("aria-label", "选择编程语言");
   const availableLanguages = problem.remote_platform === "local"
-    ? LANGUAGES.filter(([value]) => value === "python3")
+    ? LANGUAGES.filter(([value]) => ["cpp11", "cpp20", "c", "python3"].includes(value))
     : problem.remote_platform === "leetcode"
       ? LANGUAGES.filter(([value]) => ["cpp11", "c", "python3"].includes(value))
-      : LANGUAGES;
+      : LANGUAGES.filter(([value]) => value !== "cpp20");
   for (const [value, label] of availableLanguages) { const option = el("option", label); option.value = value; language.append(option); }
   language.value = availableLanguages[0][0];
   const headingTools = el("div", "", "editor-heading-tools");
@@ -1159,8 +1159,8 @@ function renderEditor(problem, resultPanels, cases) {
               throw new Error(`${judgePlatform(response.remote_platform)?.label || "平台"}未返回有效提交编号，请检查平台提交记录。`);
           } catch (error) {
             const message = response.remote_platform === "luogu" ? formatLuoguSubmitError(error) : error.message;
-            if (response.remote_platform === "luogu") showLuoguBridgeHelp(message);
-            else showBridgeHelp(response.remote_platform, message);
+            if (response.remote_platform === "luogu") showLuoguBridgeHelp();
+            else showBridgeHelp(response.remote_platform);
             await updateRemoteResult(response.id, { ...identity, status: "Submission Failed", detail: message });
             void loadContestSubmissions();
             throw new Error(message);
@@ -1209,26 +1209,21 @@ function renderRemoteSetup(platform) {
   );
   return panel;
 }
-function showBridgeHelp(platform, message, { reveal = true } = {}) {
+function showBridgeHelp(platform) {
   const panel = document.querySelector(".luogu-setup");
   if (panel?.dataset.judgePlatform !== platform) return;
   if (!panel) return;
-  if (reveal) panel.open = true;
   panel.classList.add("has-error");
   panel.querySelector(".luogu-bridge-error")?.remove();
-  const guidance = el("p", message, "luogu-bridge-error");
-  guidance.setAttribute("role", "alert");
-  const description = panel.querySelector(":scope > p:not(.luogu-bridge-error)");
-  if (description) description.after(guidance);
-  else panel.append(guidance);
   const status = panel.querySelector(".luogu-connection-status");
   if (status) {
     status.textContent = "需要检查";
+    status.title = "请查看下方评测结果，或打开插件教程检查连接";
     status.className = "badge orange luogu-connection-status";
   }
 }
-function showLuoguBridgeHelp(message, options = {}) {
-  showBridgeHelp("luogu", message, options);
+function showLuoguBridgeHelp() {
+  showBridgeHelp("luogu");
 }
 function prepareLuoguConnection() {
   const userId = state.user?.id || null;
@@ -1276,7 +1271,7 @@ async function refreshLuoguBridgeConnection({ force = false } = {}) {
       setLuoguConnection(response.connected ? response.account || "已连接" : "");
       return response;
     } catch (error) {
-      showLuoguBridgeHelp(error.message || "插件未响应，请检查插件配置后重试。", { reveal: force });
+      showLuoguBridgeHelp();
       const currentStatus = document.querySelector('.luogu-setup[data-judge-platform="luogu"] .luogu-connection-status');
       if (currentStatus)
         currentStatus.title = luoguConnected ? `上次连接：${luoguConnected}，等待确认` : "插件未响应，请检查插件配置";

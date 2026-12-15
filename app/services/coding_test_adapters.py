@@ -242,8 +242,8 @@ def driver(language, source, arguments, meta):
             + "print('\\n__SCU_RESULT__' + json.dumps(_scu_out(_scu_result), ensure_ascii=True, allow_nan=False))\n")
     if language == 'c':
         return _c_driver(source, arguments, meta)
-    if language != 'cpp11':
-        raise ValueError('本地力扣测试支持 C++11、C 和 Python 3')
+    if language not in ('cpp11', 'cpp20'):
+        raise ValueError('本地力扣测试支持 C++11、C++20、C 和 Python 3')
     blocks = []
     for index, values in enumerate(arguments):
         declarations = '\n'.join(f"{_cpp_type(p['type'])} scu_a{i} = {_cpp_literal(v, p['type'])};" for i, (p, v) in enumerate(zip(meta['params'], values)))

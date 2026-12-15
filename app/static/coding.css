@@ -350,3 +350,7 @@
 
 .coding-case-format > summary { cursor: pointer; color: #80654f; }
 .coding-case-format > p { margin: 8px 0 0; }
+
+.coding-admin-stage > div:first-child { flex: 1 1 0; min-width: 0; }
+.coding-admin-stage > div:first-child > p { max-width: 72ch; line-height: 1.75; overflow-wrap: anywhere; }
+.coding-admin-stage .coding-actions { flex-shrink: 0; }

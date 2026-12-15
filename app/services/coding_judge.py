@@ -11,7 +11,8 @@ from pathlib import Path
 
 from app.config import load_config
 
-LANGUAGES = {'cpp11': ('main.cpp', 'g++', '-std=c++11'), 'c': ('main.c', 'gcc', '-std=c11'),
+LANGUAGES = {'cpp11': ('main.cpp', 'g++', '-std=c++11'), 'cpp20': ('main.cpp', 'g++', '-std=c++20'),
+             'c': ('main.c', 'gcc', '-std=c11'),
              'python3': ('main.py', None, None)}
 
 
@@ -45,7 +46,8 @@ def availability():
         return result('docker_unreachable', '样例评测暂不可用：无法启动 Docker 命令，请管理员检查应用运行账号与 Docker 安装。')
     except ValueError:
         return result('image_incompatible', '样例评测镜像信息无效，请管理员重新构建评测镜像。')
-    if not isinstance(labels, dict) or labels.get('scu.coding.languages') != 'cpp11,c,python3':
+    supported = labels.get('scu.coding.languages') if isinstance(labels, dict) else None
+    if not isinstance(supported, str) or not set(LANGUAGES).issubset(supported.split(',')):
         return result('image_incompatible', '样例评测镜像不支持所需语言，请管理员运行 scripts/prepare_judge.sh 重新构建镜像。')
     return result('ready', '公开样例评测，仅验证题面样例，不代表完整隐藏测试。')
 
@@ -121,7 +123,7 @@ def evaluate(language, source, samples, *, structured=False):
     """Compile C/C++ once, then run each sample in a fresh isolated container."""
     cfg = load_config()['judge']
     if language not in LANGUAGES:
-        raise ValueError('样例评测仅支持 C、C++11 和 Python3')
+        raise ValueError('样例评测仅支持 C、C++11、C++20 和 Python3')
     if not samples:
         raise ValueError('该题尚未配置公开样例')
     ready = availability()
@@ -141,7 +143,8 @@ def evaluate(language, source, samples, *, structured=False):
         artifacts.mkdir(mode=0o777)
         artifacts.chmod(0o777)
         if compiler:
-            reason, code, stdout, stderr = _run_container(cfg,
+            compile_cfg = {**cfg, 'memory_mb': cfg['compile_memory_mb']}
+            reason, code, stdout, stderr = _run_container(compile_cfg,
                 [(source_file, f'/app/{filename}', True), (artifacts, '/work', False)],
                 [compiler, standard, '-O2', '-pipe', f'/app/{filename}', '-o', '/work/main'], '', cfg['compile_timeout_seconds'])
             if reason or code:
